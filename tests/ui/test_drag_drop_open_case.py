@@ -19,6 +19,7 @@ def _make_window(qapp, tmp_path):
     with patch.object(MainWindow, "_build_ui", lambda self: None):
         win = MainWindow.__new__(MainWindow)
         win.state = AppState()
+        win._lesson = None      # no Lesson Recording: nothing to ask on a drop
         return win
 
 

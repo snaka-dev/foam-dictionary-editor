@@ -101,6 +101,16 @@ class TestDuplicate:
         win._run_duplicate(str(win.state.current_case_dir), dest, copy_all=True)
         assert (dest / "notes.txt").is_file()
 
+    def test_copy_all_leaves_the_lesson_recording_behind(self, win, tmp_path):
+        """A recording left behind must not turn up in the copy; one carried along
+        is copied by its own move_to."""
+        source = Path(str(win.state.current_case_dir))
+        (source / ".fode-lesson").mkdir()
+        (source / ".fode-lesson" / "events.jsonl").write_text("{}\n")
+        dest = tmp_path / "copy"
+        win._run_duplicate(str(source), dest, copy_all=True)
+        assert (dest / "notes.txt").is_file() and not (dest / ".fode-lesson").exists()
+
     def test_a_declined_overwrite_copies_nothing(self, win, tmp_path, monkeypatch):
         dest = tmp_path / "copy"
         dest.mkdir()
@@ -133,6 +143,14 @@ class TestDuplicate:
         win._run_duplicate(str(before), tmp_path / "copy", copy_all=False)
         assert (tmp_path / "copy" / "system" / "controlDict").is_file()
         assert win.state.current_case_dir == before
+
+    def test_the_cases_tab_is_told_about_the_copy(self, win, tmp_path, monkeypatch):
+        # Found by hand: the copy did not appear in the Cases tab until a manual refresh.
+        added = []
+        monkeypatch.setattr(win._case_navigator, "notify_added", added.append)
+        monkeypatch.setattr(type(win), "_confirm", lambda self, *a, **k: False)
+        win._run_duplicate(str(win.state.current_case_dir), tmp_path / "copy", copy_all=False)
+        assert added == [tmp_path / "copy"]
 
 
 class TestSaveAsNewCase:
@@ -227,6 +245,24 @@ class TestOpenCase:
         win.open_case()
 
         assert win.state.current_case_dir == str(plain)
+
+
+class TestDetailPaneOnCaseSwitch:
+    def test_detail_pane_is_cleared_when_another_case_opens(self, win, case, tmp_path, qapp):
+        """The pane used to keep the old case's entry beside the new case's empty tree."""
+        from ui.panels.detail_panel import _PAGE_EMPTY
+
+        win.load_selected_file(str(case / "system" / "controlDict"))
+        model = win.state.current_model
+        row = next(r for r in range(model.rowCount()) if model.data(model.index(r, 0)) == "endTime")
+        win.tree.setCurrentIndex(win.proxy_model.mapFromSource(model.index(row, 0)))
+        qapp.processEvents()
+        assert win.detail_panel._stack.currentIndex() != _PAGE_EMPTY
+
+        other = tmp_path / "other"
+        (other / "system").mkdir(parents=True)
+        win._load_case_dir(str(other))
+        assert win.detail_panel._stack.currentIndex() == _PAGE_EMPTY
 
 
 class TestConfirmOpenDir:

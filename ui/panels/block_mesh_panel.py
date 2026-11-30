@@ -1308,6 +1308,37 @@ class BlockMeshPanel(QWidget):
             return str(case / f"{case.name}-3Dview.png")
         return "3Dview.png"
 
+    def visible_overlay_names(self) -> list[str]:
+        """Labels (``topoSet: name`` …) of the overlay shapes drawn now, for a lesson recording.
+
+        Untranslated on purpose: they are the dictionaries' own names.
+        """
+        names: list[str] = []
+        for title, menu in (
+            ("topoSet", self._topo), ("snappyHexMesh", self._snappy),
+            ("setFields", self._set_fields), ("sample", self._sampling),
+            ("STL", self._loaded_surfaces),
+        ):
+            if menu is None:
+                continue
+            names += [f"{title}: {s.label or s.kind}" for s in menu.visible_shapes()]
+        return names
+
+    def can_screenshot(self) -> bool:
+        """Whether there is a rendered scene to photograph (VTK started)."""
+        return self._plotter is not None
+
+    def screenshot(self, path: str) -> bool:
+        """Write the rendered scene to *path* as an image; whether a file was written.
+
+        Through VTK's own render: ``QWidget.grab()`` returns black for the
+        plotter's native child window. Raises what the writing raises.
+        """
+        if self._plotter is None:
+            return False
+        self._plotter.screenshot(path)
+        return os.path.isfile(path)
+
     def _save_view_image(self) -> None:
         """Write the 3-D view to an image file. The dialog and the writing live in
         ui/panels/_view_image_export.py; what stays here is the panel's own state."""

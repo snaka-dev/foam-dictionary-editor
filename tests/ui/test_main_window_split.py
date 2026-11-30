@@ -46,6 +46,7 @@ MENU_BAR_OPS_METHODS = [
     "_build_view_menu",
     "_build_tools_menu",
     "_build_help_menu",
+    "_build_lesson_menu",
 ]
 
 CASE_NAV_OPS_METHODS = [
@@ -96,6 +97,7 @@ TOOLS_OPS_METHODS = [
     "_on_clean_case_clicked",
     "_show_cached_dialog",
     "_on_view_log_summary_clicked",
+    "_show_log_summary",
     "_on_find_examples_clicked",
     "_on_example_compare_requested",
     "_on_example_duplicate_requested",
@@ -405,6 +407,56 @@ CASE_CHECK_OPS_METHODS = [
 ]
 
 
+LESSON_OPS_METHODS = [
+    "_lesson_update_actions",
+    "_lesson_report",
+    "_lesson_try",
+    "_lesson_ask_existing",
+    "_lesson_stop",
+    "_lesson_before_write",
+    "_lesson_after_write",
+    "_lesson_record_command",
+    "_lesson_action",
+    "_lesson_close_action",
+    "_lesson_rel",
+    "_lesson_attach_artifact",
+    "_lesson_record_file_saved",
+    "_on_lesson_plot_file_saved",
+    "_lesson_view_image_saved",
+    "_lesson_ask_style",
+    "_lesson_take_tree_shot",
+    "_lesson_select_first_change",
+    "_lesson_take_view_shot",
+    "_lesson_take_tree_picture",
+    "_lesson_view_available",
+    "_lesson_tree_available",
+    "_lesson_record_view",
+    "_on_lesson_log_viewed",
+    "_lesson_confirm_leave",
+    "_lesson_begin_switch",
+    "_lesson_follow_move",
+    "_lesson_case_changing",
+    "_lesson_close_notice",
+    "_lesson_refusal_text",
+    "_lesson_show_result",
+    "_on_lesson_start",
+    "_on_lesson_add_note",
+    "_on_lesson_stop",
+    "_on_lesson_generate_guide",
+    "_on_lesson_review_steps",
+    "_lesson_generate_guide",
+    "_lesson_review_closed",
+    "_lesson_view_changed",
+    "_lesson_close_review",
+]
+
+
+def test_lesson_ops_owns_its_methods():
+    from ui.mixins._lesson_ops import _LessonOpsMixin
+    missing = [m for m in LESSON_OPS_METHODS if m not in _LessonOpsMixin.__dict__]
+    assert missing == [], f"_LessonOpsMixin is missing {missing}"
+
+
 def test_case_check_ops_owns_its_methods():
     from ui.mixins._case_check_ops import _CaseCheckOpsMixin
     missing = [m for m in CASE_CHECK_OPS_METHODS if m not in _CaseCheckOpsMixin.__dict__]
@@ -574,6 +626,7 @@ MODEL_OPS_METHODS = [
 UI_OPS_METHODS = [
     "_error",
     "_confirm",
+    "_choose",
     "_build_radio_menu",
     "_build_language_menu",
     "_on_language_changed",
@@ -726,6 +779,7 @@ def test_all_mixin_methods_are_assigned_to_a_list():
         "BACKGROUND_RUN_OPS_METHODS": BACKGROUND_RUN_OPS_METHODS,
         "FUNCTION_OBJECT_OPS_METHODS": FUNCTION_OBJECT_OPS_METHODS,
         "CASE_CHECK_OPS_METHODS": CASE_CHECK_OPS_METHODS,
+        "LESSON_OPS_METHODS": LESSON_OPS_METHODS,
         "ALLRUN_OPS_METHODS": ALLRUN_OPS_METHODS,
         "PLOT_OPS_METHODS": PLOT_OPS_METHODS,
         "FILE_OPS_METHODS": FILE_OPS_METHODS,

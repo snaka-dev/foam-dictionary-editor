@@ -79,6 +79,8 @@ class _FileOpsMixin(_Base):
 
     def _load_case_dir(self, directory: str) -> None:
         previous_dir = self.state.current_case_dir
+        # Review Steps and a running lesson recording follow, or end, before the switch.
+        self._lesson_case_changing(previous_dir, directory)
         self.state.current_case_dir = directory
         # Every buffer is cleared below, so from here the buffers and the pinned
         # directory are the same case. Before the listing, which classifies by it.
@@ -118,7 +120,7 @@ class _FileOpsMixin(_Base):
             self._log_summary_dialog.set_case_dir(directory)
         self._plot_results_case_changed(directory)
         if self._case_check_dialog is not None and self._case_check_dialog.isVisible():
-            self._refresh_case_check()
+            self._refresh_case_check(record=False)
         if self._allrun_steps_dialog is not None and self._allrun_steps_dialog.isVisible():
             self._refresh_allrun_steps()
         # Bolds the open case in the Cases tab and the Case Browser. It does
@@ -433,7 +435,9 @@ class _FileOpsMixin(_Base):
         if self._edit_refused(self.state.current_file):
             return
         try:
+            lesson = self._lesson_before_write(self.state.current_file)
             write_foam_file(self.state.current_file, text)
+            self._lesson_after_write(lesson, self.state.current_file, text)
             self._record_disk_stamp(self.state.current_file, text)
             self.state.file_buffers[self.state.current_file] = text
             self.state.file_dirty[self.state.current_file] = False
@@ -522,7 +526,9 @@ class _FileOpsMixin(_Base):
                 failed.append((path, why))
                 continue
             try:
+                lesson = self._lesson_before_write(path)
                 write_foam_file(path, text)
+                self._lesson_after_write(lesson, path, text)
                 self._record_disk_stamp(path, text)
                 self.state.file_buffers[path] = text
                 self.state.file_dirty[path] = False
@@ -662,26 +668,20 @@ class _FileOpsMixin(_Base):
 
     def _ask_overwrite_many(self, changed: dict[str, str]) -> bool | None:
         """For Save Case: True overwrite them, False save only the others, None cancel."""
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Icon.Warning)
-        box.setWindowTitle(tr("Files Changed on Disk"))
-        box.setText(
+        choice = self._choose(
+            tr("Files Changed on Disk"),
             tr(
                 "These files were changed or deleted by another program after "
                 "FoDE read them:\n\n{files}\n\nSaving them replaces those "
                 "versions with yours."
-            ).format(files=self._outside_change_lines(changed))
+            ).format(files=self._outside_change_lines(changed)),
+            [
+                ("overwrite", tr("Save Them Anyway"), QMessageBox.ButtonRole.AcceptRole),
+                ("others", tr("Save the Others Only"), QMessageBox.ButtonRole.ActionRole),
+            ],
+            icon=QMessageBox.Icon.Warning,
         )
-        overwrite = box.addButton(tr("Save Them Anyway"), QMessageBox.ButtonRole.AcceptRole)
-        others = box.addButton(tr("Save the Others Only"), QMessageBox.ButtonRole.ActionRole)
-        box.addButton(QMessageBox.StandardButton.Cancel)
-        box.exec()
-        clicked = box.clickedButton()
-        if clicked is overwrite:
-            return True
-        if clicked is others:
-            return False
-        return None
+        return None if choice is None else choice == "overwrite"
 
     def reload_file_from_disk(self, path: str | None = None) -> None:
         """Re-read *path* (default: the open file) from disk, dropping FoDE's copy.

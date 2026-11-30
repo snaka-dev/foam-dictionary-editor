@@ -3,8 +3,8 @@
 """Guard tests running ruff and mypy so lint/type regressions surface in `pytest -q`.
 
 There is no CI workflow in this repo yet, so these are the only automated check
-that ruff/mypy stay clean. Scope matches the commands documented in DEVELOPER.md
-and CLAUDE.md: ruff covers the whole repository, while mypy covers foam/,
+that ruff/mypy stay clean. Scope matches the commands documented in
+DEVELOPER.md: ruff covers the whole repository, while mypy covers foam/,
 model/, app_config/, schemas/, services/, ui/, main.py, and i18n/ (its
 pyproject.toml `files` setting) — deliberately excluding tools/.
 """

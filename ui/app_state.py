@@ -25,6 +25,20 @@ class FoamMonitorState:
     last_options: dict = dataclasses.field(default_factory=dict)
 
 
+@dataclasses.dataclass(frozen=True)
+class LessonSwitch:
+    """What becomes of a running lesson recording when the case changes.
+
+    Decided before the switch (``_lesson_begin_switch``, or a move of the open
+    case) and carried out by ``_load_case_dir``; one object so the three parts
+    are always set and cleared together.
+    """
+
+    choice: str                 # "continue" or "stop"
+    via: str                    # services.lesson SWITCH_VIAS: duplicate, save_as, open, moved
+    source_dir: str | None = None
+
+
 @dataclasses.dataclass
 class UndoSnapshot:
     """Pre-mutation state of every file a tree operation touches."""

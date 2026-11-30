@@ -118,7 +118,7 @@ class _FunctionObjectOpsMixin(_Base):
             return
         # Options only, like Run Solver: the function is chosen afresh each time.
         self.state.run_tool_options[POST_PROCESS_SPEC.name] = dlg.get_values()
-        self._run_in_terminal(dlg.get_command())
+        self._run_in_terminal(dlg.get_command(), menu="post_process")
 
     def _function_file_paths(self) -> set[str]:
         """``system/<name>`` files controlDict runs with ``#includeFunc <name>``."""
@@ -206,7 +206,13 @@ class _FunctionObjectOpsMixin(_Base):
             return
         name, content = dlg.result_name(), dlg.result_text()
         tool = post_process_tool(installation)
-        if self._write_function_object(case_dir, control_dict, control_text, name, content, tool):
+        template, changed = dlg.lesson_info()
+        lesson_params = {
+            "template": template, "name": name, "values": changed, "include_func": True,
+        }
+        if self._write_function_object(
+            case_dir, control_dict, control_text, name, content, tool, lesson_params
+        ):
             if dlg.run_post_process() and not self._refuse_while_running(
                 tr("running postProcess")
             ):
@@ -214,7 +220,7 @@ class _FunctionObjectOpsMixin(_Base):
                 command = post_process_command(
                     installation, case_dir, name, info.application, info.module
                 )
-                self._run_in_terminal(f"{command} 2>&1 | tee log.{tool}")
+                self._run_in_terminal(f"{command} 2>&1 | tee log.{tool}", menu="add_function_object_run")
 
     def _preview_function_object(self, name: str, text: str) -> None:
         """Draw the dialog's file in the 3-D view as it is being filled in."""
@@ -248,6 +254,7 @@ class _FunctionObjectOpsMixin(_Base):
         name: str,
         content: str,
         tool: str = "postProcess",
+        lesson_params: dict | None = None,
     ) -> bool:
         """Write ``system/<name>`` and its ``#includeFunc`` line, then show both.
 
@@ -280,12 +287,18 @@ class _FunctionObjectOpsMixin(_Base):
             )
             return False
         try:
-            with open(target, "x", encoding="utf-8") as f:
-                f.write(content if content.endswith("\n") else content + "\n")
-            # In place, like every other controlDict write: a running solver
-            # may be watching the file.
-            with open(control_dict, "w", encoding="utf-8") as f:
-                f.write(new_control)
+            # The lesson action covers only these two writes, never the dialog
+            # before them (a hand edit made meanwhile must not be hidden in it).
+            with self._lesson_action(
+                "add_function_object",
+                lesson_params or {"template": "", "name": name, "values": {}, "include_func": True},
+            ):
+                with open(target, "x", encoding="utf-8") as f:
+                    f.write(content if content.endswith("\n") else content + "\n")
+                # In place, like every other controlDict write: a running solver
+                # may be watching the file.
+                with open(control_dict, "w", encoding="utf-8") as f:
+                    f.write(new_control)
         except OSError as e:
             self._error(tr("Add Function Object"), str(e))
             return False

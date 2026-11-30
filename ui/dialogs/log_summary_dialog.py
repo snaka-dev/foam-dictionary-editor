@@ -35,6 +35,8 @@ from ui.log_advice_text import advice_text, advice_title
 
 _DIALOG_WIDTH = 640
 _DIALOG_HEIGHT = 480
+# Longest summary a Lesson Recording view step keeps; the guide has no use for more.
+_VIEWED_MAX_LINES = 60
 
 
 def _default_log_file(case_dir: str) -> str:
@@ -44,11 +46,25 @@ def _default_log_file(case_dir: str) -> str:
     return max(candidates, key=os.path.getmtime)
 
 
+def _capped(text: str) -> str:
+    lines = text.splitlines()
+    if len(lines) <= _VIEWED_MAX_LINES:
+        return text
+    return "\n".join([*lines[:_VIEWED_MAX_LINES], tr("… (shortened: the rest is not shown)")])
+
+
+def _advice_line(item: Advice) -> str:
+    return " ".join(f"{advice_title(item)}: {advice_text(item)}".split())
+
+
 class LogSummaryDialog(QDialog):
     """Non-modal dialog showing a condensed summary of a chosen run log."""
 
     # Absolute path and 1-based line of a file an advice links to.
     open_requested = Signal(str, int)
+    # A log was summarized while the dialog is on screen: absolute path, the summary
+    # text (capped), and one string per advice. Lesson Recording's "viewed" step.
+    log_viewed = Signal(str, str, list)
 
     def __init__(
         self,
@@ -62,6 +78,8 @@ class LogSummaryDialog(QDialog):
         self.setWindowModality(Qt.WindowModality.NonModal)
 
         self._case_dir = case_dir
+        self._viewed: tuple[str, str, list[str]] | None = None
+        self._quiet = False
 
         layout = QVBoxLayout(self)
 
@@ -123,7 +141,21 @@ class LogSummaryDialog(QDialog):
     def set_case_dir(self, case_dir: str) -> None:
         self._case_dir = case_dir
         self._file_edit.setText(_default_log_file(case_dir))
-        self._reload()
+        # Another case's default log is not something the user looked at.
+        self._quiet = True
+        try:
+            self._reload()
+        finally:
+            self._quiet = False
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.notify_viewed()
+
+    def notify_viewed(self) -> None:
+        """Emit ``log_viewed`` for the log shown, if one is and the dialog is visible."""
+        if self._viewed is not None and self.isVisible():
+            self.log_viewed.emit(*self._viewed)
 
     def _browse(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, tr("Select log file"), self._case_dir)
@@ -133,6 +165,7 @@ class LogSummaryDialog(QDialog):
 
     def _reload(self) -> None:
         path = self._file_edit.text().strip()
+        self._viewed = None
         if not path or not os.path.isfile(path):
             self._summary_text.setPlainText(tr("Select a log file to summarize."))
             self._raw_text.setPlainText("")
@@ -148,10 +181,14 @@ class LogSummaryDialog(QDialog):
             return
         self._raw_text.setPlainText(text)
         summary = parse_log(text)
-        self._summary_text.setPlainText(format_summary(summary))
+        summary_text = format_summary(summary)
+        self._summary_text.setPlainText(summary_text)
         # A log's relative "file:" references point into the case it was
         # written in, which is the directory holding it.
         self._set_advice(advise(text, os.path.dirname(os.path.abspath(path))))
+        self._viewed = (path, _capped(summary_text), [_advice_line(a) for a in self._advice])
+        if not self._quiet:
+            self.notify_viewed()
 
     def advice(self) -> list[Advice]:
         """The advice currently shown (for tests)."""

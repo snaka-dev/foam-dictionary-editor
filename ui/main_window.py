@@ -30,7 +30,8 @@ from app_config import get_app_config
 from i18n import tr
 from model.tree_model import FoamTreeModel
 from services.background_run import BackgroundRun
-from ui.app_state import AppState
+from services.lesson import LessonRecorder
+from ui.app_state import AppState, LessonSwitch
 from ui.case_navigation import CaseNavigator
 from ui.fonts import button_pixel_width, icon_pixel_size
 from ui.icons import icon
@@ -54,6 +55,7 @@ from ui.mixins._file_mgmt_ops import _FileManagementOpsMixin
 from ui.mixins._file_ops import _FileOpsMixin
 from ui.mixins._foam_monitor_ops import _FoamMonitorOpsMixin
 from ui.mixins._function_object_ops import _FunctionObjectOpsMixin
+from ui.mixins._lesson_ops import _LessonOpsMixin
 from ui.mixins._menu_bar_ops import _MenuBarOpsMixin
 from ui.mixins._model_ops import _ModelOpsMixin
 from ui.mixins._panel_ops import _PanelOpsMixin
@@ -90,6 +92,7 @@ if TYPE_CHECKING:
     from ui.dialogs.case_browser_dialog import CaseBrowserDialog
     from ui.dialogs.case_check_dialog import CaseCheckDialog
     from ui.dialogs.find_examples_dialog import FindExamplesDialog
+    from ui.dialogs.lesson_review_dialog import LessonReviewDialog
     from ui.dialogs.log_summary_dialog import LogSummaryDialog
     from ui.dialogs.plot_results_dialog import PlotResultsDialog
     from ui.panels.block_mesh_panel import BlockMeshPanel
@@ -120,6 +123,7 @@ class MainWindow(
     _BackgroundRunOpsMixin,
     _FunctionObjectOpsMixin,
     _CaseCheckOpsMixin,
+    _LessonOpsMixin,
     _AllrunOpsMixin,
     _PlotOpsMixin,
     _FileOpsMixin,
@@ -160,6 +164,19 @@ class MainWindow(
         # view forward yet (ui/mixins/_function_object_ops.py).
         self._preview_shown = False
         self._stop_background_run_action: QAction | None = None
+        # Lesson Recording (ui/mixins/_lesson_ops.py): the recorder while one runs, the
+        # Case > Lesson Recording actions (filled by _build_lesson_menu) and a title suffix.
+        self._lesson: LessonRecorder | None = None
+        self._lesson_actions: dict[str, QAction] = {}
+        self._lesson_title = ""
+        # The open Review Steps window (non-modal), or None.
+        self._lesson_review_dialog: LessonReviewDialog | None = None
+        # The decision taken before a case switch, applied by _load_case_dir.
+        self._lesson_switch: LessonSwitch | None = None
+        # Not persisted: each session starts with the tree picture showing the changed row.
+        self._lesson_select_changed_action = QAction(tr("Select Changed Entry for Screenshots"), self)
+        self._lesson_select_changed_action.setCheckable(True)
+        self._lesson_select_changed_action.setChecked(True)
         self._run_reconstructpar_action: QAction | None = None
         self._delete_processor_dirs_action: QAction | None = None
         self._run_allrun_action: QAction | None = None
@@ -268,6 +285,22 @@ class MainWindow(
         badge_menu.addAction(tr("View Log Summary…"), self._on_view_log_summary_clicked)
         self.background_run_btn.setMenu(badge_menu)
 
+        # The recording badge, built the same way: shown only while recording.
+        self.lesson_badge_btn = QToolButton()
+        self.lesson_badge_btn.setAutoRaise(True)
+        self.lesson_badge_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.lesson_badge_btn.setText(tr("● REC"))
+        self.lesson_badge_btn.setStyleSheet(
+            f"color: {colors().attention_text}; font-weight: bold;"
+        )
+        self.lesson_badge_btn.setToolTip(
+            tr("Recording a lesson. Click to add a note or stop the recording.")
+        )
+        lesson_menu = QMenu(self.lesson_badge_btn)
+        lesson_menu.addAction(tr("Add Note…"), self._on_lesson_add_note)
+        lesson_menu.addAction(tr("Stop"), self._on_lesson_stop)
+        self.lesson_badge_btn.setMenu(lesson_menu)
+
         self.current_file_label = QLabel("-")
         self.current_file_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.current_file_label.setToolTip(tr("Current file name"))
@@ -340,6 +373,8 @@ class MainWindow(
         # A toolbar widget is hidden through the action addWidget returns.
         self._background_badge_action = self._action_toolbar.addWidget(self.background_run_btn)
         self._background_badge_action.setVisible(False)
+        self._lesson_badge_action = self._action_toolbar.addWidget(self.lesson_badge_btn)
+        self._lesson_badge_action.setVisible(False)
         # QToolBar has no addSpacing; a fixed-width empty widget is the
         # native equivalent of the old layout's addSpacing(16) between the
         # two labels.
@@ -479,6 +514,7 @@ class MainWindow(
                 self._on_blockmesh_vertices_changed
             )
             self.block_mesh_panel.image_saved.connect(self._on_blockmesh_image_saved)
+            self.block_mesh_panel.image_saved.connect(self._lesson_view_image_saved)
 
     def _build_splitters(self, tree_container: QWidget) -> None:
         self.right_upper_splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -698,7 +734,7 @@ class MainWindow(
 
     def dropEvent(self, event) -> None:
         path = self._dir_from_drop(event.mimeData())
-        if path and self._confirm_discard_if_needed():
+        if path and self._confirm_discard_if_needed() and self._lesson_begin_switch(path, "open"):
             self._load_case_dir(path)
 
     def eventFilter(self, obj, event):
@@ -711,7 +747,7 @@ class MainWindow(
         elif event.type() == QEvent.Drop:
             path = self._dir_from_drop(event.mimeData())
             if path:
-                if self._confirm_discard_if_needed():
+                if self._confirm_discard_if_needed() and self._lesson_begin_switch(path, "open"):
                     self._load_case_dir(path)
                 return True
         return False
@@ -729,10 +765,14 @@ class MainWindow(
         if not self._confirm_discard_if_needed():
             event.ignore()
             return
+        if not self._lesson_close_review(cancellable=True):
+            event.ignore()
+            return
         # After both questions that can cancel the close, so it only appears
         # when FoDE really is closing; before the save, so "Don't remind me
         # again" is stored.
         self._remind_background_runs()
+        self._lesson_close_notice()
         cfg = get_app_config()
         # "Reset All Settings" deleted app_config.json earlier in this run.
         # Capturing the layout and window size below would recreate the file and

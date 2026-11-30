@@ -103,7 +103,7 @@ class _AllrunOpsMixin(_Base):
             return
         if not self._confirm_allrun_command(case_dir, command, covered, onwards):
             return
-        self._run_in_terminal(command)
+        self._run_in_terminal(command, menu="allrun_step")
         dialog.refresh_states()
 
     def _confirm_allrun_command(
@@ -131,27 +131,23 @@ class _AllrunOpsMixin(_Base):
                     + "\n".join("• " + line for line in lines)
                 )
         dirty = self._dirty_paths()
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Icon.Question)
-        box.setWindowTitle(tr("Run From Here") if onwards else tr("Run This Step"))
-        box.setText("\n\n".join(parts))
-        save_and_run = None
-        if dirty:
-            box.setInformativeText(tr(
+        accept = QMessageBox.ButtonRole.AcceptRole
+        choices = [("save", tr("Save All and Run"), accept)] if dirty else []
+        choice = self._choose(
+            tr("Run From Here") if onwards else tr("Run This Step"),
+            "\n\n".join(parts),
+            [*choices, ("run", tr("Run"), accept)],
+            informative=tr(
                 "Some files have unsaved changes; the step reads its files from disk."
-            ))
-            save_and_run = box.addButton(tr("Save All and Run"), QMessageBox.ButtonRole.AcceptRole)
-        run = box.addButton(tr("Run"), QMessageBox.ButtonRole.AcceptRole)
-        box.addButton(QMessageBox.StandardButton.Cancel)
-        box.setDefaultButton(save_and_run or run)
-        box.exec()
-        clicked = box.clickedButton()
-        if clicked is save_and_run and save_and_run is not None:
+            ) if dirty else "",
+            default="save" if dirty else "run",
+        )
+        if choice == "save":
             self.save_all_files()
             if self._dirty_paths():
                 return False  # a save failed or was declined: do not run on stale files
             return True
-        return clicked is run
+        return choice == "run"
 
     def _runs_the_solver(self, case_dir: str, steps: list[ar.Step]) -> bool:
         text = self._current_text(os.path.join(case_dir, "system", "controlDict"))
@@ -161,9 +157,7 @@ class _AllrunOpsMixin(_Base):
         )
 
     def _on_allrun_log_requested(self, path: str) -> None:
-        self._on_view_log_summary_clicked()
-        if self._log_summary_dialog is not None:
-            self._log_summary_dialog.show_log(path)
+        self._show_log_summary(path)
 
     # ── Create Allrun from Logs ──────────────────────────────────────────────
 
@@ -206,10 +200,17 @@ class _AllrunOpsMixin(_Base):
         """
         allrun = os.path.join(case_dir, ac.SCRIPT_ALLRUN)
         written: list[str] = []
+        steps = sum(
+            1 for _, text in scripts for line in text.splitlines()
+            if line.lstrip().startswith(("runApplication", "runParallel"))
+        )
         try:
-            for name, text in scripts:
-                ac.write_script(os.path.join(case_dir, name), text)
-                written.append(name)
+            with self._lesson_action(
+                "create_allrun", {"scripts": [name for name, _ in scripts], "steps": steps}
+            ):
+                for name, text in scripts:
+                    ac.write_script(os.path.join(case_dir, name), text)
+                    written.append(name)
         except FileExistsError as exc:
             self._error(tr("Create Allrun from Logs"), tr(
                 "{file} appeared while the dialog was open and was left as it is."

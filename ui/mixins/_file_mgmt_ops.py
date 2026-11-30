@@ -35,6 +35,7 @@ from ui.dialogs.add_files_dialog import AddFilesDialog
 from ui.dialogs.clean_backups_dialog import CleanBackupsDialog
 from ui.dialogs.manage_extra_files_dialog import ManageExtraFilesDialog
 from ui.layout_constants import STATUS_NORMAL, STATUS_SHORT, STATUS_WARNING
+from ui.mixins._ui_ops import CHOICE_CANCEL
 from ui.panels.file_list_panel import display_file_name, group_display_name
 
 if TYPE_CHECKING:
@@ -89,8 +90,11 @@ class _FileManagementOpsMixin(_Base):
             return
 
         try:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            write_foam_file(target, _foamfile_template(group, target.name), exclusive=True)
+            with self._lesson_action(
+                "file_op", {"op": "create", "files": [str(Path(group) / target.name)]}
+            ):
+                target.parent.mkdir(parents=True, exist_ok=True)
+                write_foam_file(target, _foamfile_template(group, target.name), exclusive=True)
         except OSError as e:
             self._error(tr("Create File Error"), tr("Could not create file:\n{e}").format(e=e))
             return
@@ -222,10 +226,13 @@ class _FileManagementOpsMixin(_Base):
             has_unsaved = False
 
         try:
-            # Same format as the source, so renaming the backup back restores it.
-            write_foam_file(
-                backup_path, content, compress=p.name.endswith(".gz"), exclusive=True
-            )
+            with self._lesson_action(
+                "file_op", {"op": "backup", "files": [self._lesson_rel(backup_path)]}
+            ):
+                # Same format as the source, so renaming the backup back restores it.
+                write_foam_file(
+                    backup_path, content, compress=p.name.endswith(".gz"), exclusive=True
+                )
         except Exception as e:
             self._error(tr("Backup Error"), tr("Could not write backup:\n{e}").format(e=e))
             return False
@@ -347,27 +354,22 @@ class _FileManagementOpsMixin(_Base):
             path == self.state.current_file and self.state.text_dirty
         )
 
-        msg = QMessageBox(self)
-        msg.setIcon(QMessageBox.Icon.Warning)
-        msg.setWindowTitle(tr("Delete File"))
-        msg.setText(tr("Delete <b>{name}</b> from disk?").format(name=display_file_name(path)))
         info = tr("This action cannot be undone.")
         if is_dirty:
             info = tr("This file has unsaved changes.\nThis action cannot be undone.")
-        msg.setInformativeText(info)
-
-        backup_btn = msg.addButton(tr("Backup && Delete"), QMessageBox.ButtonRole.ActionRole)
-        msg.addButton(tr("Delete"), QMessageBox.ButtonRole.DestructiveRole)
-        cancel_btn = msg.addButton(QMessageBox.StandardButton.Cancel)
-        msg.setDefaultButton(cancel_btn)
-        msg.setEscapeButton(cancel_btn)
-
-        msg.exec()
-        clicked = msg.clickedButton()
-        if clicked is None or clicked is cancel_btn:
+        choice = self._choose(
+            tr("Delete File"),
+            tr("Delete <b>{name}</b> from disk?").format(name=display_file_name(path)),
+            [
+                ("backup", tr("Backup && Delete"), QMessageBox.ButtonRole.ActionRole),
+                ("delete", tr("Delete"), QMessageBox.ButtonRole.DestructiveRole),
+            ],
+            icon=QMessageBox.Icon.Warning, informative=info, default=CHOICE_CANCEL,
+        )
+        if choice is None:
             return
 
-        if clicked is backup_btn:
+        if choice == "backup":
             if not self._create_backup(path):
                 return
 
@@ -381,7 +383,8 @@ class _FileManagementOpsMixin(_Base):
             )
             return
         try:
-            os.unlink(path)  # the entry itself: a symlink goes, never its target
+            with self._lesson_action("file_op", {"op": "delete", "files": [self._lesson_rel(path)]}):
+                os.unlink(path)  # the entry itself: a symlink goes, never its target
         except OSError as e:
             self._error(tr("Delete Error"), tr("Could not delete file:\n{e}").format(e=e))
             return
@@ -415,18 +418,22 @@ class _FileManagementOpsMixin(_Base):
             return
 
         if self.state.file_dirty.get(path, False):
-            msg = QMessageBox(self)
-            msg.setWindowTitle(tr("Unsaved Changes"))
-            msg.setText(tr("{name} has unsaved changes.").format(name=display_file_name(path)))
-            msg.setInformativeText(tr("How would you like to duplicate this file?"))
-            save_btn = msg.addButton(tr("Save and Duplicate"), QMessageBox.ButtonRole.AcceptRole)
-            msg.addButton(tr("Duplicate with Unsaved Changes"), QMessageBox.ButtonRole.ActionRole)
-            msg.addButton(QMessageBox.StandardButton.Cancel)
-            msg.exec()
-            clicked = msg.clickedButton()
-            if clicked is None or msg.buttonRole(clicked) == QMessageBox.ButtonRole.RejectRole:
+            choice = self._choose(
+                tr("Unsaved Changes"),
+                tr("{name} has unsaved changes.").format(name=display_file_name(path)),
+                [
+                    ("save", tr("Save and Duplicate"), QMessageBox.ButtonRole.AcceptRole),
+                    (
+                        "unsaved", tr("Duplicate with Unsaved Changes"),
+                        QMessageBox.ButtonRole.ActionRole,
+                    ),
+                ],
+                icon=QMessageBox.Icon.NoIcon,
+                informative=tr("How would you like to duplicate this file?"),
+            )
+            if choice is None:
                 return
-            if clicked == save_btn:
+            if choice == "save":
                 self.save_file()
 
         content = self.state.file_buffers.get(path)
@@ -442,7 +449,10 @@ class _FileManagementOpsMixin(_Base):
         if self._create_refused(dest):
             return
         try:
-            write_foam_file(dest, content, exclusive=True)
+            with self._lesson_action(
+                "file_op", {"op": "duplicate", "files": [self._lesson_rel(dest)]}
+            ):
+                write_foam_file(dest, content, exclusive=True)
         except OSError as e:
             self._error(tr("Duplicate Error"), tr("Could not write file:\n{e}").format(e=e))
             return
@@ -536,10 +546,16 @@ class _FileManagementOpsMixin(_Base):
                         STATUS_WARNING,
                     )
                     return
-                _replace_link_with_copy(dest, Path(target))
+                with self._lesson_action(
+                    "file_op", {"op": "copy_into_case", "files": [self._lesson_rel(dest)]}
+                ):
+                    _replace_link_with_copy(dest, Path(target))
             else:
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                _copy_exclusive(src, dest)
+                with self._lesson_action(
+                    "file_op", {"op": "copy_into_case", "files": [self._lesson_rel(dest)]}
+                ):
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    _copy_exclusive(src, dest)
         except OSError as e:
             self._error(tr("Copy Error"), tr("Could not copy file:\n{e}").format(e=e))
             return
@@ -606,8 +622,11 @@ class _FileManagementOpsMixin(_Base):
             )
             return
         try:
-            # Links stay links: their targets' contents are not copied in.
-            shutil.copytree(str(src_path), str(dst_path), symlinks=True)
+            with self._lesson_action(
+                "file_op", {"op": "duplicate_dir", "files": [dst.rstrip("/") + "/"]}
+            ):
+                # Links stay links: their targets' contents are not copied in.
+                shutil.copytree(str(src_path), str(dst_path), symlinks=True)
         except Exception as e:
             self._error(
                 tr("Duplicate Error"),
@@ -658,7 +677,10 @@ class _FileManagementOpsMixin(_Base):
             self._purge_file_caches(path)
 
         try:
-            shutil.rmtree(str(dir_path))
+            with self._lesson_action(
+                "file_op", {"op": "delete_dir", "files": [group.rstrip("/") + "/"]}
+            ):
+                shutil.rmtree(str(dir_path))
         except OSError as e:
             self._error(tr("Delete Error"), tr("Could not delete directory:\n{e}").format(e=e))
             return
@@ -683,15 +705,18 @@ class _FileManagementOpsMixin(_Base):
         errors: list[str] = []
         deleted_count = 0
         case_dir = self.state.current_case_dir
-        for path in paths:
-            if not removable(path, case_dir):
-                errors.append(f"{Path(path).name}: " + tr("not inside the case directory"))
-                continue
-            try:
-                os.unlink(path)
-                deleted_count += 1
-            except OSError as e:
-                errors.append(f"{Path(path).name}: {e}")
+        with self._lesson_action(
+            "file_op", {"op": "clean_backups", "files": [self._lesson_rel(p) for p in paths]}
+        ):
+            for path in paths:
+                if not removable(path, case_dir):
+                    errors.append(f"{Path(path).name}: " + tr("not inside the case directory"))
+                    continue
+                try:
+                    os.unlink(path)
+                    deleted_count += 1
+                except OSError as e:
+                    errors.append(f"{Path(path).name}: {e}")
 
         for path in paths:
             self._purge_file_caches(path)

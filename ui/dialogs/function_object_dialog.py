@@ -44,6 +44,7 @@ from services.function_templates import (
     ParsedTemplate,
     TemplateEntry,
     form_text,
+    format_value,
     is_valid_function_name,
     parse_template,
     render,
@@ -278,6 +279,29 @@ class FunctionObjectDialog(QDialog):
 
     def result_text(self) -> str:
         return self._preview.toPlainText()
+
+    def lesson_info(self) -> tuple[str, dict[str, str]]:
+        """What the user chose, for a lesson recording: the template as
+        ``<category>/<name>`` and only the entries whose value differs from
+        the template's own (a required ``<placeholder>`` always counts)."""
+        t, parsed = self._template, self._parsed
+        if t is None or parsed is None:
+            return "", {}
+        values = self._values()
+        changed: dict[str, str] = {}
+        for entry in parsed.entries:
+            if entry.key not in values:
+                continue
+            value = values[entry.key]
+            if not entry.required and format_value(
+                entry.kind, value, legacy_plane_keys=self._legacy_plane_keys
+            ) == format_value(
+                entry.kind, form_text(entry.kind, entry.value),
+                legacy_plane_keys=self._legacy_plane_keys,
+            ):
+                continue
+            changed[entry.key] = value.replace(SURFACES_SEPARATOR, "\n")
+        return (f"{t.category}/{t.name}" if t.category else t.name), changed
 
     def run_post_process(self) -> bool:
         """Whether to run the function object on existing results after adding."""

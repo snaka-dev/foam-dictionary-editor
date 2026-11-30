@@ -118,6 +118,16 @@ The non-modal View Log Summary dialog, reading the `log.simpleFoam` a `pitzDaily
 
 Right-clicking a data set opens the file behind it read-only — here a probes file, one vector per probe per time step, which the plot window splits into `_x`/`_y`/`_z` columns. **Reload** reads it again while a run is still writing it.
 
+### Lesson Recording
+
+![Start Lesson Recording dialog](images/lesson-start-dialog.png)
+
+**Case > Lesson Recording > Start…** on `damBreak`. The one question is the folder your cases live in: the guide writes it as a variable — `$CASES/damBreak`, as the last line shows — so your own path never reaches the students, and they can put their cases wherever they like.
+
+![Review Steps window](images/lesson-review-dialog.png)
+
+**Case > Lesson Recording > Review Steps…** after a short session: `endTime` changed, `deltaT` set wrong and corrected, blockMesh run, a note added. The two `deltaT` saves are merged into one change (*+1 merged*), and the first step carries the teacher's own heading and comment; the preview on the right shows it exactly as the guide will, tree picture included. The buttons hide, move, merge and split steps and add notes; **Undo**, **Redo** and **Save** wait for a change, and **Generate Guide…** writes the guide without closing the window. See [Lesson Recording](../USER_GUIDE.md#lesson-recording).
+
 ### Tools menu
 
 ![Tools menu](images/tools-menu.png)

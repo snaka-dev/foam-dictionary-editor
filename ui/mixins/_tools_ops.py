@@ -46,10 +46,17 @@ else:
 class _ToolsOpsMixin(_Base):
     # ── shared helpers ────────────────────────────────────────────────────────
 
-    def _run_in_terminal(self, cmd: str) -> None:
-        """Send cmd to the terminal panel and bring the terminal tab to front."""
+    def _run_in_terminal(self, cmd: str, menu: str | None = None) -> None:
+        """Send cmd to the terminal panel and bring the terminal tab to front.
+
+        *menu* is the key of the FoDE action that sends it (``run_tool:<tool>``,
+        ``run_solver``, ``restore_0``, ``run_allrun``, ``run_allclean``,
+        ``clean_case``, ``post_process``, ``allrun_step``,
+        ``add_function_object_run``); Lesson Recording words it from the key.
+        """
         # Every caller already checked `self.terminal_panel is not None`.
         assert self.terminal_panel is not None
+        self._lesson_record_command(cmd, menu)
         self.terminal_panel.run_command(cmd)
         idx = self.bottom_tabs.indexOf(self.terminal_panel)
         if idx != -1:
@@ -101,7 +108,7 @@ class _ToolsOpsMixin(_Base):
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
         self.state.run_tool_options[tool] = dlg.get_values()
-        self._run_in_terminal(dlg.get_command())
+        self._run_in_terminal(dlg.get_command(), menu=f"run_tool:{tool}")
 
     # ── Tools-menu actions ────────────────────────────────────────────────────
 
@@ -126,7 +133,7 @@ class _ToolsOpsMixin(_Base):
             ),
         ):
             return
-        self._run_in_terminal("rm -rf 0 && cp -r 0.orig 0")
+        self._run_in_terminal("rm -rf 0 && cp -r 0.orig 0", menu="restore_0")
 
     def _on_run_blockmesh_clicked(self) -> None:
         if not self.state.current_case_dir or self.terminal_panel is None:
@@ -454,7 +461,7 @@ class _ToolsOpsMixin(_Base):
                     ),
                 )
                 return
-        self._run_in_terminal(dlg.get_command())
+        self._run_in_terminal(dlg.get_command(), menu="run_solver")
         if dlg.runs_in_background():
             self._background_cases.add(case_dir)
             self._background_run_timer.start()
@@ -530,7 +537,7 @@ class _ToolsOpsMixin(_Base):
             cmd = background_command([f"./{script}"], f"log.{script}", script, prefix)
         else:
             cmd = f"{prefix}./{script}"
-        self._run_in_terminal(cmd)
+        self._run_in_terminal(cmd, menu="run_allrun")
         if detach:
             self._background_cases.add(case_dir)
             self._background_run_timer.start()
@@ -551,20 +558,11 @@ class _ToolsOpsMixin(_Base):
             return None
         if len(scripts) == 1:
             return scripts[0]
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Icon.Question)
-        box.setWindowTitle(tr("Which script?"))
-        box.setText(tr(
-            "This case has a serial Allrun and an Allrun-parallel. Which one should run?"
-        ))
-        buttons = [(box.addButton(name, QMessageBox.ButtonRole.AcceptRole), name) for name in scripts]
-        box.addButton(QMessageBox.StandardButton.Cancel)
-        try:
-            box.exec()
-            clicked = box.clickedButton()
-            return next((name for button, name in buttons if button is clicked), None)
-        finally:
-            box.deleteLater()
+        return self._choose(
+            tr("Which script?"),
+            tr("This case has a serial Allrun and an Allrun-parallel. Which one should run?"),
+            [(name, name, QMessageBox.ButtonRole.AcceptRole) for name in scripts],
+        )
 
     def _reload_clean_file_from_disk(self, path: str) -> None:
         """Drop FoDE's copy of *path*, unless edited, so it is read afresh."""
@@ -598,7 +596,7 @@ class _ToolsOpsMixin(_Base):
             ),
         ):
             return
-        self._run_in_terminal("./Allclean")
+        self._run_in_terminal("./Allclean", menu="run_allclean")
 
     def _on_clean_case_clicked(self) -> None:
         if not self.state.current_case_dir or self.terminal_panel is None:
@@ -624,7 +622,7 @@ class _ToolsOpsMixin(_Base):
             )
         if not self._confirm(tr("Clean case?"), message + "\n" + tr("Continue?")):
             return
-        self._run_in_terminal("foamCleanTutorials")
+        self._run_in_terminal("foamCleanTutorials", menu="clean_case")
 
     def _show_cached_dialog(self, attr: str, factory) -> None:
         """Get-or-create a non-modal dialog cached on ``self.<attr>``.
@@ -647,15 +645,27 @@ class _ToolsOpsMixin(_Base):
         dialog.show()
 
     def _on_view_log_summary_clicked(self) -> None:
+        self._show_log_summary()
+
+    def _show_log_summary(self, path: str | None = None) -> None:
+        """Show the log summary dialog, on *path* when given (else the case's newest log).
+
+        Showing it is what Lesson Recording sees: the dialog emits ``log_viewed``
+        from its show event (first show) or from the reload (already visible).
+        """
         if not self.state.current_case_dir:
             return
         case_dir = self.state.current_case_dir
 
         def _make() -> LogSummaryDialog:
-            dialog = LogSummaryDialog(case_dir, parent=self)
+            dialog = LogSummaryDialog(case_dir, initial_file=path or "", parent=self)
             dialog.open_requested.connect(self._open_file_at_line)
+            dialog.log_viewed.connect(self._on_lesson_log_viewed)
             return dialog
 
+        existing = self._log_summary_dialog
+        if existing is not None and path:
+            existing.show_log(path)
         self._show_cached_dialog("_log_summary_dialog", _make)
 
     def _on_find_examples_clicked(self) -> None:

@@ -28,8 +28,8 @@ from pathlib import Path
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
-from PySide6.QtCore import QPoint, QSignalBlocker, Qt, QTimer
-from PySide6.QtGui import QGuiApplication, QImage, QPalette, QStandardItemModel
+from PySide6.QtCore import QPoint, QSignalBlocker, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QGuiApplication, QImage, QPalette, QResizeEvent, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QCheckBox,
@@ -37,7 +37,6 @@ from PySide6.QtWidgets import (
     QDialog,
     QDoubleSpinBox,
     QFileDialog,
-    QFormLayout,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
@@ -47,6 +46,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressDialog,
     QPushButton,
+    QSizePolicy,
     QSlider,
     QSpinBox,
     QSplitter,
@@ -69,7 +69,7 @@ from services.plot_animation import (
     latest_at,
     stamp_text,
 )
-from services.plot_data import Source, find_sources, load_source, profile_path
+from services.plot_data import Source, default_x_column, find_sources, load_source, profile_path
 from services.plot_export import (
     PlottedLine,
     default_stem,
@@ -97,6 +97,7 @@ from services.plot_spec import (
     spec_to_json,
 )
 from ui.dialogs.data_file_viewer import DataFileViewer, show_in_folder
+from ui.widgets.flow_layout import FlowLayout
 
 _ROLE = Qt.ItemDataRole.UserRole
 _REPLOT_DELAY_MS = 120
@@ -257,6 +258,59 @@ class _FontSizeSpin(QDoubleSpinBox):
         return super().stepEnabled()
 
 
+class _OneLineFlowLayout(FlowLayout):
+    """A FlowLayout that asks for one line's width and wraps only when squeezed.
+
+    FlowLayout's size hint is its minimum, the widest item, so beside a
+    stretching widget it would always be squeezed to one item per line.
+    """
+
+    def sizeHint(self) -> QSize:
+        items = [self.itemAt(i) for i in range(self.count())]
+        hints = [item.sizeHint() for item in items if item is not None]
+        if not hints:
+            return super().sizeHint()
+        margins = self.contentsMargins()
+        width = sum(h.width() for h in hints) + self._h_spacing * (len(hints) - 1)
+        height = max(h.height() for h in hints)
+        return QSize(
+            width + margins.left() + margins.right(),
+            height + margins.top() + margins.bottom(),
+        )
+
+
+class _FlowRow(QWidget):
+    """A wrapping row that keeps its minimum height at what its lines need.
+
+    Height-for-width does not pass through the QSplitter the dialog is built
+    on, so a row that wrapped got only one line's height and its lower lines
+    were drawn under the next row. As a minimum height it reaches every
+    layout above: the plot shrinks first, then the window grows taller.
+    """
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        layout = self.layout()
+        if layout is not None:
+            needed = layout.heightForWidth(self.width())
+            if needed != self.minimumHeight():
+                self.setMinimumHeight(needed)
+
+
+def _flow_row(*widgets: QWidget) -> QWidget:
+    """*widgets* in a row that wraps onto more lines when the window is narrow.
+
+    The window's minimum width is then the widest single control, not the
+    sum of a row of buttons.
+    """
+    row = _FlowRow()
+    layout = _OneLineFlowLayout(row)
+    for w in widgets:
+        layout.addWidget(w)
+    row.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+    return row
+
+
 class _AxisFields:
     """The label/min/max/step/log row of one axis."""
 
@@ -297,7 +351,16 @@ class _AxisFields:
 
 
 class PlotResultsDialog(QDialog):
-    """Non-modal plot window over one or more cases' text output."""
+    """Non-modal plot window over one or more cases' text output.
+
+    ``file_saved(kind, path, settings)`` is emitted after each file the user
+    saved (never for Save Settings or a clipboard copy): *kind* is
+    ``plot_save_image``/``plot_export_script``/``plot_export_data``/
+    ``plot_save_animation`` and *settings* describes the plot as a JSON-able
+    dict. The window knows nothing about who listens (Lesson Recording).
+    """
+
+    file_saved = Signal(str, str, dict)
 
     def __init__(self, case_dir: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -326,6 +389,13 @@ class PlotResultsDialog(QDialog):
         # itself. Ticking Log scale by hand makes it the user's.
         self._auto_log = False
         self._setting_log = False
+        # A line's own settings (Line Settings…) kept when it is unticked, so
+        # ticking it again -- after Clear Plot, say -- brings them back.
+        self._unticked: dict[tuple[str, str, str], Series] = {}
+        # (case dir, data set key) -> the column chosen under Plot Against for
+        # every line of that data set, those ticked later included. Absent: the
+        # data set's default (plot_data.default_x_column).
+        self._plot_against: dict[tuple[str, str], str] = {}
         # Open data-file windows (Open File), so one file gets one window.
         self._viewers: list[DataFileViewer] = []
         self._replot_timer = QTimer(self)
@@ -350,10 +420,13 @@ class PlotResultsDialog(QDialog):
 
     def _build_ui(self) -> None:
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.addWidget(self._build_data_side())
+        data_side = self._build_data_side()
+        splitter.addWidget(data_side)
         splitter.addWidget(self._build_plot_side())
         splitter.setStretchFactor(1, 1)
-        splitter.setSizes([320, 780])
+        # Wide enough for the case buttons on one line.
+        left = max(320, data_side.sizeHint().width())
+        splitter.setSizes([left, 1100 - left])
         layout = QVBoxLayout(self)
         layout.addWidget(splitter)
 
@@ -361,7 +434,6 @@ class PlotResultsDialog(QDialog):
         side = QWidget()
         layout = QVBoxLayout(side)
         layout.setContentsMargins(0, 0, 0, 0)
-        buttons = QHBoxLayout()
         self.add_case_btn = QPushButton(tr("Add Case…"))
         self.add_case_btn.setToolTip(tr("Add another case, to compare its data with this one's"))
         self.add_case_btn.clicked.connect(self._on_add_case)
@@ -371,9 +443,15 @@ class PlotResultsDialog(QDialog):
         self.reload_btn = QPushButton(tr("Reload"))
         self.reload_btn.setToolTip(tr("Read the files again, for data written since"))
         self.reload_btn.clicked.connect(self.reload)
-        for b in (self.add_case_btn, self.remove_case_btn, self.reload_btn):
-            buttons.addWidget(b)
-        layout.addLayout(buttons)
+        self.clear_plot_btn = QPushButton(tr("Clear Plot"))
+        self.clear_plot_btn.setToolTip(
+            tr("Untick every column. The cases stay listed, and a line ticked again "
+               "keeps its line settings.")
+        )
+        self.clear_plot_btn.clicked.connect(self.clear_plot)
+        layout.addWidget(_flow_row(
+            self.add_case_btn, self.remove_case_btn, self.reload_btn, self.clear_plot_btn
+        ))
 
         refresh = QHBoxLayout()
         self.auto_refresh_check = QCheckBox(tr("Auto-refresh"))
@@ -438,10 +516,10 @@ class PlotResultsDialog(QDialog):
         self.export_data_btn.clicked.connect(self._on_export_data)
         close_btn = QPushButton(tr("Close"))
         close_btn.clicked.connect(self.close)
-        for b in (self.copy_btn, self.save_btn, self.export_btn, self.export_data_btn):
-            out.addWidget(b)
-        out.addStretch(1)
-        out.addWidget(close_btn)
+        out.addWidget(_flow_row(
+            self.copy_btn, self.save_btn, self.export_btn, self.export_data_btn
+        ), 1)
+        out.addWidget(close_btn, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(out)
         return side
 
@@ -469,20 +547,17 @@ class PlotResultsDialog(QDialog):
             grid.addWidget(f.log, row, 5)
         grid.setColumnStretch(1, 1)
 
-        extras = QHBoxLayout()
         self.grid_check = QCheckBox(tr("Grid"))
         self.grid_check.setChecked(True)
         self.legend_check = QCheckBox(tr("Legend"))
         self.legend_check.setChecked(True)
         for c in (self.grid_check, self.legend_check):
             c.toggled.connect(self._schedule_replot)
-            extras.addWidget(c)
         self.swap_check = QCheckBox(tr("Swap X and Y"))
         self.swap_check.setToolTip(
             tr("Draw each column along x and its time or position along y, e.g. y against Ux")
         )
         self.swap_check.toggled.connect(self._on_swap_toggled)
-        extras.addWidget(self.swap_check)
         self.legend_combo = QComboBox()
         for key, name in _legend_location_names().items():
             self.legend_combo.addItem(name, key)
@@ -497,7 +572,6 @@ class PlotResultsDialog(QDialog):
         )
         self.legend_combo.currentIndexChanged.connect(self._on_legend_location_chosen)
         self.legend_check.toggled.connect(self.legend_combo.setEnabled)
-        extras.addWidget(self.legend_combo)
         self.use_view_btn = QPushButton(tr("Use Current View"))
         self.use_view_btn.setToolTip(
             tr("Copy the ranges you zoomed or panned to into Min and Max")
@@ -506,12 +580,10 @@ class PlotResultsDialog(QDialog):
         self.auto_range_btn = QPushButton(tr("Automatic Ranges"))
         self.auto_range_btn.setToolTip(tr("Clear Min and Max on both axes"))
         self.auto_range_btn.clicked.connect(self._on_auto_ranges)
-        extras.addWidget(self.use_view_btn)
-        extras.addWidget(self.auto_range_btn)
-        extras.addStretch(1)
-
-        size = QFormLayout()
-        size_row = QHBoxLayout()
+        size = QWidget()
+        size_row = QHBoxLayout(size)
+        size_row.setContentsMargins(0, 0, 0, 0)
+        size_row.addWidget(QLabel(tr("Image size:")))
         self.width_spin = QDoubleSpinBox()
         self.height_spin = QDoubleSpinBox()
         for spin, value in ((self.width_spin, 8.0), (self.height_spin, 5.0)):
@@ -531,13 +603,12 @@ class PlotResultsDialog(QDialog):
         size_row.addWidget(QLabel("×"))
         size_row.addWidget(self.height_spin)
         size_row.addWidget(self.dpi_spin)
-        size.addRow(tr("Image size:"), size_row)
-        size_row.addStretch(1)
-        extras.addLayout(size)
-        grid.addLayout(extras, 4, 0, 1, 7)
+        grid.addWidget(_flow_row(
+            self.grid_check, self.legend_check, self.swap_check, self.legend_combo,
+            self.use_view_btn, self.auto_range_btn, size,
+        ), 4, 0, 1, 7)
 
-        fonts = QHBoxLayout()
-        fonts.addWidget(QLabel(tr("Font sizes:")))
+        fonts: list[QWidget] = [QLabel(tr("Font sizes:"))]
         defaults = default_font_sizes()
         self.title_size_spin = self._size_spin(defaults["title"])
         self.label_size_spin = self._size_spin(defaults["label"])
@@ -549,12 +620,14 @@ class PlotResultsDialog(QDialog):
             (tr("Tick labels"), self.tick_size_spin),
             (tr("Legend"), self.legend_size_spin),
         ):
-            fonts.addWidget(QLabel(name))
-            fonts.addWidget(spin)
-        fonts.addStretch(1)
-        grid.addLayout(fonts, 5, 0, 1, 7)
+            pair = QWidget()
+            pair_row = QHBoxLayout(pair)
+            pair_row.setContentsMargins(0, 0, 0, 0)
+            pair_row.addWidget(QLabel(name))
+            pair_row.addWidget(spin)
+            fonts.append(pair)
+        grid.addWidget(_flow_row(*fonts), 5, 0, 1, 7)
 
-        files = QHBoxLayout()
         self.save_settings_btn = QPushButton(tr("Save Settings…"))
         self.save_settings_btn.setToolTip(
             tr("Save what is plotted and how, to open again later or in another case")
@@ -563,9 +636,12 @@ class PlotResultsDialog(QDialog):
         self.load_settings_btn = QPushButton(tr("Load Settings…"))
         self.load_settings_btn.setToolTip(tr("Replace this plot with one saved earlier"))
         self.load_settings_btn.clicked.connect(self._on_load_settings)
-        files.addWidget(self.save_settings_btn)
-        files.addWidget(self.load_settings_btn)
-        files.addStretch(1)
+        self.reset_settings_btn = QPushButton(tr("Reset Plot Settings"))
+        self.reset_settings_btn.setToolTip(
+            tr("Put the title, axes, ranges, legend, fonts and image size back to their "
+               "defaults. What is plotted stays.")
+        )
+        self.reset_settings_btn.clicked.connect(self.reset_settings)
         self.preview_label = QLabel()
         self.preview_label.setToolTip(
             tr("The plot is shown as the saved image will look, scaled to fit the window")
@@ -576,9 +652,10 @@ class PlotResultsDialog(QDialog):
                "text sizes")
         )
         self.fit_window_check.toggled.connect(self._on_fit_window)
-        files.addWidget(self.preview_label)
-        files.addWidget(self.fit_window_check)
-        grid.addLayout(files, 6, 0, 1, 7)
+        grid.addWidget(_flow_row(
+            self.save_settings_btn, self.load_settings_btn, self.reset_settings_btn,
+            self.preview_label, self.fit_window_check,
+        ), 6, 0, 1, 7)
         return box
 
     def _build_time_row(self) -> QWidget:
@@ -596,6 +673,8 @@ class PlotResultsDialog(QDialog):
         row.addWidget(QLabel(tr("Time:")))
         self.time_slider = QSlider(Qt.Orientation.Horizontal)
         self.time_slider.setRange(0, 0)
+        # Its wrapping neighbours would otherwise squeeze it to the handle.
+        self.time_slider.setMinimumWidth(100)
         self.time_slider.setToolTip(
             tr("Step the sampled lines through their output times, as the animation's frames")
         )
@@ -617,10 +696,9 @@ class PlotResultsDialog(QDialog):
         )
         self.save_anim_btn.clicked.connect(self._on_save_animation)
         row.addWidget(self.time_slider, 1)
-        row.addWidget(self.frame_label)
-        row.addWidget(self.play_btn)
-        row.addWidget(self.fps_spin)
-        row.addWidget(self.save_anim_btn)
+        controls = _flow_row(self.frame_label, self.play_btn, self.fps_spin, self.save_anim_btn)
+        controls.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+        row.addWidget(controls)
         self._frames: list[str] = []
         self._play_timer = QTimer(self)
         self._play_timer.timeout.connect(self._advance_frame)
@@ -797,8 +875,8 @@ class PlotResultsDialog(QDialog):
             os.path.basename(path), version=get_version(),
         )
         # The CSV last: a failure part-way leaves no table without its note.
-        if self._write(note, text):
-            self._write(path, table_csv(table))
+        if self._write(note, text) and self._write(path, table_csv(table)):
+            self._emit_saved("plot_export_data", path, "csv")
 
     def _confirm_note(self, note: str, replacing_csv: bool) -> bool:
         """Ask before replacing an existing note, unless it is ours and goes with
@@ -868,7 +946,9 @@ class PlotResultsDialog(QDialog):
                 bad.setFlags(Qt.ItemFlag.NoItemFlags)
                 item.addChild(bad)
                 return
-            names = [n for n in table.numeric_names() if table.names and n != table.names[0]]
+            # Not the column it is drawn against by default: a line of it would be y = x.
+            default_x = default_x_column(table)
+            names = [n for n in table.numeric_names() if n != default_x]
             if not names:
                 none = QTreeWidgetItem([tr("(no numeric columns)")])
                 none.setFlags(Qt.ItemFlag.NoItemFlags)
@@ -906,10 +986,19 @@ class PlotResultsDialog(QDialog):
                     and not self.y_fields.log.isChecked()):
                 # Residuals span decades; a linear axis shows only the first steps.
                 self._set_log_automatically(True)
-            self._series.append(Series(case_dir=case_dir, key=key, column=name))
+            kept = self._unticked.pop((case_dir, key, name), None)
+            against = self._plot_against.get((case_dir, key), "")
+            self._series.append(
+                Series(**vars(kept)) if kept is not None
+                else Series(
+                    case_dir=case_dir, key=key, column=name,
+                    x_column=against if against != name else "",
+                )
+            )
         elif not ticked:
             for s in existing:
                 self._series.remove(s)
+                self._unticked[(case_dir, key, name)] = s
         if self._auto_log and not self._only_residuals():
             self._set_log_automatically(False)
         self._schedule_replot()
@@ -999,7 +1088,8 @@ class PlotResultsDialog(QDialog):
             menu.addAction(tr("Line Settings…")).triggered.connect(
                 lambda: self.edit_line(case_dir, key, column)
             )
-            menu.addSeparator()
+        self._add_plot_against_menu(menu, case_dir, key, tr("Plot Data Set Against"))
+        menu.addSeparator()
         tick_all = menu.addAction(tr("Plot This Column in Every Case"))
         tick_all.triggered.connect(lambda: self.tick_in_all_cases(key, column, True))
         untick_all = menu.addAction(tr("Remove This Column from Every Case"))
@@ -1010,8 +1100,57 @@ class PlotResultsDialog(QDialog):
 
     def _build_source_menu(self, case_dir: str, key: str) -> QMenu:
         menu = QMenu(self)
+        if self._add_plot_against_menu(menu, case_dir, key, tr("Plot Against")):
+            menu.addSeparator()
         self._add_file_actions(menu, case_dir, key)
         return menu
+
+    def _x_choices(self, case_dir: str, key: str) -> tuple[str, list[str]]:
+        """The data set's default x column and its numeric columns (("", []) unreadable)."""
+        src = self._source(case_dir, key)
+        if src is None:
+            return "", []
+        try:
+            table = load_source(src)
+        except OSError:
+            return "", []
+        return default_x_column(table), table.numeric_names()
+
+    def _add_plot_against_menu(self, menu: QMenu, case_dir: str, key: str, title: str) -> bool:
+        """A submenu choosing the x column of every line of the data set; False if none."""
+        default_x, names = self._x_choices(case_dir, key)
+        if not names:
+            return False
+        # Parented explicitly, like the Open File submenu below.
+        sub = QMenu(title, menu)
+        menu.addMenu(sub)
+        current = self._plot_against.get((case_dir, key), "")
+        for value, text in [("", tr("{name} (default)").format(name=default_x))] + [
+            (n, n) for n in names if n != default_x
+        ]:
+            action = sub.addAction(text)
+            action.setCheckable(True)
+            action.setChecked(value == current)
+            action.triggered.connect(
+                lambda _checked=False, v=value: self.set_plot_against(case_dir, key, v)
+            )
+        return True
+
+    def set_plot_against(self, case_dir: str, key: str, column: str) -> None:
+        """Draw every line of the data set against *column* ("" for its default).
+
+        Lines ticked later follow it; Line Settings… still sets one line's own.
+        A line of *column* itself keeps the default rather than becoming y = x.
+        """
+        if column:
+            self._plot_against[(case_dir, key)] = column
+        else:
+            self._plot_against.pop((case_dir, key), None)
+        lines = [s for s in self._series if s.case_dir == case_dir and s.key == key]
+        lines += [s for k, s in self._unticked.items() if k[:2] == (case_dir, key)]
+        for s in lines:
+            s.x_column = column if s.column != column else ""
+        self._schedule_replot()
 
     def _add_file_actions(self, menu: QMenu, case_dir: str, key: str) -> None:
         """Save as CSV / Copy as Table, then Open File / Show in Folder (a
@@ -1076,6 +1215,8 @@ class PlotResultsDialog(QDialog):
         self._cases.remove(case_dir)
         self._sources.pop(case_dir, None)
         self._series = [s for s in self._series if s.case_dir != case_dir]
+        self._unticked = {k: v for k, v in self._unticked.items() if k[0] != case_dir}
+        self._plot_against = {k: v for k, v in self._plot_against.items() if k[0] != case_dir}
         self._update_hint()
         self._schedule_replot()
 
@@ -1200,7 +1341,8 @@ class PlotResultsDialog(QDialog):
             auto = next((r.label for r in self._last_resolved.series if r.series == series
                          and not series.label), "")
         times = list(src.times) if src.kind == "profile" else None
-        return LineSettingsDialog(series, names, auto or column, self, times)
+        default_x, _ = self._x_choices(case_dir, key)
+        return LineSettingsDialog(series, names, auto or column, self, times, default_x=default_x)
 
     def edit_line(self, case_dir: str, key: str, column: str) -> None:
         """Line Settings…: legend text, x column and style of one ticked column."""
@@ -1287,6 +1429,27 @@ class PlotResultsDialog(QDialog):
             for name in ("label", "x_column", "color", "linestyle", "marker", "linewidth"):
                 setattr(got, name, getattr(want, name))
             got.time = want.time
+        self._apply_settings(spec)
+        self.replot()
+        return missing
+
+    def clear_plot(self) -> None:
+        """Untick every column; the cases stay, and each line's settings are kept."""
+        for s in list(self._series):
+            self.tick(s.case_dir, s.key, s.column, False)
+        # A line whose data set has gone (a reload) has no box to untick.
+        for s in list(self._series):
+            self._set_ticked(s.case_dir, s.key, s.column, False)
+
+    def reset_settings(self) -> None:
+        """Put the plot settings back to their defaults, leaving the ticked lines alone."""
+        self._apply_settings(PlotSpec())
+        if self._series and self._only_residuals():
+            self._set_log_automatically(True)   # as ticking residuals does
+        self.replot()
+
+    def _apply_settings(self, spec: PlotSpec) -> None:
+        """Show *spec*'s plot settings (everything but its lines) in the widgets."""
         self.title_edit.setText(spec.title)
         with QSignalBlocker(self.swap_check):
             self.swap_check.setChecked(spec.swap_axes)
@@ -1313,8 +1476,6 @@ class PlotResultsDialog(QDialog):
             (self.legend_size_spin, spec.legend_size),
         ):
             spin.setValue(size or 0.0)
-        self.replot()
-        return missing
 
     # ── the plot ────────────────────────────────────────────────────────────
 
@@ -1507,7 +1668,9 @@ class PlotResultsDialog(QDialog):
             return
         if suffix != "png" and not self._confirm_corrected(chosen, path):
             return
-        self.save_animation(path, suffix, spec, frames)
+        written = self.save_animation(path, suffix, spec, frames)
+        if written:
+            self._emit_saved("plot_save_animation", written, suffix, spec)
 
     def save_animation(self, path: str, fmt: str, spec: PlotSpec, frames: list[str]) -> str | None:
         """Draw every frame at the image size and write them; returns where, or None.
@@ -1732,6 +1895,52 @@ class PlotResultsDialog(QDialog):
             return False
         return True
 
+    def file_settings(self, spec: PlotSpec, fmt: str) -> dict:
+        """The plot as a plain dict for ``file_saved`` (Lesson Recording's wording).
+
+        What the plot shows, not only what was typed: a series left unnamed gets
+        the label drawn on the plot, one left on its data set's own x column gets
+        that column's name, and a profile left on the latest time gets that time.
+        """
+        drawn: dict[int, tuple[str, str, str]] = {}
+        try:
+            for rs in resolve(spec, self._sources).series:
+                time = ""
+                if rs.kind == "profile" and rs.files:
+                    time = os.path.basename(os.path.dirname(rs.files[0]))
+                drawn[id(rs.series)] = (rs.label, rs.x_name, time)
+        except Exception:
+            pass        # a nicety; the saved file is what matters
+
+        def shown(s, i: int) -> str:
+            return drawn.get(id(s), ("", "", ""))[i]
+        return {
+            "cases": list(dict.fromkeys(os.path.basename(os.path.normpath(s.case_dir)) for s in spec.series)),
+            "series": [
+                {"data_set": s.key, "column": s.column,
+                 "x_column": s.x_column or shown(s, 1),
+                 "time": s.time or shown(s, 2), "label": s.label or shown(s, 0)}
+                for s in spec.series
+            ],
+            "title": spec.title,
+            "x_label": spec.x.label,
+            "y_label": spec.y.label,
+            "x_log": spec.x.log,
+            "y_log": spec.y.log,
+            "x_min": spec.x.min,
+            "x_max": spec.x.max,
+            "y_min": spec.y.min,
+            "y_max": spec.y.max,
+            "swap_axes": spec.swap_axes,
+            "grid": spec.grid,
+            "legend": spec.legend,
+            "size": [spec.width, spec.height],
+            "format": fmt,
+        }
+
+    def _emit_saved(self, kind: str, path: str, fmt: str, spec: PlotSpec | None = None) -> None:
+        self.file_saved.emit(kind, path, self.file_settings(spec or self.spec(), fmt))
+
     def _on_save_image(self) -> None:
         patterns = " ".join("*" + s for s in _IMAGE_SUFFIXES)
         chosen = self._ask_path(
@@ -1755,7 +1964,8 @@ class PlotResultsDialog(QDialog):
                 tr("Could not save the image:\n{error}").format(error=exc),
             )
             return
-        self._write(path, data)
+        if self._write(path, data):
+            self._emit_saved("plot_save_image", path, fmt)
 
     def _resolved_for_export(self) -> tuple[PlotSpec, Resolved, str]:
         """The plot as shown (see shown_spec), resolved, and its stamp."""
@@ -1786,6 +1996,7 @@ class PlotResultsDialog(QDialog):
             return
         if self._write(path, script):
             os.chmod(path, 0o755)
+            self._emit_saved("plot_export_script", path, "py", spec)
 
     def plotted_lines(self) -> list[PlottedLine]:
         """Every line drawn now, with its full table (gaps kept, unlike the plot)."""
@@ -1855,5 +2066,7 @@ class PlotResultsDialog(QDialog):
         if Path(data_path).exists() and not self._confirm_corrected("", data_path):
             return
         spec, resolved, stamp = self._resolved_for_export()
-        if self._write(data_path, gnuplot_data(resolved)):
-            self._write(path, gnuplot_script(spec, resolved, Path(data_path).name, stamp))
+        if self._write(data_path, gnuplot_data(resolved)) and self._write(
+            path, gnuplot_script(spec, resolved, Path(data_path).name, stamp)
+        ):
+            self._emit_saved("plot_export_script", path, "gp", spec)

@@ -149,3 +149,31 @@ def _defines_sampling(root: FoamNode | None) -> bool:
         ):
             return True
     return False
+
+
+def drawn_data(kind: str, root: FoamNode, name: str) -> object | None:
+    """What the 3-D view draws for a *kind* file whose tree is *root* (None: unknown kind).
+
+    Comparable by ``repr``: Lesson Recording takes a save's 3-D picture only
+    when this differs before and after, so changing ``endTime`` in a
+    ``controlDict`` that pulls in sampling lines adds no picture of an
+    unchanged scene. A snappy surface file is not read (no case directory):
+    its *name* is part of the result, and that is what a save can change.
+    """
+    from foam.block_mesh_extractor import extract_block_mesh_data
+    from foam.sampling_extractor import extract_sampling_data
+    from foam.set_fields_extractor import extract_set_fields_data
+    from foam.snappy_hex_mesh_extractor import extract_snappy_hex_mesh_data
+    from foam.topo_set_extractor import extract_topo_set_data
+
+    if kind == BLOCK_MESH:
+        return extract_block_mesh_data(root)
+    if kind == TOPO_SET:
+        return extract_topo_set_data(root)
+    if kind == SNAPPY_HEX_MESH:
+        return extract_snappy_hex_mesh_data(root, None)
+    if kind == SET_FIELDS:
+        return extract_set_fields_data(root)
+    if kind == SAMPLING:
+        return extract_sampling_data(root, name)
+    return None

@@ -118,3 +118,31 @@ class TestSamplingByContent:
         # A default-named dictionary keeps its overlay whatever it contains.
         root = _root("type sets;\n")
         assert vd.viewer_dict_kind("/case/system/topoSetDict", root) == vd.TOPO_SET
+
+
+_SAMPLING = """FoamFile { version 2.0; format ascii; class dictionary; object sampling; }
+type sets;
+libs (sampling);
+sets
+{
+    gauge
+    {
+        type face;
+        axis xyz;
+        start (0.02 0.20 0.005);
+        end (0.02 0.25 0.005);
+    }
+}
+"""
+
+
+def test_drawn_data_ignores_what_the_view_does_not_draw():
+    from foam.parser import OpenFoamParser
+    from ui.viewer_dicts import SAMPLING, drawn_data
+
+    def drawn(text: str) -> str:
+        return repr(drawn_data(SAMPLING, OpenFoamParser(text).parse(), "sampling"))
+
+    assert drawn(_SAMPLING) == drawn(_SAMPLING.replace("libs (sampling);", "libs (sampling); enabled true;"))
+    assert drawn(_SAMPLING) != drawn(_SAMPLING.replace("0.25 0.005", "0.30 0.005"))
+    assert drawn_data("no_such_kind", OpenFoamParser(_SAMPLING).parse(), "x") is None

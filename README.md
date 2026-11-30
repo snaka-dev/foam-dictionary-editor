@@ -2,7 +2,7 @@
 
 **A desktop editor for OpenFOAM cases** — open a case, see what its dictionaries describe, edit them with help on every key, and run the case without memorising commands. FoDE (pronounced "foh-dee") is free and open source, written in Python with PySide6.
 
-🎬 [Demo movies](docs/DEMO_SCRIPTS.md) (sixteen, on Vimeo) · 📖 [User Guide](USER_GUIDE.md) · 🖼️ [Screenshots](docs/SCREENSHOTS.md) · 📄 Published in [*SoftwareX*](https://doi.org/10.1016/j.softx.2026.102852) — see [Citation](#citation)
+🎬 [Demo movies](docs/DEMO_SCRIPTS.md) (seventeen, on Vimeo) · 📖 [User Guide](USER_GUIDE.md) · 🖼️ [Screenshots](docs/SCREENSHOTS.md) · 📄 Published in [*SoftwareX*](https://doi.org/10.1016/j.softx.2026.102852) — see [Citation](#citation)
 
 ![Main window — Tree and Editor tabs](docs/images/main-window-tree-editor.png)
 
@@ -32,6 +32,8 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt pyvista pyvistaqt matplotlib
 ```
+
+This installs the latest release, which is what the `main` branch holds. The `dev` branch is a snapshot of unreleased work, updated whenever a feature is finished: `git switch dev` to try it, and use the [Releases page](https://github.com/snaka-dev/foam-dictionary-editor/releases) for a stable version.
 
 `pyvista` and `pyvistaqt` give you the 3-D viewer. They are optional — leave them out and everything else works — but most of what FoDE shows you is in that view. `matplotlib` draws [Plot Results](USER_GUIDE.md#plot-results), and is optional in the same way. (pyvista installs it anyway.)
 
@@ -157,7 +159,7 @@ The `cavity/` cases, `snappyMultiRegionHeater`, `damBreak`, and `pitzDaily` are 
 
 - [User Guide](USER_GUIDE.md) — every panel, menu and workflow.
 - [Screenshots](docs/SCREENSHOTS.md) — annotated pictures of the app.
-- [Demo movies](docs/DEMO_SCRIPTS.md) — sixteen short walkthroughs on Vimeo, with their shot-by-shot scripts. Start with [Edit, see, run](https://vimeo.com/1218332419?texttrack=en) (~94 s), or watch [the whole workflow](https://vimeo.com/1217899060?texttrack=en) (~3 min 41 s).
+- [Demo movies](docs/DEMO_SCRIPTS.md) — seventeen short walkthroughs on Vimeo, with their shot-by-shot scripts. Start with [Edit, see, run](https://vimeo.com/1218332419?texttrack=en) (~94 s), or watch [the whole workflow](https://vimeo.com/1217899060?texttrack=en) (~3 min 41 s).
 - [Release notes](RELEASE_NOTES.md) — what changed in each version.
 - [Developer guide](DEVELOPER.md) — project structure, development setup and tests.
 

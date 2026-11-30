@@ -34,6 +34,7 @@ from services.case_paths import (
     editable,
     writable,
 )
+from services.lesson import LESSON_DIR
 from ui.dialogs.case_library_dialog import CaseLibraryDialog
 from ui.dialogs.duplicate_case_dialog import DuplicateCaseDialog
 from ui.dialogs.reset_settings_dialog import ResetSettingsDialog
@@ -65,6 +66,8 @@ class _CaseOpsMixin(_Base):
             return
 
         if not self._confirm_open_dir(directory):
+            return
+        if not self._lesson_begin_switch(directory, "open"):
             return
         app_config.set_default_case_dir(str(Path(directory).parent))
         app_config.save()
@@ -101,6 +104,8 @@ class _CaseOpsMixin(_Base):
         if not directory:
             return
         if not self._confirm_open_dir(directory):
+            return
+        if not self._lesson_begin_switch(directory, "open"):
             return
         self._load_case_dir(directory)
 
@@ -252,9 +257,19 @@ class _CaseOpsMixin(_Base):
         visible-files copy skips anything whose real location is outside.
         """
         if copy_all:
-            shutil.copytree(source_dir, str(dest), symlinks=True)
-            return []
-        return self._copy_visible_files(source_dir, dest).skipped
+            # Not the Lesson Recording: a recording carried along is copied by
+            # its own move_to, and one left behind must not turn up in the copy.
+            shutil.copytree(
+                source_dir, str(dest), symlinks=True,
+                ignore=shutil.ignore_patterns(LESSON_DIR),
+            )
+            skipped: list[str] = []
+        else:
+            skipped = self._copy_visible_files(source_dir, dest).skipped
+        # The Cases tab and the Case Browser list the new folder without a refresh,
+        # also when the copy is not opened.
+        self._case_navigator.notify_added(dest)
+        return skipped
 
     def _run_duplicate(self, source_dir: str, dest: Path, copy_all: bool) -> None:
         if not self._confirm_and_remove_existing_dir(dest, tr("Duplicate Error"), source_dir):
@@ -275,6 +290,12 @@ class _CaseOpsMixin(_Base):
             cfg = get_app_config()
             cfg.set_default_case_dir(str(dest.parent))
             cfg.save()
+            self._lesson_begin_switch(
+                # Any source, the open case or a tutorial: "copy X as Y" is the
+                # step a student repeats, and the source path is recorded.
+                str(dest), "duplicate",
+                source_dir=source_dir, cancellable=False,
+            )
             self._load_case_dir(str(dest))
         else:
             self.statusBar().showMessage(
@@ -338,6 +359,9 @@ class _CaseOpsMixin(_Base):
         cfg = get_app_config()
         cfg.set_default_case_dir(str(dest.parent))
         cfg.save()
+        self._lesson_begin_switch(
+            str(dest), "save_as", source_dir=source_dir, cancellable=False
+        )
         self._load_case_dir(str(dest))
         if skipped:
             done = tr("Saved as new case, with omissions: {dest}").format(dest=dest)

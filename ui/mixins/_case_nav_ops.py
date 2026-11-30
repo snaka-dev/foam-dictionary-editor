@@ -36,6 +36,7 @@ from services.case_paths import pin_case_root
 from services.include_scan import clear_scan_cache
 from ui.case_navigation import refusal_message
 from ui.layout_constants import STATUS_NORMAL, STATUS_WARNING
+from ui.mixins._ui_ops import CHOICE_CANCEL
 
 if TYPE_CHECKING:
     from ui.mixins._protocol import MainWindowProtocol as _Base
@@ -73,6 +74,8 @@ class _CaseNavOpsMixin(_Base):
         if not self._confirm_discard_if_needed():
             return
         if not self._confirm_open_dir(path):
+            return
+        if not self._lesson_begin_switch(path, "open"):
             return
         self._load_case_dir(path)
         self.raise_()
@@ -154,15 +157,11 @@ class _CaseNavOpsMixin(_Base):
             )
         # A named button rather than _confirm's Yes/No: "Move" says what will
         # happen, which matters more the moment the thing being moved is data.
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Icon.Question)
-        box.setWindowTitle(tr("Move Folder"))
-        box.setText(message)
-        box.setInformativeText(detail)
-        move_btn = box.addButton(tr("Move"), QMessageBox.ButtonRole.AcceptRole)
-        box.setDefaultButton(box.addButton(QMessageBox.StandardButton.Cancel))
-        box.exec()
-        if box.clickedButton() is not move_btn:
+        if self._choose(
+            tr("Move Folder"), message,
+            [("move", tr("Move"), QMessageBox.ButtonRole.AcceptRole)],
+            informative=detail, default=CHOICE_CANCEL,
+        ) != "move":
             return
         self._run_case_nav_move(source, destination, tr("Moved {name}"))
 
@@ -190,22 +189,23 @@ class _CaseNavOpsMixin(_Base):
             info.append(tr("Everything inside it goes to the trash too."))
         if is_open:
             info.append(tr("This case is currently open. It will be closed."))
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Icon.Warning)
-        box.setWindowTitle(tr("Delete Folder"))
-        box.setText(tr("Delete <b>{name}</b>?").format(name=target.name))
-        box.setInformativeText("\n\n".join(info))
-        trash_btn = box.addButton(tr("Move to Trash"), QMessageBox.ButtonRole.DestructiveRole)
-        cancel_btn = box.addButton(QMessageBox.StandardButton.Cancel)
-        box.setDefaultButton(cancel_btn)
-        box.exec()
-        if box.clickedButton() is not trash_btn:
+            if self._lesson is not None:
+                info.append(
+                    tr("Its lesson recording (being recorded now) goes to the trash too.")
+                )
+        if self._choose(
+            tr("Delete Folder"), tr("Delete <b>{name}</b>?").format(name=target.name),
+            [("trash", tr("Move to Trash"), QMessageBox.ButtonRole.DestructiveRole)],
+            icon=QMessageBox.Icon.Warning, informative="\n\n".join(info), default=CHOICE_CANCEL,
+        ) != "trash":
             return
 
         # Before the removal, not after: gnuplot would otherwise keep writing
         # into a deleted inode and the temp-script cleanup would race teardown.
         self._stop_foam_monitor()
         if is_open:
+            self._lesson_close_review(cancellable=False, ask=False)    # its edits go with the folder
+            self._lesson_stop()     # before the folder goes: the stop line is written into it
             self._close_case()
         if self.state.diff.case_dir and is_within(Path(self.state.diff.case_dir), target):
             self._clear_diff()
@@ -272,22 +272,16 @@ class _CaseNavOpsMixin(_Base):
                 tr("Moved to trash: {name}").format(name=path.name), STATUS_NORMAL
             )
             return True
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Icon.Warning)
-        box.setWindowTitle(tr("Could Not Move to Trash"))
-        box.setText(tr("<b>{name}</b> could not be moved to the trash.").format(name=path.name))
-        box.setInformativeText(
-            tr("Reason: {reason}\n\nDeleting permanently cannot be undone.").format(
+        if self._choose(
+            tr("Could Not Move to Trash"),
+            tr("<b>{name}</b> could not be moved to the trash.").format(name=path.name),
+            [("delete", tr("Delete Permanently"), QMessageBox.ButtonRole.DestructiveRole)],
+            icon=QMessageBox.Icon.Warning,
+            informative=tr("Reason: {reason}\n\nDeleting permanently cannot be undone.").format(
                 reason=handle.errorString()
-            )
-        )
-        delete_btn = box.addButton(
-            tr("Delete Permanently"), QMessageBox.ButtonRole.DestructiveRole
-        )
-        cancel_btn = box.addButton(QMessageBox.StandardButton.Cancel)
-        box.setDefaultButton(cancel_btn)
-        box.exec()
-        if box.clickedButton() is not delete_btn:
+            ),
+            default=CHOICE_CANCEL,
+        ) != "delete":
             return False
         try:
             shutil.rmtree(path)
@@ -302,6 +296,10 @@ class _CaseNavOpsMixin(_Base):
         was_reference = bool(self.state.diff.case_dir) and is_within(
             Path(str(self.state.diff.case_dir)), source
         )
+        # Before the move: afterwards the window's case folder no longer
+        # exists, so a Save in the question that follows could not land.
+        if was_open and not self._lesson_close_review(cancellable=True):
+            return
         try:
             perform_move(source, destination)
         except OSError as e:
@@ -320,6 +318,7 @@ class _CaseNavOpsMixin(_Base):
             return
         self._case_navigator.notify_moved(source, destination)
         if was_open:
+            self._lesson_follow_move(str(source))
             self._load_case_dir(str(destination))
         if was_reference:
             self._start_comparison_with(str(destination))
@@ -329,6 +328,8 @@ class _CaseNavOpsMixin(_Base):
 
     def _close_case(self) -> None:
         """The inverse of _load_case_dir: leave the window with no case open."""
+        self._lesson_close_review(cancellable=False)
+        self._lesson_stop()
         if self._case_dir_watcher.directories():
             self._case_dir_watcher.removePaths(self._case_dir_watcher.directories())
         self._file_list_refresh_timer.stop()

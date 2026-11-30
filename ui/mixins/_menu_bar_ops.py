@@ -89,14 +89,38 @@ class _MenuBarOpsMixin(_Base):
         # List -- which only ever undoes what Manage Extra Files added -- joins
         # them rather than sitting alone.
         case_menu.addAction(tr("Clean Backup Files…")).triggered.connect(self._on_clean_backups)
-        case_menu.addAction(tr("Manage Extra Files & Directories…")).triggered.connect(
+        # "&&": a single "&" is a menu mnemonic and was drawn as "Files _Directories".
+        case_menu.addAction(tr("Manage Extra Files & Directories…").replace("&", "&&")).triggered.connect(
             self._on_manage_extra_files
         )
         case_menu.addAction(tr("Reset File List")).triggered.connect(self.reset_file_list)
         case_menu.addSeparator()
         case_menu.addAction(tr("Compare with Case…")).triggered.connect(self._compare_with_case)
         case_menu.addSeparator()
+        self._build_lesson_menu(case_menu)
+        case_menu.addSeparator()
         _act(case_menu, tr("Exit"),                   "Ctrl+Q",       self.close)
+
+    def _build_lesson_menu(self, case_menu) -> None:
+        """Case > Lesson Recording (see ui/mixins/_lesson_ops.py)."""
+        menu = case_menu.addMenu(tr("Lesson Recording"))
+        start = menu.addAction(tr("Start…"))
+        start.triggered.connect(self._on_lesson_start)
+        note = menu.addAction(tr("Add Note…"))
+        note.triggered.connect(self._on_lesson_add_note)
+        stop = menu.addAction(tr("Stop"))
+        stop.triggered.connect(self._on_lesson_stop)
+        menu.addSeparator()
+        menu.addAction(self._lesson_select_changed_action)
+        menu.addSeparator()
+        review = menu.addAction(tr("Review Steps…"))
+        review.triggered.connect(self._on_lesson_review_steps)
+        generate = menu.addAction(tr("Generate Guide…"))
+        generate.triggered.connect(self._on_lesson_generate_guide)
+        self._lesson_actions = {
+            "start": start, "note": note, "stop": stop, "review": review, "generate": generate,
+        }
+        self._lesson_update_actions()
 
     def _build_settings_menu(self, menubar) -> None:
         settings_menu = menubar.addMenu(tr("Settings"))

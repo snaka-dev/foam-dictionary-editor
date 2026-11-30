@@ -295,6 +295,9 @@ class _ModelOpsMixin(_Base):
         self.editor_panel.set_text("")
         self.editor_panel.set_read_only(False)
         self._load_tree(FoamNode(name="root", node_type="dictionary"))
+        # Replacing the model emits no selection change, so the pane would keep
+        # showing the previous case's entry beside an empty tree.
+        self.detail_panel.show_empty()
         self._update_window_title()
         self._update_file_label()
         self._update_bm_side_by_side_btn()

@@ -345,3 +345,29 @@ def test_clear_forgets_the_case(qapp, make_panel, tmp_path):
     panel.set_case_dir(str(tmp_path / "cavity"))
     panel.clear()
     assert panel._default_image_path() == "3Dview.png"
+
+
+# ── screenshot(): the public capture a lesson recording uses ─────────────────
+
+def test_screenshot_writes_through_the_plotter(qapp, make_panel, tmp_path):
+    panel = make_panel()
+
+    class _Writing(_StubPlotter):
+        def screenshot(self, path):
+            super().screenshot(path)
+            pathlib.Path(path).write_bytes(b"png")
+
+    panel._plotter = _Writing()  # type: ignore[assignment]
+    shot = str(tmp_path / "shot.png")
+    assert panel.can_screenshot()
+    assert panel.screenshot(shot) is True
+    assert panel._plotter.paths == [shot]
+
+
+def test_screenshot_without_a_plotter_or_a_file_is_false(qapp, make_panel, tmp_path):
+    panel = make_panel()
+    panel._plotter = _StubPlotter()  # type: ignore[assignment]   # writes nothing
+    assert panel.screenshot(str(tmp_path / "shot.png")) is False
+    panel._plotter = None
+    assert not panel.can_screenshot()
+    assert panel.screenshot(str(tmp_path / "shot.png")) is False

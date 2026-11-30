@@ -68,6 +68,8 @@ class LineSettingsDialog(QDialog):
         automatic_label: str,
         parent: QWidget | None = None,
         times: list[str] | None = None,
+        *,
+        default_x: str | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle(tr("Line Settings"))
@@ -81,10 +83,12 @@ class LineSettingsDialog(QDialog):
         form.addRow(tr("Legend label:"), self.label_edit)
 
         self.x_combo = QComboBox()
-        first = x_choices[0] if x_choices else ""
-        self.x_combo.addItem(tr("{name} (the first column)").format(name=first), "")
-        for name in x_choices[1:]:
-            if name != series.column:
+        # The data set's default: its first column, or the coordinate a line
+        # sampled with `axis xyz` runs along (plot_data.default_x_column).
+        first = default_x if default_x is not None else (x_choices[0] if x_choices else "")
+        self.x_combo.addItem(tr("{name} (default)").format(name=first), "")
+        for name in x_choices:
+            if name not in (series.column, first):
                 self.x_combo.addItem(name, name)
         index = self.x_combo.findData(series.x_column if series.x_column != first else "")
         self.x_combo.setCurrentIndex(max(index, 0))

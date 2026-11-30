@@ -2,7 +2,7 @@
 
 **OpenFOAM のケースを扱うデスクトップエディタです。** ケースを開くと辞書の内容が目に見え、すべてのキーに説明が付いた状態で編集でき、コマンドを覚えていなくてもケースを実行できます。FoDE（読み方: "フォーディー"）は Python と PySide6 で書かれた、無料のオープンソースソフトウェアです。
 
-🎬 [デモ動画](docs/DEMO_SCRIPTS_ja.md)（16 本、Vimeo）· 📖 [ユーザーガイド](USER_GUIDE_ja.md) · 🖼️ [スクリーンショット](docs/SCREENSHOTS_ja.md) · 📄 [*SoftwareX*](https://doi.org/10.1016/j.softx.2026.102852) に掲載 — 「[引用](#引用)」を参照
+🎬 [デモ動画](docs/DEMO_SCRIPTS_ja.md)（17 本、Vimeo）· 📖 [ユーザーガイド](USER_GUIDE_ja.md) · 🖼️ [スクリーンショット](docs/SCREENSHOTS_ja.md) · 📄 [*SoftwareX*](https://doi.org/10.1016/j.softx.2026.102852) に掲載 — 「[引用](#引用)」を参照
 
 ![メインウィンドウ — Tree と Editor タブ](docs/images/main-window-tree-editor.png)
 
@@ -32,6 +32,8 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt pyvista pyvistaqt matplotlib
 ```
+
+これで最新のリリースが入ります。`main` ブランチにあるのはリリース版です。`dev` ブランチは未リリースの作業のスナップショットで、機能が 1 つ仕上がるたびに更新します。試すには `git switch dev` とし、安定版には [Releases ページ](https://github.com/snaka-dev/foam-dictionary-editor/releases)を使ってください。
 
 `pyvista` と `pyvistaqt` は 3D ビューアのためのものです。入れなくても他の機能はすべて動きますが、FoDE が見せてくれるものの多くはこのビューの中にあります。`matplotlib` は [Plot Results](USER_GUIDE_ja.md#plot-results) の描画に使い、同じくオプションです（pyvista を入れると一緒に入ります）。
 
@@ -157,7 +159,7 @@ python3 main.py --variant no-terminal-blockmesh   # ターミナルなし、3D �
 
 - [ユーザーガイド](USER_GUIDE_ja.md) — すべてのパネル・メニュー・操作手順。
 - [スクリーンショット](docs/SCREENSHOTS_ja.md) — 注釈付きの画面写真。
-- [デモ動画](docs/DEMO_SCRIPTS_ja.md) — Vimeo の短い紹介動画 16 本と、ショットごとの台本。まずは [編集し、見て、実行する](https://vimeo.com/1218332419?texttrack=ja)（約 94 秒）から。[ワークフロー全体](https://vimeo.com/1217899060?texttrack=ja)（約 3 分 41 秒）もあります。
+- [デモ動画](docs/DEMO_SCRIPTS_ja.md) — Vimeo の短い紹介動画 17 本と、ショットごとの台本。まずは [編集し、見て、実行する](https://vimeo.com/1218332419?texttrack=ja)（約 94 秒）から。[ワークフロー全体](https://vimeo.com/1217899060?texttrack=ja)（約 3 分 41 秒）もあります。
 - [リリースノート](RELEASE_NOTES_ja.md) — バージョンごとの変更点。
 - [開発者ガイド](DEVELOPER_ja.md) — プロジェクト構成、開発環境、テスト。
 
