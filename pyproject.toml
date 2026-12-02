@@ -16,7 +16,7 @@ warn_unused_ignores = true
 
 # numpy 2.5's bundled stubs use PEP 695 `type` statements, which are only valid
 # syntax under python_version >= 3.12; this project's mypy target is 3.10 (the
-# minimum supported runtime per CLAUDE.md). Skip following numpy's own stubs
+# minimum supported runtime per DEVELOPER.md). Skip following numpy's own stubs
 # (follow_imports_for_stubs is needed alongside follow_imports=skip because
 # numpy ships inline/typed stubs, not a separate stub-only package, and mypy
 # only honours plain follow_imports for the latter) rather than raising the

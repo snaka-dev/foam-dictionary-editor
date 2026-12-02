@@ -19,7 +19,7 @@ import re
 import subprocess
 from pathlib import Path
 
-__version__ = "1.22.0"
+__version__ = "1.23.0"
 
 _REPO_DIR = Path(__file__).resolve().parent
 

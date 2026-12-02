@@ -221,3 +221,213 @@ def test_close_proceeds_when_the_user_agrees(main_window, monkeypatch):
     assert event.isAccepted()
     assert term.cleaned
     main_window.terminal_panel = None
+
+
+# ── the unsaved-changes question counts every dirty file ─────────────────────
+
+def _case_with_two_dicts(tmp_path):
+    (tmp_path / "system").mkdir()
+    (tmp_path / "constant").mkdir()
+    a = tmp_path / "system" / "controlDict"
+    b = tmp_path / "system" / "fvSchemes"
+    a.write_text("endTime 1;\n", encoding="utf-8")
+    b.write_text("default none;\n", encoding="utf-8")
+    return str(a), str(b)
+
+
+def test_discard_question_covers_a_dirty_file_that_is_not_open(
+    main_window, tmp_path, monkeypatch
+):
+    """Editing one file and moving to another left text_dirty False, and a
+    close or case switch then dropped the first file's edits unasked."""
+    a, b = _case_with_two_dicts(tmp_path)
+    main_window._load_case_dir(str(tmp_path))
+    main_window.state.file_dirty[a] = True
+    main_window.state.current_file = b
+    main_window.state.text_dirty = False
+
+    asked = []
+    monkeypatch.setattr(
+        main_window, "_confirm", lambda title, text: asked.append(text) or False
+    )
+    assert main_window._confirm_discard_if_needed() is False
+    # Named: "the text editor" would mean the clean file on screen.
+    assert len(asked) == 1 and "controlDict has unsaved changes" in asked[0]
+
+
+def test_discard_question_names_each_dirty_file(main_window, tmp_path, monkeypatch):
+    a, b = _case_with_two_dicts(tmp_path)
+    main_window._load_case_dir(str(tmp_path))
+    main_window.state.file_dirty[a] = True
+    main_window.state.file_dirty[b] = True
+
+    asked = []
+    monkeypatch.setattr(
+        main_window, "_confirm", lambda title, text: asked.append(text) or True
+    )
+    assert main_window._confirm_discard_if_needed() is True
+    assert os.path.join("system", "controlDict") in asked[0]
+    assert os.path.join("system", "fvSchemes") in asked[0]
+
+
+def test_no_discard_question_without_unsaved_changes(main_window, tmp_path, monkeypatch):
+    _case_with_two_dicts(tmp_path)
+    main_window._load_case_dir(str(tmp_path))
+    monkeypatch.setattr(
+        main_window, "_confirm", lambda *a: (_ for _ in ()).throw(AssertionError("asked"))
+    )
+    assert main_window._confirm_discard_if_needed() is True
+
+
+# ── a binary field file is never written from a text buffer ──────────────────
+
+def test_a_binary_field_file_opens_read_only_and_is_not_saved(main_window, tmp_path):
+    (tmp_path / "system").mkdir()
+    (tmp_path / "constant").mkdir()
+    (tmp_path / "0").mkdir()
+    (tmp_path / "system" / "controlDict").write_text("endTime 1;\n", encoding="utf-8")
+    field = tmp_path / "0" / "U"
+    raw = (
+        b"FoamFile\n{\n    format binary;\n    class volVectorField;\n    object U;\n}\n"
+        b"internalField nonuniform List<vector> 2\n(" + bytes([0, 200, 13, 10, 255, 128]) + b");\n"
+    )
+    field.write_bytes(raw)
+
+    main_window._load_case_dir(str(tmp_path))
+    path = str(field)
+    assert path in main_window.state.binary_files
+    assert main_window._is_read_only(path)
+
+    main_window.load_selected_file(path)
+    main_window.state.file_buffers[path] = "damaged"
+    main_window.state.file_dirty[path] = True
+    main_window.state.text_dirty = True
+    main_window.save_file()
+    main_window.save_all_files()
+    assert field.read_bytes() == raw
+
+
+# ── a tree edit over unapplied editor text says so ───────────────────────────
+
+def _edit_first_value_in_tree(win) -> None:
+    model = win.state.current_model
+    index = model.index(0, model.COL_VALUE)
+    assert model.setData(index, "2")
+
+
+def test_a_tree_edit_over_unapplied_editor_text_warns(main_window, tmp_path, qtbot):
+    """Text typed in the editor and never applied was replaced by the next
+    tree edit with nothing said; the status bar now says it, and how to get
+    the text back."""
+    a, _ = _case_with_two_dicts(tmp_path)
+    main_window._load_case_dir(str(tmp_path))
+    main_window.load_selected_file(a)
+    main_window.editor_panel.editor.insertPlainText("deltaT 0.1;\n")
+    assert main_window.state.unapplied_text
+
+    _edit_first_value_in_tree(main_window)
+    qtbot.wait(10)
+
+    assert "not applied" in main_window.statusBar().currentMessage()
+    assert not main_window.state.unapplied_text
+    main_window.state.file_dirty.clear()
+    main_window.state.text_dirty = False
+
+
+def test_a_tree_edit_with_the_editor_in_sync_does_not_warn(
+    main_window, tmp_path, qtbot
+):
+    a, _ = _case_with_two_dicts(tmp_path)
+    main_window._load_case_dir(str(tmp_path))
+    main_window.load_selected_file(a)
+
+    _edit_first_value_in_tree(main_window)
+    qtbot.wait(10)
+
+    assert "not applied" not in main_window.statusBar().currentMessage()
+    main_window.state.file_dirty.clear()
+    main_window.state.text_dirty = False
+
+
+# ── the entries of a tree stay located in the text written from it ───────────
+
+def _open_control_dict(main_window, tmp_path) -> None:
+    (tmp_path / "system").mkdir()
+    path = tmp_path / "system" / "controlDict"
+    path.write_text(
+        "application     icoFoam;\nstartTime       0;\nendTime         0.5;\n", encoding="utf-8"
+    )
+    main_window._load_case_dir(str(tmp_path))
+    main_window.load_selected_file(str(path))
+
+
+def test_a_tree_edit_keeps_entries_located_in_the_new_text(main_window, tmp_path):
+    """An added entry moved the rest down; selecting one highlighted its old lines."""
+    _open_control_dict(main_window, tmp_path)
+    root = main_window.state.current_root
+    first, last = root.children[0], root.children[-1]
+    old_line = last.source_line
+
+    main_window._tree_duplicate(first)
+
+    span = main_window.state.source_spans[id(last)]
+    assert span[0] == old_line + 1
+    assert last.source_line == old_line
+    lines = main_window.editor_panel.get_text().splitlines()
+    assert lines[span[0] - 1].startswith(last.name)
+    assert "stale" not in main_window.editor_autoscroll_checkbox.text()
+    main_window.state.file_dirty.clear()
+    main_window.state.text_dirty = False
+
+
+def test_the_stale_mark_goes_once_the_tree_is_written_into_the_editor(main_window, tmp_path):
+    """It stayed after a tree edit or Reload from Tree, though the text was the tree's again."""
+    _open_control_dict(main_window, tmp_path)
+
+    main_window._on_user_text_changed()
+    assert "stale" in main_window.editor_autoscroll_checkbox.text()
+    main_window.reload_text_from_tree()
+    assert "stale" not in main_window.editor_autoscroll_checkbox.text()
+
+    main_window._on_user_text_changed()
+    assert main_window.state.source_spans is None
+    main_window._after_model_edit()
+    assert main_window.state.source_spans is not None
+    assert "stale" not in main_window.editor_autoscroll_checkbox.text()
+    main_window.state.file_dirty.clear()
+    main_window.state.text_dirty = False
+
+
+def test_a_duplicate_of_the_first_entry_goes_on_its_own_line(main_window, tmp_path):
+    """With nothing before it in the file, the copy was written on the original's line."""
+    _open_control_dict(main_window, tmp_path)
+    main_window._tree_duplicate(main_window.state.current_root.children[0])
+    assert main_window.editor_panel.get_text().startswith(
+        "application     icoFoam;\napplication     icoFoam;\nstartTime"
+    )
+    main_window.state.file_dirty.clear()
+    main_window.state.text_dirty = False
+
+
+def test_comment_out_and_restore_leave_the_spacing_as_it_was(main_window, tmp_path):
+    """A blank line appeared above the comment; restoring must give the text back exactly."""
+    (tmp_path / "system").mkdir()
+    path = tmp_path / "system" / "controlDict"
+    text = "application     icoFoam;\n\nstartTime       0;\n\nPISO\n{\n    nCorr 2;\n    pRef 0;\n}\n"
+    path.write_text(text, encoding="utf-8")
+    main_window._load_case_dir(str(tmp_path))
+    main_window.load_selected_file(str(path))
+    root = main_window.state.current_root
+
+    main_window._tree_comment_out(root.children[1])
+    assert main_window.editor_panel.get_text() == text.replace("startTime ", "// startTime ")
+    main_window._tree_restore_comment(root.children[1])
+    assert main_window.editor_panel.get_text() == text
+
+    piso = main_window.state.current_root.children[2]
+    main_window._tree_comment_out(piso.children[1])
+    assert "    nCorr 2;\n//     pRef 0;\n}" in main_window.editor_panel.get_text()
+    main_window._tree_restore_comment(piso.children[1])
+    assert main_window.editor_panel.get_text() == text
+    main_window.state.file_dirty.clear()
+    main_window.state.text_dirty = False

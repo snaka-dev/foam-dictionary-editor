@@ -58,10 +58,9 @@ class _DiffOpsMixin(_Base):
         """Set *directory* as the reference case and show the comparison UI."""
         self.state.diff.case_dir = directory
         name = Path(directory).name or directory
-        self._diff_path_label.setText(
-            tr("Comparing with: <b>{name}</b>  ({directory})").format(name=name, directory=directory)
-        )
+        self._diff_path_label.setText(tr("Comparing with: <b>{name}</b>").format(name=name))
         self._diff_path_label.setTextFormat(Qt.TextFormat.RichText)
+        self._diff_dir_label.set_full_text(directory)
         self._diff_bar.show()
         self._recompute_diff()
         QTimer.singleShot(0, self._precompute_all_diff_counts)

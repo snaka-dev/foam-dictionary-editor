@@ -33,6 +33,7 @@ that cannot be inferred become ``col N``.
 from __future__ import annotations
 
 import gzip
+import io
 import math
 import re
 import time
@@ -85,6 +86,8 @@ class Table:
 
 # A file changed this recently may be in the middle of being written.
 _WRITING_SECONDS = 10.0
+# The most a compressed data file may decompress to.
+_MAX_DECOMPRESSED = 256 * 1024 * 1024
 
 
 def _read_text(path: Path) -> str:
@@ -100,7 +103,10 @@ def _read_text(path: Path) -> str:
     stat = path.stat()
     raw = path.read_bytes()
     if raw[:2] == b"\x1f\x8b":
-        raw = gzip.decompress(raw)
+        # Capped: a small crafted archive can decompress to gigabytes.
+        raw = gzip.GzipFile(fileobj=io.BytesIO(raw)).read(_MAX_DECOMPRESSED + 1)
+        if len(raw) > _MAX_DECOMPRESSED:
+            raise OSError(f"{path}: decompressed data too large; not read")
     if raw and not raw.endswith(b"\n") and time.time() - stat.st_mtime < _WRITING_SECONDS:
         raw = raw[: raw.rfind(b"\n") + 1]
     return raw.decode("utf-8", errors="replace")

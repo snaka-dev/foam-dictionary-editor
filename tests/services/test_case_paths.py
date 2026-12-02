@@ -479,3 +479,28 @@ def test_case_paths_never_follows_text_alone(layout):
     (case / "linkdir").symlink_to(outside / "dir")
     assert is_inside_case("linkdir/f")
     assert not cp.editable(Path(case) / "linkdir" / "f", case)
+
+
+class TestUnsafeLogTargets:
+    def test_an_ordinary_or_missing_log_is_fine(self, tmp_path):
+        (tmp_path / "log.blockMesh").write_text("End\n")
+        cmd = "blockMesh 2>&1 | tee log.blockMesh && checkMesh > log.checkMesh 2>&1"
+        assert cp.unsafe_log_targets(cmd, tmp_path) == []
+
+    def test_a_link_out_of_the_case_is_named_once(self, tmp_path):
+        case = tmp_path / "case"
+        case.mkdir()
+        (tmp_path / "notes").write_text("mine\n")
+        (case / "log.simpleFoam").symlink_to(tmp_path / "notes")
+        cmd = "mv log.simpleFoam log.simpleFoam.part1 && simpleFoam | tee log.simpleFoam"
+        assert cp.unsafe_log_targets(cmd, case) == ["log.simpleFoam"]
+
+    def test_a_dangling_link_counts(self, tmp_path):
+        (tmp_path / "log.blockMesh").symlink_to(tmp_path.parent / "not-there-yet")
+        assert cp.unsafe_log_targets("blockMesh | tee log.blockMesh", tmp_path) == [
+            "log.blockMesh"
+        ]
+
+    def test_a_wildcard_names_no_log(self, tmp_path):
+        (tmp_path / "log.x").symlink_to("/etc/hostname")
+        assert cp.unsafe_log_targets("rm -f log.*", tmp_path) == []

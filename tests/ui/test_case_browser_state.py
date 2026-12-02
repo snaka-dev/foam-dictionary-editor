@@ -269,3 +269,49 @@ class TestSettleOpenCaseForCancelled:
         assert result is False
         assert main_window.state.current_case_dir == str(case_dir)
         mock_info.assert_not_called()
+
+
+# ── a folder with a background run going in it is left alone ─────────────────
+
+class TestBackgroundRunRefusal:
+    """A run started to outlive FoDE: the Case Browser neither moves its
+    folder from under it nor sends what it is writing to the trash."""
+
+    @pytest.fixture
+    def running_case(self, tmp_path):
+        import subprocess
+        import sys
+
+        from services.background_run import PID_FILE
+
+        if not sys.platform.startswith("linux"):
+            pytest.skip("reads /proc")
+        case_dir = _make_case(tmp_path, "running")
+        child = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(60)"], cwd=case_dir
+        )
+        (case_dir / PID_FILE).write_text(f"{child.pid} icoFoam log.icoFoam\n")
+        yield case_dir
+        child.kill()
+        child.wait()
+
+    @pytest.mark.parametrize(
+        "handler",
+        [
+            "_on_case_nav_rename_requested",
+            "_on_case_nav_move_requested",
+            "_on_case_nav_delete_requested",
+        ],
+    )
+    def test_refused(self, main_window, running_case, monkeypatch, handler):
+        warned: list[str] = []
+        monkeypatch.setattr(
+            QMessageBox, "warning", staticmethod(lambda *a, **k: warned.append(a[2]))
+        )
+        trashed: list[str] = []
+        monkeypatch.setattr(
+            main_window, "_trash_directory", lambda path: trashed.append(str(path)) or True
+        )
+        getattr(main_window, handler)(str(running_case))
+        assert len(warned) == 1 and "icoFoam is running in the background" in warned[0]
+        assert trashed == [] and running_case.is_dir()

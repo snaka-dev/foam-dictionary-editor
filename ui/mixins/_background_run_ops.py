@@ -63,7 +63,7 @@ class _BackgroundRunOpsMixin(_Base):
             )
             return
         control_dict = os.path.join(case_dir, "system", "controlDict")
-        if self.state.file_dirty.get(control_dict):
+        if self._is_dirty(control_dict):
             QMessageBox.warning(
                 self,
                 tr("Stop Background Run"),
@@ -104,7 +104,8 @@ class _BackgroundRunOpsMixin(_Base):
             ).format(name=run.label, pid=run.pid),
         ):
             return
-        error = request_stop(case_dir, run)
+        with self._lesson_action("stop_background_run", {}):
+            error = request_stop(case_dir, run)
         if error is not None:
             self._error(tr("Stop Background Run"), error)
             return
@@ -242,11 +243,12 @@ class _BackgroundRunOpsMixin(_Base):
         seen, self._background_seen = self._background_seen, None
         if pending_restore(case_dir):
             control_dict = os.path.join(case_dir, "system", "controlDict")
-            if self.state.file_dirty.get(control_dict):
+            if self._is_dirty(control_dict):
                 self._background_run_timer.start()
                 return
             self._background_run_timer.stop()
-            report = finish_stop(case_dir)
+            with self._lesson_action("stop_background_run", {"restore": True}):
+                report = finish_stop(case_dir)
             if report is not None:
                 self._reload_clean_file_from_disk(control_dict)
                 self._reload_file_list()

@@ -103,11 +103,33 @@ class TerminalPanel(QWidget):
         if callable(cleanup):
             cleanup()
 
-    def set_working_directory(self, path: str) -> None:
+    def set_working_directory(self, path: str) -> bool:
+        """Move the shell into *path*; False when the terminal cannot go there
+        (see ``ui/widgets/_xterm_widget.typable``)."""
         self._cwd = path
-        self._widget.set_working_directory(path)
+        return self._widget.set_working_directory(path) is not False
 
-    def run_command(self, cmd: str) -> None:
+    def ensure_directory(self, path: str) -> bool:
+        """Make sure the shell is in *path* before a command meant for it.
+
+        The shell is the user's: they can ``cd`` anywhere in it, and a
+        command FoDE types is relative. ``rm -rf 0 && cp -r 0.orig 0`` after a
+        ``cd ../otherCase`` deleted the other case's ``0/`` while the
+        confirmation described the open one. The shell's real directory is
+        read from ``/proc``; where that cannot be read the ``cd`` is simply
+        typed. False when the shell is elsewhere and cannot be moved.
+        """
+        pid = self._shell_pid()
+        if pid:
+            try:
+                if os.path.samefile(f"/proc/{pid}/cwd", path):
+                    return True
+            except OSError:
+                pass
+        return self.set_working_directory(path)
+
+    def run_command(self, cmd: str) -> bool:
+        """Send *cmd* as if typed; False when the terminal refused it."""
         # A `tail -F` following a background run holds the shell until it
         # ends; stop it so the command runs now. The run itself is detached
         # and untouched. The command is read once the tail has gone -- the
@@ -117,7 +139,7 @@ class TerminalPanel(QWidget):
                 os.kill(pid, signal.SIGTERM)
             except OSError:
                 pass
-        self._widget.run_command(cmd)
+        return self._widget.run_command(cmd) is not False
 
     def _shell_pid(self) -> int | None:
         shell_pid = getattr(self._widget, "shell_pid", None)

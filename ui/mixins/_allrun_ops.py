@@ -22,10 +22,11 @@ from PySide6.QtWidgets import QMessageBox
 from i18n import tr
 from services import allrun as ar
 from services import allrun_create as ac
-from services.case_check import installation_info
+from services.case_group import find_case_group
+from services.installation import installation_info
 from services.solver_run import MODULE_RUNNERS, read_solver_info
 from ui.case_check_text import finding_location, finding_message
-from ui.dialogs.allrun_steps_dialog import AllrunStepsDialog
+from ui.dialogs.allrun_steps_dialog import GROUP_PREFIX, AllrunStepsDialog
 from ui.dialogs.create_allrun_dialog import CreateAllrunDialog
 from ui.mixins._function_object_ops import _installation
 
@@ -56,6 +57,7 @@ class _AllrunOpsMixin(_Base):
             dialog.refresh_requested.connect(self._refresh_allrun_steps)
             dialog.create_requested.connect(self._on_create_allrun_clicked)
             dialog.script_changed.connect(lambda name: self._refresh_allrun_steps(name))
+            dialog.open_case_requested.connect(self._on_case_nav_open_requested)
             return dialog
 
         self._show_cached_dialog("_allrun_steps_dialog", _make)
@@ -76,20 +78,54 @@ class _AllrunOpsMixin(_Base):
             return
         if script is None and dialog.case_dir == case_dir:
             script = dialog.chosen_script()
+        own = ar.available_scripts(case_dir)
+        # The folder's script that runs this case with others (an overset
+        # background case and its mesh cases). Found here, not taken from
+        # _case_group: on a case load this runs before that is brought up to date.
+        found = find_case_group(case_dir)
+        root = found.root if found is not None and found.scripts else None
+        group_plans = {
+            name: plan for name in (ar.available_scripts(root) if root else ())
+            if (plan := ar.read_group_allrun(root or "", name)) is not None
+        }
+        if script is None and not own and group_plans:
+            # A mesh case with an Allrun.pre and no Allrun of its own: the
+            # group's script is the only one that says what happens to it.
+            script = GROUP_PREFIX + next(iter(group_plans))
+        group_plan = (
+            group_plans.get(script[len(GROUP_PREFIX):])
+            if script is not None and script.startswith(GROUP_PREFIX) else None
+        )
         dialog.set_plan(
-            case_dir, self._read_allrun_plan(case_dir, script),
+            case_dir,
+            None if group_plan is not None else self._read_allrun_plan(case_dir, script),
             can_run=self.terminal_panel is not None,
-            scripts=ar.available_scripts(case_dir),
+            scripts=own,
+            group=group_plan,
+            group_scripts=tuple(group_plans),
         )
 
     def _on_allrun_run_requested(self, index: int, onwards: bool) -> None:
         dialog = self._allrun_steps_dialog
         case_dir = self.state.current_case_dir
-        if dialog is None or dialog.plan is None or not case_dir or self.terminal_panel is None:
+        if dialog is None or not case_dir or self.terminal_panel is None:
             return
+        group = dialog.group
+        if group is not None:
+            # One step of the open case, shown among the other cases' steps.
+            if onwards or not 0 <= index < len(group.rows):
+                return
+            row = group.rows[index]
+            if os.path.realpath(row.case_dir or os.sep) != os.path.realpath(case_dir):
+                return
+            plan = ar.AllrunPlan(group.script, (row.step,), group.notes)
+            index = 0
+        elif dialog.plan is None:
+            return
+        else:
+            plan = dialog.plan
         if self._refuse_while_running(tr("running an Allrun step")):
             return
-        plan = dialog.plan
         if not 0 <= index < len(plan.steps):
             return
         step = plan.steps[index]
@@ -103,7 +139,7 @@ class _AllrunOpsMixin(_Base):
             return
         if not self._confirm_allrun_command(case_dir, command, covered, onwards):
             return
-        self._run_in_terminal(command)
+        self._run_in_terminal(command, menu="allrun_step")
         dialog.refresh_states()
 
     def _confirm_allrun_command(
@@ -131,27 +167,23 @@ class _AllrunOpsMixin(_Base):
                     + "\n".join("• " + line for line in lines)
                 )
         dirty = self._dirty_paths()
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Icon.Question)
-        box.setWindowTitle(tr("Run From Here") if onwards else tr("Run This Step"))
-        box.setText("\n\n".join(parts))
-        save_and_run = None
-        if dirty:
-            box.setInformativeText(tr(
+        accept = QMessageBox.ButtonRole.AcceptRole
+        choices = [("save", tr("Save All and Run"), accept)] if dirty else []
+        choice = self._choose(
+            tr("Run From Here") if onwards else tr("Run This Step"),
+            "\n\n".join(parts),
+            [*choices, ("run", tr("Run"), accept)],
+            informative=tr(
                 "Some files have unsaved changes; the step reads its files from disk."
-            ))
-            save_and_run = box.addButton(tr("Save All and Run"), QMessageBox.ButtonRole.AcceptRole)
-        run = box.addButton(tr("Run"), QMessageBox.ButtonRole.AcceptRole)
-        box.addButton(QMessageBox.StandardButton.Cancel)
-        box.setDefaultButton(save_and_run or run)
-        box.exec()
-        clicked = box.clickedButton()
-        if clicked is save_and_run and save_and_run is not None:
+            ) if dirty else "",
+            default="save" if dirty else "run",
+        )
+        if choice == "save":
             self.save_all_files()
             if self._dirty_paths():
                 return False  # a save failed or was declined: do not run on stale files
             return True
-        return clicked is run
+        return choice == "run"
 
     def _runs_the_solver(self, case_dir: str, steps: list[ar.Step]) -> bool:
         text = self._current_text(os.path.join(case_dir, "system", "controlDict"))
@@ -161,9 +193,7 @@ class _AllrunOpsMixin(_Base):
         )
 
     def _on_allrun_log_requested(self, path: str) -> None:
-        self._on_view_log_summary_clicked()
-        if self._log_summary_dialog is not None:
-            self._log_summary_dialog.show_log(path)
+        self._show_log_summary(path)
 
     # ── Create Allrun from Logs ──────────────────────────────────────────────
 
@@ -206,10 +236,17 @@ class _AllrunOpsMixin(_Base):
         """
         allrun = os.path.join(case_dir, ac.SCRIPT_ALLRUN)
         written: list[str] = []
+        steps = sum(
+            1 for _, text in scripts for line in text.splitlines()
+            if line.lstrip().startswith(("runApplication", "runParallel"))
+        )
         try:
-            for name, text in scripts:
-                ac.write_script(os.path.join(case_dir, name), text)
-                written.append(name)
+            with self._lesson_action(
+                "create_allrun", {"scripts": [name for name, _ in scripts], "steps": steps}
+            ):
+                for name, text in scripts:
+                    ac.write_script(os.path.join(case_dir, name), text)
+                    written.append(name)
         except FileExistsError as exc:
             self._error(tr("Create Allrun from Logs"), tr(
                 "{file} appeared while the dialog was open and was left as it is."

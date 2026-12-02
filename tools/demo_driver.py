@@ -1089,6 +1089,7 @@ class Runner:
         self._failed = 0
         self._popup_was_open = False
         self._modal_was_open = False
+        self._dialogs_were: set[int] = set()
 
     def push(self, atoms: list[Atom]) -> None:
         self._queue.extendleft(reversed(atoms))
@@ -1178,15 +1179,24 @@ class Runner:
         # command box and Movie 12's reconstructPar buttons stayed painted
         # over the tab bar for several seconds.
         modal_now = QApplication.activeModalWidget() is not None
+        # And a non-modal window, which is never the modal widget: Movie 17's
+        # Review Steps left "Reset All Edits" over the Terminal tab.
+        from PySide6.QtWidgets import QDialog
+
+        dialogs_now = {
+            id(w) for w in QApplication.topLevelWidgets()
+            if isinstance(w, QDialog) and w.isVisible()
+        }
         closed = (self._popup_was_open and not open_now) or (
             self._modal_was_open and not modal_now
-        )
+        ) or bool(self._dialogs_were - dialogs_now)
         if closed:
             size = self.window.size()
             self.window.resize(size.width(), size.height() - 1)
             self.window.resize(size)
         self._popup_was_open = open_now
         self._modal_was_open = modal_now
+        self._dialogs_were = dialogs_now
 
     # ── step kinds ────────────────────────────────────────────────────────────
 

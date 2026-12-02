@@ -152,7 +152,7 @@ class TestFreeTextInteraction:
         typed = win.editor_panel.get_text() + "\n// hand-typed note\n"
         win.editor_panel.set_text(typed)
         win._on_user_text_changed()
-        assert win.state.source_lines_valid is False
+        assert win.state.source_spans is None
 
         win._tree_undo()  # undoes the application edit
         assert _value_of(win, "application") != "simpleFoam"

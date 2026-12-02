@@ -102,6 +102,25 @@ def download_xterm_files(
     (xterm_dir / "version.txt").write_text(_XTERM_VERSION, encoding="utf-8")
     return True
 
+def typable(line: str) -> bool:
+    """True when *line* can be typed into an interactive shell as one command.
+
+    What is written to the PTY is keystrokes, and the shell's line editor acts
+    on them before the shell parses anything: a control character inside a
+    quoted path is still a key press (kill-line, accept-line, an escape
+    sequence), so quoting does not contain it -- a folder whose name held one
+    could run the rest of its name as a command when the case was opened. No
+    command FoDE composes needs one; a path that has one cannot be typed. A
+    name that is not valid text (a lone surrogate from an undecodable byte)
+    cannot be encoded for the PTY at all.
+    """
+    try:
+        line.encode()
+    except UnicodeEncodeError:
+        return False
+    return not any(ord(ch) < 0x20 or 0x7F <= ord(ch) < 0xA0 for ch in line)
+
+
 _LOCAL_CSS = '<link rel="stylesheet" href="xterm/xterm.css">'
 _LOCAL_JS = (
     '<script src="xterm/xterm.js"></script>\n'
@@ -286,21 +305,31 @@ if _XTERM_AVAILABLE:
             if app is not None:
                 app.aboutToQuit.connect(self._backend.stop)
 
-        def set_working_directory(self, path: str) -> None:
-            if self._backend.is_running:
-                self._backend.write(f"cd {shlex.quote(path)}\n".encode())
-            else:
+        def set_working_directory(self, path: str) -> bool:
+            """Move the shell into *path*; False when that cannot be done safely."""
+            if not self._backend.is_running:
+                # start_shell() chdir()s there itself; nothing is typed.
                 self._bridge.set_pending_cwd(path)
+                return True
+            line = f"cd {shlex.quote(path)}"
+            if not typable(line):
+                return False
+            self._backend.write(f"{line}\n".encode())
+            return True
 
         def shell_pid(self) -> int | None:
             """The shell's process id, for TerminalPanel.running_commands."""
             return self._backend.pid
 
-        def run_command(self, cmd: str) -> None:
+        def run_command(self, cmd: str) -> bool:
+            """Type *cmd* into the shell; False when it cannot be typed safely."""
+            if not typable(cmd):
+                return False
             if self._backend.is_running:
                 self._backend.write(f"{cmd}\n".encode())
             else:
                 self._bridge.set_pending_cmd(cmd)
+            return True
 
         def _load_terminal(self) -> None:
             ui_dir = Path(__file__).parent.parent

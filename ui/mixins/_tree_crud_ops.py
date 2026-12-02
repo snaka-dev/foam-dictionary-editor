@@ -9,6 +9,8 @@ from PySide6.QtCore import QModelIndex, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from foam.adopt import ALREADY_PRESENT, NOT_A_DICTIONARY, plan_adoption
+from foam.comment_toggle import commented_entry, is_commented_out, uncomment
 from foam.include_resolver import ResolvedInclude
 from foam.nodes import FoamNode
 from foam.parser import OpenFoamParser, ParseError
@@ -132,7 +134,7 @@ class _TreeCrudOpsMixin(_Base):
             or parent_is_block_list
         )
         can_add_child = not read_only and node.node_type == "dictionary"
-        is_commented_out = self._is_commented_out_node(node)
+        commented_out = is_commented_out(node)
         is_renameable_boundary = node.node_type == "boundary_entry" or (
             node.node_type == "dictionary"
             and node.parent is not None
@@ -184,12 +186,12 @@ class _TreeCrudOpsMixin(_Base):
         b.add(
             tr("Comment Out"),
             lambda: self._tree_comment_out(node),
-            enabled=can_add_sibling and not parent_is_block_list and not is_commented_out,
+            enabled=can_add_sibling and not parent_is_block_list and not commented_out,
         )
         b.add(
             tr("Restore from Comment"),
             lambda: self._tree_restore_comment(node),
-            enabled=is_commented_out,
+            enabled=commented_out,
         )
         b.add(tr("Delete"), lambda: self._tree_delete(node), enabled=can_add_sibling)
         return b.built()
@@ -285,18 +287,7 @@ class _TreeCrudOpsMixin(_Base):
         parent_node = node.parent if node.parent is not None else self.state.current_model.root
         position = parent_node.children.index(node)
         indent = self._node_indent(node)
-        raw = write_node(node, indent)
-        commented = "\n".join(
-            ("// " + line) if line.strip() else line
-            for line in raw.rstrip("\n").split("\n")
-        )
-        new_node = FoamNode(
-            name="", node_type="unknown_raw_entry",
-            value=commented.strip(), modified=False,
-        )
-        # raw_text must end at its last content character -- the writer treats
-        # the following newline as the next node's leading_trivia.
-        new_node.raw_text = commented
+        new_node = commented_entry(write_node(node, indent))
         self._mark_parent_modified(parent_node)
         self.state.current_model.remove_node(node)
         src_index = self.state.current_model.insert_node(parent_node, position, new_node)
@@ -317,18 +308,7 @@ class _TreeCrudOpsMixin(_Base):
 
     def _tree_restore_comment(self, node: FoamNode) -> None:
         raw = node.raw_text or str(node.value or "")
-        uncommented_lines = []
-        for line in raw.split("\n"):
-            stripped = line.lstrip()
-            indent_chars = len(line) - len(stripped)
-            prefix = line[:indent_chars]
-            if stripped.startswith("// "):
-                uncommented_lines.append(prefix + stripped[3:])
-            elif stripped.startswith("//"):
-                uncommented_lines.append(prefix + stripped[2:])
-            else:
-                uncommented_lines.append(line)
-        uncommented = "\n".join(uncommented_lines)
+        uncommented = uncomment(raw)
 
         try:
             parsed_root = OpenFoamParser(uncommented).parse()
@@ -351,6 +331,9 @@ class _TreeCrudOpsMixin(_Base):
         position = parent_node.children.index(node)
         self._mark_parent_modified(parent_node)
         self.state.current_model.remove_node(node)
+        # The space before the comment is the space before what comes back.
+        first = parsed_root.children[0]
+        first.leading_trivia = [*node.leading_trivia, *first.leading_trivia]
         last_index = None
         for offset, restored in enumerate(parsed_root.children):
             restored.modified = True
@@ -367,69 +350,35 @@ class _TreeCrudOpsMixin(_Base):
         """Apply a leaf value from the reference case tree to the current tree."""
         if b_node.parent is None:
             return
+        plan = plan_adoption(self.state.current_root, b_node)
+        leaf_key = plan.leaf_key
+        if plan.refusal == NOT_A_DICTIONARY:
+            self.statusBar().showMessage(
+                tr(
+                    "Cannot apply: '{path}' is not a dictionary in the current case"
+                ).format(path='/'.join(plan.path)),
+                STATUS_WARNING,
+            )
+            return
+        if plan.refusal == ALREADY_PRESENT:
+            self.statusBar().showMessage(
+                tr("'{key}' is already present in the current case").format(key=leaf_key),
+                STATUS_SHORT,
+            )
+            return
+
+        # Only now: a refusal above must leave no undo step behind and no
+        # half-made dictionaries in the tree.
         self._checkpoint_for_undo()
-
-        # Build the named ancestor path of b_node (unnamed ancestors are
-        # skipped). The leaf itself is handled separately below because it may
-        # be unnamed (e.g. a "#includeFunc ..." directive_entry).
-        parent_path: list[str] = []
-        current = b_node.parent
-        while current is not None and current.parent is not None:
-            if current.name:
-                parent_path.append(current.name)
-            current = current.parent
-        parent_path.reverse()
-
-        # Walk to the parent dictionary in the current tree, creating missing
-        # dictionaries on the way so an entry can be adopted even when its
-        # enclosing block (e.g. functions {}) does not exist in this case yet.
-        parent_node = self.state.current_root
-        for key in parent_path:
-            found = next((c for c in parent_node.children if c.name == key), None)
-            if found is None:
-                found = FoamNode(name=key, node_type="dictionary", modified=True)
-                self._mark_parent_modified(parent_node)
-                self.state.current_model.insert_node(
-                    parent_node, len(parent_node.children), found
-                )
-            elif found.node_type != "dictionary":
-                self.statusBar().showMessage(
-                    tr(
-                        "Cannot apply: '{path}' is not a dictionary in the current case"
-                    ).format(path='/'.join(parent_path)),
-                    STATUS_WARNING,
-                )
-                return
-            parent_node = found
-
-        if b_node.name:
-            leaf_key = b_node.name
-            existing = next(
-                (c for c in parent_node.children if c.name == leaf_key), None
+        parent_node = plan.parent
+        for key in plan.missing:
+            created = FoamNode(name=key, node_type="dictionary", modified=True)
+            self._mark_parent_modified(parent_node)
+            self.state.current_model.insert_node(
+                parent_node, len(parent_node.children), created
             )
-        else:
-            # Unnamed entry: match by content, never by (empty) name — an
-            # empty-name lookup would wrongly grab the first unnamed sibling.
-            leaf_key = str(b_node.value)
-            duplicate = next(
-                (
-                    c
-                    for c in parent_node.children
-                    if not c.name
-                    and c.node_type == b_node.node_type
-                    and c.value == b_node.value
-                ),
-                None,
-            )
-            if duplicate is not None:
-                self.statusBar().showMessage(
-                    tr("'{key}' is already present in the current case").format(
-                        key=leaf_key
-                    ),
-                    STATUS_SHORT,
-                )
-                return
-            existing = None
+            parent_node = created
+        existing = plan.existing
 
         if existing is not None:
             # Overwrite type and value directly to handle cross-type changes.
@@ -478,9 +427,3 @@ class _TreeCrudOpsMixin(_Base):
         if parent_node is not self.state.current_model.root:
             parent_node.modified = True
 
-    def _is_commented_out_node(self, node: FoamNode) -> bool:
-        if node.node_type != "unknown_raw_entry":
-            return False
-        raw = node.raw_text or str(node.value or "")
-        non_blank = [line for line in raw.split("\n") if line.strip()]
-        return bool(non_blank) and all(line.lstrip().startswith("//") for line in non_blank)

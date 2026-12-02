@@ -1,0 +1,71 @@
+1
+00:00:00,000 --> 00:00:08,999
+damBreak, open in FoDE. Suppose you want to teach it: every step a student should take, written down, with pictures.
+
+2
+00:00:08,999 --> 00:00:14,800
+Lesson Recording writes that guide from your own work. Start asks one thing: the folder your cases live in, which the guide will write as a variable, never as your own path.
+
+3
+00:00:14,800 --> 00:00:25,798
+From now on FoDE records what you do. The REC badge says so.
+
+4
+00:00:25,798 --> 00:00:34,185
+Change endTime and save. That is a step.
+
+5
+00:00:34,185 --> 00:00:42,401
+A slip: deltaT set far too large, and saved.
+
+6
+00:00:42,401 --> 00:00:50,816
+Corrected, and saved again. Both saves are in the recording.
+
+7
+00:00:50,816 --> 00:01:00,417
+Commands FoDE runs are recorded with their results.
+
+8
+00:01:00,417 --> 00:01:18,002
+setFields too. The guide will list the files it changed.
+
+9
+00:01:18,002 --> 00:01:29,084
+A note in your own words, with a picture of the 3-D view if you want one.
+
+10
+00:01:29,084 --> 00:01:39,002
+Stop when you are done.
+
+11
+00:01:39,002 --> 00:01:44,800
+Stop, then Review Steps: the recording on the left, each step on the right as the guide will show it.
+
+12
+00:01:44,800 --> 00:01:47,885
+Here is the slip.
+
+13
+00:01:47,885 --> 00:02:00,935
+Merge it with the correction: the student sees one change, from 0.001 to 0.0005, and never the mistake.
+
+14
+00:02:00,935 --> 00:02:04,801
+Give a step your own heading, and a comment of your own after it.
+
+15
+00:02:04,801 --> 00:02:14,607
+Undo and Redo, as you would expect.
+
+16
+00:02:14,607 --> 00:02:22,934
+The same steps as a plain OpenFOAM guide, for students who do not use FoDE: files and commands only.
+
+17
+00:02:22,934 --> 00:02:38,358
+Generate Guide writes both kinds, with their pictures.
+
+18
+00:02:38,358 --> 00:02:42,358
+guide.md and guide-openfoam.md, ready for your students.

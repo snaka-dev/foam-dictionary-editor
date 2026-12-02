@@ -56,6 +56,11 @@ class FoamNode:
     # Every other node's trailing whitespace is the *next* node's
     # leading_trivia -- see DEVELOPER.md's "Trivia ownership" section.
     trailing_trivia: list[str] = field(default_factory=list)
+    # On a block (a dictionary or a parenthesised list of entries): what stood
+    # between its last entry and its closing brace. No child owns it, and a
+    # block the writer regenerates used to come back without the comments
+    # there -- typically a run of commented-out entries at the end.
+    closing_trivia: list[str] = field(default_factory=list)
     inline_comment: str = ""
     raw_text: str = ""
 
@@ -65,6 +70,45 @@ class FoamNode:
 
     # Use object identity for hashing so FoamNode can be a dict key.
     __hash__ = object.__hash__
+
+    # ── parsed, or made in the tree? Two questions, not one ──────────────────
+    #
+    # ``source_line`` says where a node stood in the text it was parsed from;
+    # ``raw_text`` is how the source spelled it. They part company when a node
+    # is copied: a duplicate or a pasted entry no longer stands where it was
+    # parsed (the tree model drops its lines on insert), but it keeps its
+    # spelling, so it keeps its terminator and its value column.
+
+    @property
+    def stands_where_parsed(self) -> bool:
+        """Whether this node is still at the place in the text it was parsed at."""
+        return self.source_line > 0
+
+    @property
+    def has_source_text(self) -> bool:
+        """Whether the source's own spelling of this node is known."""
+        return bool(self.raw_text)
+
+    def forget_position(self) -> None:
+        """This node is being put somewhere it was not parsed."""
+        self.source_line = self.source_end_line = 0
+
+    def forget_source_text(self) -> None:
+        """Have the writer regenerate this node whole, whatever it held before."""
+        self.raw_text = ""
+
+    @property
+    def entries(self) -> list[FoamNode]:
+        """The nodes the tree shows under this one.
+
+        ``children``, except for a ``field_value_block``, whose items live in
+        ``value``. A tree walker that reads ``children`` alone silently skips
+        setFields' values; this is the one place that knows.
+        """
+        if self.node_type == "field_value_block":
+            items = self.value if isinstance(self.value, list) else []
+            return [item for item in items if isinstance(item, FoamNode)]
+        return self.children
 
     def add_child(self, child: FoamNode) -> None:
         child.parent = self

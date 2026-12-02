@@ -11,13 +11,14 @@ whenever block_mesh_renderer.py is.
 """
 from __future__ import annotations
 
-import gzip
 import os
 import tempfile
 from pathlib import Path
 
 import numpy as np
 import pyvista as pv
+
+from foam.utils import read_gzip_capped
 
 # Overlay shapes larger than the block mesh are clipped (display only) to keep
 # the mesh visible; the scene label carries a mark so the cut is not mistaken
@@ -303,8 +304,7 @@ def read_surface_mesh(path: str):
         inner_suffix = Path(path[:-3]).suffix.lower()
         if inner_suffix == ".stlb":
             inner_suffix = ".stl"
-        with gzip.open(path, "rb") as src:
-            data = src.read()
+        data = read_gzip_capped(path)
         fd, tmp_path = tempfile.mkstemp(prefix="fode-surface-", suffix=inner_suffix)
         try:
             with os.fdopen(fd, "wb") as tmp:

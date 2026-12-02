@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Literal
 
 from services.plot_data._reader import Table, read_log_residuals, read_table, stitch
+from services.time_dirs import time_value
 
 SourceKind = Literal["series", "profile", "residuals"]
 
@@ -61,13 +62,6 @@ class Source:
         """The key without the ``postProcessing/`` prefix, for display."""
         prefix = POST_PROCESSING + "/"
         return self.key[len(prefix):] if self.key.startswith(prefix) else self.key
-
-
-def _time_value(name: str) -> float | None:
-    try:
-        return float(name)
-    except ValueError:
-        return None
 
 
 def _restart_base(name: str, time_name: str) -> str:
@@ -115,12 +109,12 @@ def _function_dirs(root: Path):
         except OSError:
             continue
         subdirs = [e for e in entries if e.is_dir() and not e.name.startswith(".")]
-        if any(_time_value(e.name) is not None for e in subdirs):
-            yield Path(d), [e for e in subdirs if _time_value(e.name) is not None]
+        if any(time_value(e.name) is not None for e in subdirs):
+            yield Path(d), [e for e in subdirs if time_value(e.name) is not None]
         if depth < _MAX_DEPTH:
             stack += [
                 (Path(e.path), depth + 1) for e in reversed(subdirs)
-                if _time_value(e.name) is None
+                if time_value(e.name) is None
             ]
 
 
@@ -138,11 +132,11 @@ def find_sources(case_dir: str | os.PathLike[str]) -> list[Source]:
 
 
 def _sources_in(case: Path, fo_dir: Path, time_dirs: list[os.DirEntry]) -> list[Source]:
-    time_dirs = sorted(time_dirs, key=lambda e: _time_value(e.name) or 0.0)
+    time_dirs = sorted(time_dirs, key=lambda e: time_value(e.name) or 0.0)
     # base file name -> [(time value, time name, path)]
     found: dict[str, list[tuple[float, str, str]]] = {}
     for td in time_dirs:
-        tval = _time_value(td.name) or 0.0
+        tval = time_value(td.name) or 0.0
         try:
             files = [e for e in os.scandir(td.path) if e.is_file()]
         except OSError:

@@ -21,7 +21,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from services.plot_data import Source, find_sources, load_source, profile_path
+from services.plot_data import Source, default_x_column, find_sources, load_source, profile_path
 
 
 @dataclass
@@ -35,8 +35,9 @@ class Series:
     time: str | None = None
     # The legend text; empty means automatic (see :func:`auto_labels`).
     label: str = ""
-    # The column plotted along x; empty means the data set's first column
-    # (time, or a sampled line's position).
+    # The column plotted along x; empty means the data set's default (its first
+    # column -- time, or a sampled line's position -- or, for a line sampled with
+    # `axis xyz`, the coordinate it runs along: plot_data.default_x_column).
     x_column: str = ""
     # Line style; each empty (or None) leaves it to matplotlib's defaults --
     # the colour cycle, a solid line, no markers, the default width.
@@ -328,7 +329,7 @@ def resolve(spec: PlotSpec, sources: dict[str, list[Source]] | None = None) -> R
         except OSError:
             missing.append((s, "unreadable"))
             continue
-        x_name = s.x_column or (table.names[0] if table.names else "")
+        x_name = s.x_column or default_x_column(table)
         if s.column not in table.names or x_name not in table.names:
             missing.append((s, "column"))
             continue

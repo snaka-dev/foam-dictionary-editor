@@ -117,18 +117,15 @@ def _diff_block_list(
 def _diff_field_value_block(
     a: FoamNode, b: FoamNode, result: dict[FoamNode, DiffEntry]
 ) -> None:
-    a_items = a.value if isinstance(a.value, list) else []
-    b_items = b.value if isinstance(b.value, list) else []
-
     b_map: dict[str, FoamNode] = {}
-    for c in b_items:
-        if isinstance(c, FoamNode) and isinstance(c.value, dict):
+    for c in b.entries:
+        if isinstance(c.value, dict):
             fname = c.value.get("field_name", "")
             if fname and fname not in b_map:
                 b_map[fname] = c
 
-    for a_child in a_items:
-        if not isinstance(a_child, FoamNode) or not isinstance(a_child.value, dict):
+    for a_child in a.entries:
+        if not isinstance(a_child.value, dict):
             continue
         fname = a_child.value.get("field_name", "")
         b_child = b_map.get(fname)

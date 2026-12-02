@@ -8,6 +8,11 @@ buttons raise ``run_requested`` with the step index and whether to run on to
 the end, and a double-click on a step with a log raises ``log_requested``.
 With both an Allrun and an Allrun-parallel a picker above the list chooses
 which one is shown (``script_changed``); the main window reads that one.
+The picker also offers the *group* script when the case is one of several a
+folder's Allrun runs (``GROUP_PREFIX`` + its name): the steps of every case in
+that script's order, each marked from its own case's log, with a Case column.
+There only the open case's steps can be run; another case is one click away
+(``open_case_requested``).
 States are re-read on a timer while the window is visible, since a running
 step rewrites its log in place and nothing else would notice.
 """
@@ -40,6 +45,9 @@ _DIALOG_WIDTH = 720
 _DIALOG_HEIGHT = 420
 _REFRESH_MS = 2000
 _INDEX_ROLE = Qt.ItemDataRole.UserRole
+_COL_STATE, _COL_STEP, _COL_LOG, _COL_CASE = range(4)
+# A picker entry that is the folder's script rather than the case's own.
+GROUP_PREFIX = "group:"
 
 
 class AllrunStepsDialog(QDialog):
@@ -52,8 +60,11 @@ class AllrunStepsDialog(QDialog):
     refresh_requested = Signal()
     # The case has no Allrun: write one (Tools > Create Allrun from Logs…).
     create_requested = Signal()
-    # The picker chose another top-level script (file name).
+    # The picker chose another top-level script: its file name, or
+    # GROUP_PREFIX + the folder script's name.
     script_changed = Signal(str)
+    # A row of another case in the group view: open that case.
+    open_case_requested = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -62,6 +73,7 @@ class AllrunStepsDialog(QDialog):
         self.setWindowModality(Qt.WindowModality.NonModal)
         self._case_dir = ""
         self._plan: ar.AllrunPlan | None = None
+        self._group: ar.GroupPlan | None = None
         self._can_run = True
 
         layout = QVBoxLayout(self)
@@ -70,7 +82,7 @@ class AllrunStepsDialog(QDialog):
         script_layout.setContentsMargins(0, 0, 0, 0)
         script_layout.addWidget(QLabel(tr("Script:")))
         self._script_combo = QComboBox()
-        self._script_combo.currentTextChanged.connect(self._on_script_chosen)
+        self._script_combo.currentIndexChanged.connect(self._on_script_chosen)
         script_layout.addWidget(self._script_combo)
         script_layout.addStretch()
         self._script_row.hide()
@@ -81,10 +93,16 @@ class AllrunStepsDialog(QDialog):
         layout.addWidget(self._summary)
 
         self._list = QTreeWidget()
-        self._list.setColumnCount(3)
-        self._list.setHeaderLabels([tr("State"), tr("Step"), tr("Log")])
+        self._list.setColumnCount(4)
+        self._list.setHeaderLabels([tr("State"), tr("Step"), tr("Log"), tr("Case")])
         self._list.setRootIsDecorated(False)
         header = self._list.header()
+        # Shown second, where the eye looks for "whose step"; the last column
+        # by index, so the other three keep theirs.
+        header.moveSection(_COL_CASE, 1)
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(_COL_CASE, QHeaderView.ResizeMode.ResizeToContents)
+        self._list.setColumnHidden(_COL_CASE, True)
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
@@ -118,6 +136,14 @@ class AllrunStepsDialog(QDialog):
         buttons.addWidget(self._run_btn)
         buttons.addWidget(self._run_from_btn)
         buttons.addWidget(self._log_btn)
+        self._open_case_btn = QPushButton(tr("Open This Case"))
+        self._open_case_btn.setToolTip(tr(
+            "Open the case this step belongs to. Its steps can be run, and its "
+            "logs opened, from its own Allrun Steps."
+        ))
+        self._open_case_btn.clicked.connect(self._open_current_case)
+        self._open_case_btn.hide()
+        buttons.addWidget(self._open_case_btn)
         self._create_btn = QPushButton(tr("Create Allrun from Logs…"))
         self._create_btn.setToolTip(tr(
             "Write an Allrun (and Allclean) for this case from its log files"
@@ -147,30 +173,47 @@ class AllrunStepsDialog(QDialog):
         *,
         can_run: bool = True,
         scripts: tuple[str, ...] = (),
+        group: ar.GroupPlan | None = None,
+        group_scripts: tuple[str, ...] = (),
     ) -> None:
-        """Show *plan* (None: the case has no Allrun). Keeps the selected row
-        while the same script is shown. *scripts* are the top-level scripts
-        the case has; with more than one, a picker chooses among them."""
-        same_script = (
-            self._plan is not None and plan is not None and self._plan.script == plan.script
-            and case_dir == self._case_dir
-        )
+        """Show *plan* (None: the case has no Allrun), or *group* when given.
+        Keeps the selected row while the same script is shown. *scripts* are
+        the top-level scripts the case has and *group_scripts* those of the
+        folder that runs it with other cases; with more than one in all, a
+        picker chooses among them."""
+        key = self._key_of(plan, group)
+        same_script = key is not None and key == self.chosen_script() and case_dir == self._case_dir
         current = self._current_index() if same_script else None
         self._script_combo.blockSignals(True)
         self._script_combo.clear()
-        self._script_combo.addItems(list(scripts))
-        if plan is not None:
-            self._script_combo.setCurrentText(plan.script)
+        for name in scripts:
+            self._script_combo.addItem(name, name)
+        for name in group_scripts:
+            self._script_combo.addItem(
+                tr("All cases ({script} of the folder)").format(script=name), GROUP_PREFIX + name
+            )
+        if key is not None:
+            self._script_combo.setCurrentIndex(max(0, self._script_combo.findData(key)))
         self._script_combo.blockSignals(False)
-        self._script_row.setVisible(len(scripts) > 1 and plan is not None)
+        shown = plan is not None or group is not None
+        self._script_row.setVisible(len(scripts) + len(group_scripts) > 1 and shown)
         self._case_dir = case_dir
-        self._plan = plan
+        self._plan = plan if group is None else None
+        self._group = group
         self._can_run = can_run
         self._list.clear()
-        self._create_btn.setVisible(plan is None)
-        self._no_list_space.setVisible(plan is None)
-        for widget in (self._list, self._run_btn, self._run_from_btn, self._log_btn):
-            widget.setVisible(plan is not None)
+        self._list.setColumnHidden(_COL_CASE, group is None)
+        self._create_btn.setVisible(not shown)
+        self._no_list_space.setVisible(not shown)
+        for widget in (self._list, self._run_btn, self._log_btn):
+            widget.setVisible(shown)
+        # Run From Here replays one case's script; a group's rows are several.
+        self._run_from_btn.setVisible(plan is not None and group is None)
+        self._open_case_btn.setVisible(group is not None)
+        if group is not None:
+            self._fill_group(group)
+            self._finish_fill(sorted(group.notes), current)
+            return
         if plan is None:
             self._summary.setText(tr(
                 "{case} has no Allrun script. Tutorials keep their workflow in one; "
@@ -188,7 +231,25 @@ class AllrunStepsDialog(QDialog):
             if step.kind == ar.OTHER:
                 item.setForeground(1, QColor(colors().file_text_only_fg))
             self._list.addTopLevelItem(item)
-        notes = [note_text(n) for n in sorted(plan.notes)]
+        self._finish_fill(sorted(plan.notes), current)
+
+    def _fill_group(self, group: ar.GroupPlan) -> None:
+        here = os.path.realpath(self._case_dir)
+        for index, row in enumerate(group.rows):
+            step = row.step
+            item = QTreeWidgetItem(["", f"{step.text}    ({step.script})", step.log, row.case])
+            item.setData(0, _INDEX_ROLE, index)
+            if step.kind == ar.OTHER:
+                item.setForeground(_COL_STEP, QColor(colors().file_text_only_fg))
+            if row.case_dir and os.path.realpath(row.case_dir) == here:
+                # The open case's own steps, the ones that can be run from here.
+                font = item.font(_COL_CASE)
+                font.setBold(True)
+                item.setFont(_COL_CASE, font)
+            self._list.addTopLevelItem(item)
+
+    def _finish_fill(self, plan_notes: list[str], current: int | None) -> None:
+        notes = [note_text(n) for n in plan_notes]
         self._notes.setText("\n".join(notes))
         self._notes.setVisible(bool(notes))
         self.refresh_states()
@@ -202,10 +263,10 @@ class AllrunStepsDialog(QDialog):
 
     def refresh_states(self) -> None:
         """Re-read every step's log (cheap: the last 16 KB of each)."""
-        plan = self._plan
-        if plan is None:
+        steps = self._steps()
+        if not steps:
             return
-        statuses = self._statuses(plan)
+        statuses = self._statuses()
         palette = colors()
         done = sum(1 for s in statuses if s.state == ar.DONE)
         total = sum(1 for s in statuses if s.state)
@@ -213,24 +274,31 @@ class AllrunStepsDialog(QDialog):
             item = self._list.topLevelItem(i)
             if item is None:
                 continue
-            step = plan.steps[i]
+            step = steps[i]
             item.setText(0, state_label(status))
             tip = state_tooltip(step, status)
-            for col in range(3):
+            for col in range(4):
                 item.setToolTip(col, tip)
             if status.state == ar.FAILED or status.suspect:
                 item.setForeground(0, QColor(palette.warning_text))
             else:
                 item.setForeground(0, QColor(palette.file_text_only_fg) if not status.state
                                    else self._list.palette().text().color())
-        running = [plan.steps[i].app for i, s in enumerate(statuses) if s.state == ar.RUNNING]
+        running = [steps[i].app for i, s in enumerate(statuses) if s.state == ar.RUNNING]
+        if self._group is not None:
+            script = tr("{folder}/{script}, {count} cases").format(
+                folder=os.path.basename(self._group.root), script=self._group.script,
+                count=len(self._group.cases),
+            )
+        else:
+            script = self._plan.script if self._plan is not None else ""
         if running:
             self._summary.setText(tr("{script}: {done} of {total} steps done; {app} is running.").format(
-                script=plan.script, done=done, total=total, app=running[0],
+                script=script, done=done, total=total, app=running[0],
             ))
         else:
             self._summary.setText(tr("{script}: {done} of {total} steps done.").format(
-                script=plan.script, done=done, total=total,
+                script=script, done=done, total=total,
             ))
         self._update_buttons()
 
@@ -242,9 +310,36 @@ class AllrunStepsDialog(QDialog):
     def case_dir(self) -> str:
         return self._case_dir
 
+    @property
+    def group(self) -> ar.GroupPlan | None:
+        """The group script shown instead of the case's own, if one is."""
+        return self._group
+
     def chosen_script(self) -> str | None:
-        """The script the picker shows, or None before any plan."""
-        return self._plan.script if self._plan is not None else None
+        """The picker's choice -- a script name, or GROUP_PREFIX + one -- or
+        None before any plan."""
+        return self._key_of(self._plan, self._group)
+
+    @staticmethod
+    def _key_of(plan: ar.AllrunPlan | None, group: ar.GroupPlan | None) -> str | None:
+        if group is not None:
+            return GROUP_PREFIX + group.script
+        return plan.script if plan is not None else None
+
+    def _steps(self) -> list[ar.Step]:
+        if self._group is not None:
+            return [row.step for row in self._group.rows]
+        return list(self._plan.steps) if self._plan is not None else []
+
+    def _row_case(self, index: int | None) -> str:
+        """The case directory row *index*'s step runs in ('' for the folder itself)."""
+        if self._group is None or index is None:
+            return self._case_dir
+        return self._group.rows[index].case_dir
+
+    def _in_open_case(self, index: int | None) -> bool:
+        case = self._row_case(index)
+        return bool(case) and os.path.realpath(case) == os.path.realpath(self._case_dir)
 
     # ── state for tests ──────────────────────────────────────────────────────
 
@@ -270,10 +365,14 @@ class AllrunStepsDialog(QDialog):
         self._timer.stop()
         super().hideEvent(event)
 
-    def _statuses(self, plan: ar.AllrunPlan) -> list[ar.StepStatus]:
+    def _statuses(self) -> list[ar.StepStatus]:
         # Which logs are still being written tells Running from a stopped run.
+        if self._group is not None:
+            return ar.group_states(self._group, files_written_in)
+        if self._plan is None:
+            return []
         return ar.step_states(
-            self._case_dir, plan, writing=files_written_in(self._case_dir)
+            self._case_dir, self._plan, writing=files_written_in(self._case_dir)
         )
 
     def _current_index(self) -> int | None:
@@ -282,15 +381,13 @@ class AllrunStepsDialog(QDialog):
 
     def _current_step(self) -> ar.Step | None:
         index = self._current_index()
-        if self._plan is None or index is None:
+        steps = self._steps()
+        if index is None or not 0 <= index < len(steps):
             return None
-        return self._plan.steps[index]
+        return steps[index]
 
     def _first_unfinished(self) -> QTreeWidgetItem | None:
-        plan = self._plan
-        if plan is None:
-            return None
-        statuses = self._statuses(plan)
+        statuses = self._statuses()
         for i, status in enumerate(statuses):
             if status.state and (status.state != ar.DONE or status.suspect):
                 return self._list.topLevelItem(i)
@@ -302,14 +399,22 @@ class AllrunStepsDialog(QDialog):
         self._detail.setVisible(item is not None)
         step = self._current_step()
         is_step = step is not None and step.kind != ar.OTHER
-        self._run_btn.setEnabled(self._can_run and is_step and bool(step and step.app))
+        # Every command FoDE sends runs in the open case, and View Log Summary
+        # explains a log against it: another case's rows are looked at here
+        # and acted on there.
+        here = self._in_open_case(self._current_index())
+        self._run_btn.setEnabled(self._can_run and here and is_step and bool(step and step.app))
         self._run_from_btn.setEnabled(
             self._can_run and step is not None and self._plan is not None and self._plan.linear
         )
-        has_log = is_step and step is not None and bool(step.log) and os.path.isfile(
+        has_log = here and is_step and step is not None and bool(step.log) and os.path.isfile(
             os.path.join(self._case_dir, step.log)
         )
         self._log_btn.setEnabled(has_log)
+        other_case = self._row_case(self._current_index())
+        self._open_case_btn.setEnabled(
+            self._group is not None and step is not None and bool(other_case) and not here
+        )
 
     def _request_run(self, onwards: bool) -> None:
         index = self._current_index()
@@ -318,15 +423,21 @@ class AllrunStepsDialog(QDialog):
 
     def _open_current_log(self) -> None:
         step = self._current_step()
-        if step is None or not step.log:
+        if step is None or not step.log or not self._in_open_case(self._current_index()):
             return
         path = os.path.join(self._case_dir, step.log)
         if os.path.isfile(path):
             self.log_requested.emit(path)
 
+    def _open_current_case(self) -> None:
+        case = self._row_case(self._current_index())
+        if case and not self._in_open_case(self._current_index()):
+            self.open_case_requested.emit(case)
+
     def _on_activated(self, _item: QTreeWidgetItem, _column: int) -> None:
         self._open_current_log()
 
-    def _on_script_chosen(self, name: str) -> None:
-        if name and (self._plan is None or name != self._plan.script):
-            self.script_changed.emit(name)
+    def _on_script_chosen(self, _index: int) -> None:
+        key = self._script_combo.currentData()
+        if key and key != self.chosen_script():
+            self.script_changed.emit(key)

@@ -44,6 +44,7 @@ from services.function_templates import (
     ParsedTemplate,
     TemplateEntry,
     form_text,
+    format_value,
     is_valid_function_name,
     parse_template,
     render,
@@ -139,6 +140,11 @@ class FunctionObjectDialog(QDialog):
     anything is written. :meth:`result_name`/:meth:`result_text` give what
     to write once accepted.
 
+    Shown non-modal by the main window, so it can be moved off the 3-D view
+    it previews in, and the case stays editable beneath it: what was true
+    when it opened may not be when Add is pressed. ``set_accept_guard``
+    takes the caller's last check, and a False from it keeps the dialog open.
+
     ``preview_changed(name, text)`` carries the file to be written, at most
     a few times a second, for the main window's 3-D view to draw live.
     ``post_process`` is the command offered for results that already exist,
@@ -169,6 +175,7 @@ class FunctionObjectDialog(QDialog):
         self._fields = list(field_names)
         self._patches = list(patch_names)
         self._taken = taken
+        self._accept_guard: Callable[[], bool] | None = None
         self._template: FunctionTemplate | None = None
         self._parsed: ParsedTemplate | None = None
         self._inputs: dict[str, QWidget] = {}
@@ -271,6 +278,22 @@ class FunctionObjectDialog(QDialog):
         self._tree.currentItemChanged.connect(self._on_choice)
         self._update()
 
+    # ── accepting ─────────────────────────────────────────────────────────────
+
+    def set_accept_guard(self, guard: Callable[[], bool] | None) -> None:
+        """*guard* is asked when Add is pressed; False keeps the dialog open."""
+        self._accept_guard = guard
+
+    def add_taken(self, name: str) -> None:
+        """A name that came into use while the dialog was open."""
+        self._taken.add(name)
+        self._update()
+
+    def accept(self) -> None:
+        if self._accept_guard is not None and not self._accept_guard():
+            return
+        super().accept()
+
     # ── results ───────────────────────────────────────────────────────────────
 
     def result_name(self) -> str:
@@ -278,6 +301,29 @@ class FunctionObjectDialog(QDialog):
 
     def result_text(self) -> str:
         return self._preview.toPlainText()
+
+    def lesson_info(self) -> tuple[str, dict[str, str]]:
+        """What the user chose, for a lesson recording: the template as
+        ``<category>/<name>`` and only the entries whose value differs from
+        the template's own (a required ``<placeholder>`` always counts)."""
+        t, parsed = self._template, self._parsed
+        if t is None or parsed is None:
+            return "", {}
+        values = self._values()
+        changed: dict[str, str] = {}
+        for entry in parsed.entries:
+            if entry.key not in values:
+                continue
+            value = values[entry.key]
+            if not entry.required and format_value(
+                entry.kind, value, legacy_plane_keys=self._legacy_plane_keys
+            ) == format_value(
+                entry.kind, form_text(entry.kind, entry.value),
+                legacy_plane_keys=self._legacy_plane_keys,
+            ):
+                continue
+            changed[entry.key] = value.replace(SURFACES_SEPARATOR, "\n")
+        return (f"{t.category}/{t.name}" if t.category else t.name), changed
 
     def run_post_process(self) -> bool:
         """Whether to run the function object on existing results after adding."""

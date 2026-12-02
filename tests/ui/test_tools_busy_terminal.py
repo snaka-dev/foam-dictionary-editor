@@ -26,6 +26,9 @@ class _Terminal(QWidget):
     def running_commands(self):
         return self.running
 
+    def ensure_directory(self, path) -> bool:
+        return True
+
     def run_command(self, cmd):
         self.commands.append(cmd)
 
@@ -294,7 +297,7 @@ def test_no_times_in_processors_offers_whole_deletion_only(win, boxes, confirm, 
     ],
 )
 def test_every_problem_kind_has_a_sentence(win, kind, expected):
-    from services.solver_run import DeletionProblem
+    from services.processor_deletion import DeletionProblem
 
     assert expected in win._describe_deletion_problem(DeletionProblem(kind))
 
@@ -302,7 +305,7 @@ def test_every_problem_kind_has_a_sentence(win, kind, expected):
 def test_confirmation_text_follows_the_checkbox(win, tmp_path):
     """One action and one size at a time, the question first; rewritten on toggle."""
     from foam.utils import format_size
-    from services.solver_run import check_processor_deletion
+    from services.processor_deletion import check_processor_deletion
 
     _reconstructed_case(tmp_path)
     whole = check_processor_deletion(str(tmp_path))
@@ -352,7 +355,7 @@ def test_a_cut_off_root_field_is_refused_without_asking(win, boxes, confirm, tmp
 
 def test_a_process_working_in_the_case_is_refused(win, boxes, confirm, tmp_path, monkeypatch):
     import ui.mixins._processor_ops as ops
-    from services.solver_run import DeletionProblem
+    from services.processor_deletion import DeletionProblem
     from tests.services._processor_cases import _sound_case
 
     _sound_case(tmp_path)
@@ -367,7 +370,7 @@ def test_a_process_started_after_confirming_still_stops_it(
     win, boxes, confirm, tmp_path, monkeypatch
 ):
     import ui.processor_deletion as worker
-    from services.solver_run import DeletionProblem
+    from services.processor_deletion import DeletionProblem
     from tests.services._processor_cases import _sound_case
 
     _sound_case(tmp_path)
@@ -410,7 +413,7 @@ def test_no_gz_option_without_compressed_files(win, boxes, confirm, tmp_path):
 
 
 def test_unticking_the_gz_check_says_what_is_not_checked(win, tmp_path, large_gz):
-    from services.solver_run import check_processor_deletion
+    from services.processor_deletion import check_processor_deletion
     from tests.services._processor_cases import _sound_case
 
     _sound_case(tmp_path, gz=True)
@@ -473,7 +476,7 @@ def test_the_checkbox_is_owned_by_the_box_not_by_python(win, tmp_path):
     """
     from shiboken6 import Shiboken
 
-    from services.solver_run import check_processor_deletion
+    from services.processor_deletion import check_processor_deletion
 
     _reconstructed_case(tmp_path)
     box = win._processor_delete_box(
@@ -956,3 +959,40 @@ def test_closing_fode_shows_the_reminder(main_window, reminder, tmp_path, backgr
     main_window.terminal_panel = None  # the terminal's own close question is tested elsewhere
     main_window.close()
     assert len(reminder["shown"]) == 1
+
+
+def test_a_command_is_not_sent_when_the_terminal_cannot_enter_the_case(
+    main_window, tmp_path, monkeypatch
+):
+    """Otherwise it would run wherever the shell happens to be."""
+    term = _Terminal()
+    term.ensure_directory = lambda path: False
+    main_window.terminal_panel = term
+    main_window.state.current_case_dir = str(tmp_path)
+    errors = []
+    monkeypatch.setattr(main_window, "_error", lambda title, text: errors.append(text))
+    main_window._run_in_terminal("rm -rf 0 && cp -r 0.orig 0", menu="restore_0")
+    assert term.commands == []
+    assert len(errors) == 1
+    main_window.terminal_panel = None
+
+
+def test_a_command_is_not_sent_when_its_log_is_a_link_out_of_the_case(
+    main_window, tmp_path, monkeypatch
+):
+    """`tee log.blockMesh` follows a link, so a case shipping that name as a
+    link to a file elsewhere would have the file overwritten by the run."""
+    case = tmp_path / "case"
+    case.mkdir()
+    victim = tmp_path / "notes.txt"
+    victim.write_text("mine\n")
+    (case / "log.blockMesh").symlink_to(victim)
+    term = _Terminal()
+    main_window.terminal_panel = term
+    main_window.state.current_case_dir = str(case)
+    errors = []
+    monkeypatch.setattr(main_window, "_error", lambda title, text: errors.append(text))
+    main_window._run_in_terminal("blockMesh 2>&1 | tee log.blockMesh", menu="run_tool:blockMesh")
+    assert term.commands == []
+    assert len(errors) == 1 and "log.blockMesh" in errors[0]
+    main_window.terminal_panel = None

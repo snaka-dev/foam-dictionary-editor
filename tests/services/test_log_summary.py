@@ -345,3 +345,24 @@ def test_format_summary_is_shorter_than_original_for_solver_log():
     summary = parse_log(text)
     formatted = format_summary(summary)
     assert len(formatted.splitlines()) < len(text.splitlines())
+
+
+def test_a_fatal_io_error_is_a_failure_too():
+    """Only "FOAM FATAL ERROR" was matched, so this log read "Result: OK"."""
+    body = """\
+Create time
+
+--> FOAM FATAL IO ERROR: (openfoam-2606)
+Entry 'div(phi,U)' not found in dictionary "system/fvSchemes/divSchemes"
+
+file: system/fvSchemes/divSchemes at line 28 to 31.
+
+    From const Foam::entry& Foam::dictionary::lookupEntry
+    in file db/dictionary/dictionary.C at line 369.
+
+FOAM exiting
+"""
+    summary = parse_log(_log("simpleFoam", body))
+    assert summary.finished_ok is False
+    assert len(summary.errors) == 1
+    assert "Result: FAILED" in format_summary(summary)

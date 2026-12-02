@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 
 from foam.block_mesh_extractor import BlockMeshData, extract_block_mesh_data
 from foam.nodes import FoamNode
+from foam.related_mesh import RelatedMesh
 from foam.sampling_extractor import SamplingData, extract_sampling_data
 from foam.set_fields_extractor import SetFieldsData, SetFieldsShape, extract_set_fields_data
 from foam.snappy_hex_mesh_extractor import SnappyHexMeshData, extract_snappy_hex_mesh_data
@@ -46,6 +47,7 @@ from ui.panels._shape_overlay_menu import (
 from ui.panels._view_image_export import save_view_image
 from ui.panels.block_mesh_renderer import (
     _ACTION_COLORS,
+    _RELATED_MESH_COLORS,
     _SAMPLING_COLOR,
     _SET_FIELDS_REGION_COLOR,
     _SNAPPY_CATEGORY_COLORS,
@@ -138,6 +140,7 @@ class BlockMeshPanel(QWidget):
         "set_fields": "_set_fields",
         "sampling": "_sampling",
         "loaded_surfaces": "_loaded_surfaces",
+        "related_cases": "_related",
     }
 
     def __init__(self, parent: QWidget | None = None):
@@ -169,6 +172,7 @@ class BlockMeshPanel(QWidget):
         self._set_fields: _ShapeOverlayMenu | None = None
         self._sampling: _ShapeOverlayMenu | None = None
         self._loaded_surfaces: _ShapeOverlayMenu | None = None
+        self._related: _ShapeOverlayMenu | None = None
         # Every overlay's shapes are kept per source file and the menu shows their union.
         # Sampling needed this first -- controlDict's functions{} plus a standalone
         # system/sample are two files feeding one overlay -- but the other three need it
@@ -292,6 +296,7 @@ class BlockMeshPanel(QWidget):
         """
         vtx_btn, blk_btn = self._build_vertex_and_block_menus()
         topo_btn, snappy_btn, set_fields_btn, sampling_btn = self._build_overlay_menus()
+        related_btn = self._build_related_cases_menu()
         refresh_btn = QPushButton(tr("Refresh"))
         stl_btn, load_stl_act = self._build_stl_menu()
         save_image_btn = self._build_save_image_button()
@@ -305,6 +310,7 @@ class BlockMeshPanel(QWidget):
         toolbar.addWidget(snappy_btn)
         toolbar.addWidget(set_fields_btn)
         toolbar.addWidget(sampling_btn)
+        toolbar.addWidget(related_btn)
         toolbar.addWidget(refresh_btn)
         toolbar.addWidget(stl_btn)
         toolbar.addWidget(save_image_btn)
@@ -457,6 +463,52 @@ class BlockMeshPanel(QWidget):
         )
 
         return topo_btn, snappy_btn, set_fields_btn, sampling_btn
+
+    def _build_related_cases_menu(self) -> QToolButton:
+        """Build the cases ▾ menu: the block meshes of the cases that belong
+        with the open one (foam/related_mesh.py), a row and a colour each.
+
+        Filled by ``set_related_meshes``, not by a file of this case, so it is
+        outside the per-file stores and ``forget_file``; and never exported as
+        STL -- the mesh is another case's blockMeshDict, not a shape of this one.
+        """
+        self._related = _ShapeOverlayMenu(
+            self,
+            master_label=tr("Show related cases' block meshes"),
+            legend_title="",
+            legend={},
+            shape_row=lambda m: (_color_swatch(m.color), f"{m.label}  ·  {m.kind}"),
+            info_row=lambda m: m.label,
+            on_changed=self._render,
+            item_noun="cases",
+        )
+        return _menu_button(
+            tr("cases"),
+            self._related.menu,
+            tr(
+                "Show the block meshes of the cases that belong with this one --\n"
+                "an overset main case and its mesh cases -- as outlines, with the\n"
+                "faces of their overset patches filled. Drawn from each case's own\n"
+                "blockMeshDict as written: before topoSet, subsetMesh or\n"
+                "snappyHexMesh, and without mesh motion."
+            ),
+        )
+
+    def set_related_meshes(self, meshes: list[RelatedMesh]) -> None:
+        """Draw *meshes* -- other cases' block meshes -- over this case's view.
+
+        Replaces whatever was drawn before; an unchanged list costs no redraw,
+        since this is called on every file-list reload.
+        """
+        if not _PYVISTA_OK or self._related is None:
+            return
+        for index, mesh in enumerate(meshes):
+            mesh.color = _RELATED_MESH_COLORS[index % len(_RELATED_MESH_COLORS)]
+        if meshes == self._related.shapes:
+            return
+        self._related.rebuild(meshes, [])
+        if self._plotter is not None:
+            self._render()
 
     def _build_stl_menu(self) -> tuple[QToolButton, QAction]:
         """Build the STL ▾ menu: load/unload/clear/export plus loaded-surface rows."""
@@ -956,6 +1008,8 @@ class BlockMeshPanel(QWidget):
         self._set_fields_by_file.clear()
         if self._sampling is not None:
             self._sampling.rebuild([], [])
+        if self._related is not None:
+            self._related.rebuild([], [])
         self._update_export_stl_enabled()
         self._selected_vertex = None
         self._selected_block = None
@@ -1130,9 +1184,10 @@ class BlockMeshPanel(QWidget):
         assert self._set_fields is not None
         assert self._sampling is not None
         assert self._loaded_surfaces is not None
+        assert self._related is not None
         has_overlay = (
             self._topo.shapes or self._snappy.shapes or self._snappy.locations
-            or self._set_fields.shapes or self._sampling.shapes
+            or self._set_fields.shapes or self._sampling.shapes or self._related.shapes
         )
         has_content = (
             self._data is not None or bool(has_overlay) or bool(self._surfaces)
@@ -1153,6 +1208,7 @@ class BlockMeshPanel(QWidget):
             self._snappy.visible_locations(),
             self._set_fields.visible_shapes(),
             self._sampling.visible_shapes(),
+            self._related.visible_shapes(),
         )
 
     # ── STL loading ───────────────────────────────────────────────────────────
@@ -1307,6 +1363,37 @@ class BlockMeshPanel(QWidget):
             case = Path(self._case_dir)
             return str(case / f"{case.name}-3Dview.png")
         return "3Dview.png"
+
+    def visible_overlay_names(self) -> list[str]:
+        """Labels (``topoSet: name`` …) of the overlay shapes drawn now, for a lesson recording.
+
+        Untranslated on purpose: they are the dictionaries' own names.
+        """
+        names: list[str] = []
+        for title, menu in (
+            ("topoSet", self._topo), ("snappyHexMesh", self._snappy),
+            ("setFields", self._set_fields), ("sample", self._sampling),
+            ("STL", self._loaded_surfaces), ("case", self._related),
+        ):
+            if menu is None:
+                continue
+            names += [f"{title}: {s.label or s.kind}" for s in menu.visible_shapes()]
+        return names
+
+    def can_screenshot(self) -> bool:
+        """Whether there is a rendered scene to photograph (VTK started)."""
+        return self._plotter is not None
+
+    def screenshot(self, path: str) -> bool:
+        """Write the rendered scene to *path* as an image; whether a file was written.
+
+        Through VTK's own render: ``QWidget.grab()`` returns black for the
+        plotter's native child window. Raises what the writing raises.
+        """
+        if self._plotter is None:
+            return False
+        self._plotter.screenshot(path)
+        return os.path.isfile(path)
 
     def _save_view_image(self) -> None:
         """Write the 3-D view to an image file. The dialog and the writing live in

@@ -52,6 +52,7 @@ import time
 
 from services.case_loader import detect_time_dirs
 from services.case_paths import editable
+from services.run_log import ends_cleanly, read_tail
 
 PID_FILE = ".fode-background-run"
 STOP_FILE = ".fode-stopAt-restore"
@@ -174,6 +175,10 @@ def active_run(case_dir: str, *, proc_root: str = "/proc") -> BackgroundRun | No
     return None
 
 
+# Every value both forks' Time::stopAtControls accept (endTime is the default).
+STOP_AT_WORDS = frozenset({"endTime", "noWriteNow", "writeNow", "nextWrite"})
+
+
 def read_stop_at(control_dict_text: str) -> str | None:
     m = _STOP_AT_RE.search(control_dict_text)
     return m.group(2) if m else None
@@ -269,7 +274,11 @@ def finish_stop(case_dir: str) -> StopReport | None:
     record = _read_record(case_dir)
     if record is None or active_run(case_dir) is not None:
         return None
+    # The record is a file in the case, so anyone can have written it: only a
+    # stopAt word OpenFOAM knows is ever put into controlDict from it.
     original = record.get("stopAt", "endTime")
+    if original is not None and original not in STOP_AT_WORDS:
+        original = "endTime"
     path = os.path.join(case_dir, "system", "controlDict")
     restored = None
     try:
@@ -283,6 +292,8 @@ def finish_stop(case_dir: str) -> StopReport | None:
         return None
     label = str(record.get("label") or "")
     log_name = str(record.get("log") or "")
+    if os.path.basename(log_name) != log_name or not log_name.startswith("log."):
+        log_name = ""  # a run log of this case, or nothing is read
     clean = None
     if log_name and label != "Allrun":
         clean = _log_ends_cleanly(os.path.join(case_dir, log_name))
@@ -312,10 +323,7 @@ def last_written_time(case_dir: str, log_name: str = "", since: float | None = N
         roots.append(proc0)
     if log_name:
         try:
-            with open(os.path.join(case_dir, log_name), "rb") as f:
-                f.seek(0, os.SEEK_END)
-                f.seek(max(0, f.tell() - 65536))
-                tail = f.read().decode("utf-8", "replace")
+            tail = read_tail(os.path.join(case_dir, log_name), 65536)
         except OSError:
             tail = ""
         found = _TIME_LINE_RE.findall(tail)
@@ -341,13 +349,9 @@ def last_written_time(case_dir: str, log_name: str = "", since: float | None = N
 
 def _log_ends_cleanly(path: str) -> bool:
     try:
-        with open(path, "rb") as f:
-            f.seek(0, os.SEEK_END)
-            f.seek(max(0, f.tell() - 4096))
-            tail = f.read().decode("utf-8", "replace")
+        return ends_cleanly(read_tail(path, 4096))
     except OSError:
         return False
-    return "End" in (line.strip() for line in tail.splitlines()[-10:])
 
 
 def _read_record(case_dir: str) -> dict | None:

@@ -20,6 +20,7 @@ from services.background_run import (
     read_stop_at,
 )
 from services.case_loader import detect_time_dirs
+from services.case_paths import unsafe_log_targets
 from services.solver_run import (
     COMMON_SOLVERS,
     SolverInfo,
@@ -43,14 +44,48 @@ else:
     _Base = object
 
 
+def _untypable_message(what: str) -> str:
+    return tr(
+        "Not run. This cannot be typed into the terminal safely, because it "
+        "contains control characters:\n\n{what}\n\n"
+        "Rename the folder or file, or switch the terminal to Simple mode."
+    ).format(what=what.encode("unicode_escape", "replace").decode("ascii"))
+
+
 class _ToolsOpsMixin(_Base):
     # ── shared helpers ────────────────────────────────────────────────────────
 
-    def _run_in_terminal(self, cmd: str) -> None:
-        """Send cmd to the terminal panel and bring the terminal tab to front."""
+    def _run_in_terminal(self, cmd: str, menu: str | None = None) -> None:
+        """Send cmd to the terminal panel and bring the terminal tab to front.
+
+        *menu* is the key of the FoDE action that sends it (``run_tool:<tool>``,
+        ``run_solver``, ``restore_0``, ``run_allrun``, ``run_allclean``,
+        ``clean_case``, ``post_process``, ``allrun_step``,
+        ``add_function_object_run``); Lesson Recording words it from the key.
+        """
         # Every caller already checked `self.terminal_panel is not None`.
         assert self.terminal_panel is not None
-        self.terminal_panel.run_command(cmd)
+        case_dir = self.state.current_case_dir
+        # Every command sent here is about the open case and relative to it;
+        # the shell may have been taken elsewhere by hand since the case loaded.
+        if case_dir and not self.terminal_panel.ensure_directory(case_dir):
+            self._error(tr("Terminal"), _untypable_message(case_dir))
+            return
+        if case_dir and (linked := unsafe_log_targets(cmd, case_dir)):
+            self._error(
+                tr("Terminal"),
+                tr(
+                    "Not run. The command writes {names}, which in this case is "
+                    "not an ordinary file of its own: it is a link, or leads "
+                    "outside the case, and the command would write through it.\n\n"
+                    "Delete or rename it first."
+                ).format(names=", ".join(linked)),
+            )
+            return
+        if self.terminal_panel.run_command(cmd) is False:
+            self._error(tr("Terminal"), _untypable_message(cmd))
+            return
+        self._lesson_record_command(cmd, menu)
         idx = self.bottom_tabs.indexOf(self.terminal_panel)
         if idx != -1:
             self.bottom_tabs.setCurrentIndex(idx)
@@ -101,7 +136,7 @@ class _ToolsOpsMixin(_Base):
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
         self.state.run_tool_options[tool] = dlg.get_values()
-        self._run_in_terminal(dlg.get_command())
+        self._run_in_terminal(dlg.get_command(), menu=f"run_tool:{tool}")
 
     # ── Tools-menu actions ────────────────────────────────────────────────────
 
@@ -126,7 +161,7 @@ class _ToolsOpsMixin(_Base):
             ),
         ):
             return
-        self._run_in_terminal("rm -rf 0 && cp -r 0.orig 0")
+        self._run_in_terminal("rm -rf 0 && cp -r 0.orig 0", menu="restore_0")
 
     def _on_run_blockmesh_clicked(self) -> None:
         if not self.state.current_case_dir or self.terminal_panel is None:
@@ -325,7 +360,7 @@ class _ToolsOpsMixin(_Base):
                     "snappyHexMesh first."
                 )
             )
-        time_dirs = [d for d in detect_time_dirs(case_dir) if d != "0"]
+        time_dirs = detect_time_dirs(case_dir)
         if time_dirs:
             start_from = info.start_from if info is not None else None
             if start_from == "latestTime":
@@ -454,7 +489,7 @@ class _ToolsOpsMixin(_Base):
                     ),
                 )
                 return
-        self._run_in_terminal(dlg.get_command())
+        self._run_in_terminal(dlg.get_command(), menu="run_solver")
         if dlg.runs_in_background():
             self._background_cases.add(case_dir)
             self._background_run_timer.start()
@@ -530,7 +565,7 @@ class _ToolsOpsMixin(_Base):
             cmd = background_command([f"./{script}"], f"log.{script}", script, prefix)
         else:
             cmd = f"{prefix}./{script}"
-        self._run_in_terminal(cmd)
+        self._run_in_terminal(cmd, menu="run_allrun")
         if detach:
             self._background_cases.add(case_dir)
             self._background_run_timer.start()
@@ -551,29 +586,18 @@ class _ToolsOpsMixin(_Base):
             return None
         if len(scripts) == 1:
             return scripts[0]
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Icon.Question)
-        box.setWindowTitle(tr("Which script?"))
-        box.setText(tr(
-            "This case has a serial Allrun and an Allrun-parallel. Which one should run?"
-        ))
-        buttons = [(box.addButton(name, QMessageBox.ButtonRole.AcceptRole), name) for name in scripts]
-        box.addButton(QMessageBox.StandardButton.Cancel)
-        try:
-            box.exec()
-            clicked = box.clickedButton()
-            return next((name for button, name in buttons if button is clicked), None)
-        finally:
-            box.deleteLater()
+        return self._choose(
+            tr("Which script?"),
+            tr("This case has a serial Allrun and an Allrun-parallel. Which one should run?"),
+            [(name, name, QMessageBox.ButtonRole.AcceptRole) for name in scripts],
+        )
 
     def _reload_clean_file_from_disk(self, path: str) -> None:
         """Drop FoDE's copy of *path*, unless edited, so it is read afresh."""
-        if path not in self.state.file_buffers or self.state.file_dirty.get(path):
+        if path not in self.state.file_buffers or self._is_dirty(path):
             return
         was_current = path == self.state.current_file
-        if was_current:
-            self._clear_current_file()
-        self._purge_file_caches(path)
+        self._forget_file(path)
         if was_current:
             self.load_selected_file(path)
 
@@ -598,7 +622,7 @@ class _ToolsOpsMixin(_Base):
             ),
         ):
             return
-        self._run_in_terminal("./Allclean")
+        self._run_in_terminal("./Allclean", menu="run_allclean")
 
     def _on_clean_case_clicked(self) -> None:
         if not self.state.current_case_dir or self.terminal_panel is None:
@@ -624,7 +648,7 @@ class _ToolsOpsMixin(_Base):
             )
         if not self._confirm(tr("Clean case?"), message + "\n" + tr("Continue?")):
             return
-        self._run_in_terminal("foamCleanTutorials")
+        self._run_in_terminal("foamCleanTutorials", menu="clean_case")
 
     def _show_cached_dialog(self, attr: str, factory) -> None:
         """Get-or-create a non-modal dialog cached on ``self.<attr>``.
@@ -647,15 +671,27 @@ class _ToolsOpsMixin(_Base):
         dialog.show()
 
     def _on_view_log_summary_clicked(self) -> None:
+        self._show_log_summary()
+
+    def _show_log_summary(self, path: str | None = None) -> None:
+        """Show the log summary dialog, on *path* when given (else the case's newest log).
+
+        Showing it is what Lesson Recording sees: the dialog emits ``log_viewed``
+        from its show event (first show) or from the reload (already visible).
+        """
         if not self.state.current_case_dir:
             return
         case_dir = self.state.current_case_dir
 
         def _make() -> LogSummaryDialog:
-            dialog = LogSummaryDialog(case_dir, parent=self)
+            dialog = LogSummaryDialog(case_dir, initial_file=path or "", parent=self)
             dialog.open_requested.connect(self._open_file_at_line)
+            dialog.log_viewed.connect(self._on_lesson_log_viewed)
             return dialog
 
+        existing = self._log_summary_dialog
+        if existing is not None and path:
+            existing.show_log(path)
         self._show_cached_dialog("_log_summary_dialog", _make)
 
     def _on_find_examples_clicked(self) -> None:
@@ -706,34 +742,7 @@ class _ToolsOpsMixin(_Base):
     def _update_tools_actions(self) -> None:
         has_case = self.state.current_case_dir is not None
         has_terminal = self.terminal_panel is not None
-        terminal_actions = (
-            self._restore_0dir_action,
-            self._run_blockmesh_action,
-            self._run_snappyhexmesh_action,
-            self._run_topo_set_action,
-            self._run_setfields_action,
-            self._run_checkmesh_action,
-            self._run_decomposepar_action,
-            self._run_solver_action,
-            self._run_post_process_action,
-            self._run_reconstructpar_action,
-            self._run_allrun_action,
-            self._run_allclean_action,
-            self._clean_case_action,
-        )
-        for action in terminal_actions:
-            if action is not None:
-                action.setEnabled(has_case and has_terminal)
-        for action in (
-            self._open_paraview_action,
-            self._view_log_summary_action,
-            self._plot_results_action,
-            self._check_case_action,
-            self._allrun_steps_action,
-            self._create_allrun_action,
-            self._delete_processor_dirs_action,
-            self._stop_background_run_action,
-            self._add_function_object_action,
-        ):
-            if action is not None:
-                action.setEnabled(has_case)
+        for action in self._terminal_tool_actions:
+            action.setEnabled(has_case and has_terminal)
+        for action in self._case_tool_actions:
+            action.setEnabled(has_case)

@@ -6,6 +6,7 @@ import dataclasses
 import subprocess
 
 from foam.nodes import FoamNode
+from foam.source_spans import Spans
 from model.tree_model import FoamTreeModel
 from services.case_files_config import CaseFilesConfig
 from services.disk_stamp import DiskStamp
@@ -23,6 +24,20 @@ class FoamMonitorState:
     script_tmp: str | None = None
     last_file: str = ""
     last_options: dict = dataclasses.field(default_factory=dict)
+
+
+@dataclasses.dataclass(frozen=True)
+class LessonSwitch:
+    """What becomes of a running lesson recording when the case changes.
+
+    Decided before the switch (``_lesson_begin_switch``, or a move of the open
+    case) and carried out by ``_load_case_dir``; one object so the three parts
+    are always set and cleared together.
+    """
+
+    choice: str                 # "continue" or "stop"
+    via: str                    # services.lesson SWITCH_VIAS: duplicate, save_as, open, moved
+    source_dir: str | None = None
 
 
 @dataclasses.dataclass
@@ -90,9 +105,20 @@ class AppState:
     # by _case_file_paths on every file-list load; the single source of truth
     # for _is_read_only, which gates every write path.
     read_only_files: set[str] = dataclasses.field(default_factory=set)
+    # Listed files whose data are raw bytes (``format binary`` with binary
+    # content -- foam.utils.is_binary_foam_file). Rebuilt with read_only_files
+    # and read through the same _is_read_only: a text buffer cannot hold them,
+    # so saving one would destroy it.
+    binary_files: set[str] = dataclasses.field(default_factory=set)
 
     # ── internal flags ────────────────────────────────────────────────────────
-    source_lines_valid: bool = False
+    # Where each node of the open file's tree stands in the editor text
+    # (foam/source_spans.py), or None while that text is not the tree's: the
+    # user has typed in it, or it is too long to locate entries in.
+    source_spans: Spans | None = None
+    # The user has typed in the editor since the tree was last built from it,
+    # so the tree does not hold that text and a tree edit would write over it.
+    unapplied_text: bool = False
     syncing: bool = False
 
     # ── case config & parse cache ─────────────────────────────────────────────

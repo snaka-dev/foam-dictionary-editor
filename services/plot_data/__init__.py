@@ -7,6 +7,7 @@ Python script embeds its source); ``_discover`` finds a case's data sets
 and loads them through a stamp-keyed cache. See DEVELOPER.md's
 "Plot Results".
 """
+from services.plot_data._axes import default_x_column
 from services.plot_data._discover import (
     POST_PROCESSING,
     Source,
@@ -25,6 +26,7 @@ __all__ = [
     "SourceKind",
     "Table",
     "clear_cache",
+    "default_x_column",
     "find_sources",
     "load_source",
     "profile_path",

@@ -34,9 +34,9 @@ from services.example_search import (
     SearchHit,
     search_examples,
 )
-from ui.dialogs._worker_thread import _CancellableWorkerThread
 from ui.widgets.code_editor import CodeEditor
 from ui.widgets.installation_selector import InstallationSelector
+from ui.worker_thread import CancellableWorkerThread
 
 _DIALOG_WIDTH = 900
 _DIALOG_HEIGHT = 600
@@ -61,7 +61,7 @@ def _case_label(hit: SearchHit) -> str:
     return str(Path(*parts)) if parts else hit.case_root.name
 
 
-class _SearchThread(_CancellableWorkerThread):
+class _SearchThread(CancellableWorkerThread):
     finished_ok = Signal(list)   # list[SearchHit]
 
     def __init__(
@@ -85,7 +85,7 @@ class _SearchThread(_CancellableWorkerThread):
                 sources=self._sources,  # type: ignore[arg-type]
                 file_name=self._file_name,
                 progress=lambda msg: self.progress.emit(msg),
-                cancelled=lambda: self._cancelled,
+                cancelled=lambda: self.cancelled,
             )
             self.finished_ok.emit(hits)
         except Exception as exc:
@@ -410,7 +410,6 @@ class FindExamplesDialog(QDialog):
         self._refresh_path_label()
 
     def closeEvent(self, event) -> None:
-        if self._thread is not None and self._thread.isRunning():
-            self._thread.cancel()
-            self._thread.wait(2000)
+        if self._thread is not None:
+            self._thread.stop_and_wait()
         super().closeEvent(event)

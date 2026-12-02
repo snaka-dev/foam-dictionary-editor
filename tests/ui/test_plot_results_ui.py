@@ -456,7 +456,7 @@ def test_data_set_tooltip_names_its_files(dialog):
 def test_open_file_shows_the_data_read_only(dialog, destroy_widget):
     case = dialog.cases[0]
     actions = _actions(dialog._build_source_menu(case, PROBE))
-    assert {"Open File", "Show in Folder", "Save as CSV…", "Copy as Table"} == set(actions)
+    assert {"Plot Against", "Open File", "Show in Folder", "Save as CSV…", "Copy as Table"} == set(actions)
     actions["Open File"].trigger()
     viewer = dialog._viewers[0]
     try:
@@ -506,7 +506,12 @@ def test_save_as_csv_writes_the_table_and_its_note(dialog, tmp_path, monkeypatch
     (tmp_path / "out").mkdir()
     monkeypatch.setattr("ui.dialogs.plot_results_dialog.QFileDialog.getSaveFileName", ask)
     assert {"Save as CSV…", "Copy as Table"} <= set(_actions(dialog._build_source_menu(case, PROBE)))
+    saved = []
+    dialog.file_saved.connect(lambda kind, path, settings: saved.append((kind, settings)))
     dialog.save_data_set_csv(case, PROBE)
+    # Its own kind: this is the right-click item, not the Export Data… button.
+    assert [k for k, _ in saved] == ["plot_save_data_set"]
+    assert saved[0][1]["data_set"] == PROBE and saved[0][1]["format"] == "csv"
     assert offered == [str(Path(case) / "probes_p.csv")]
     assert (tmp_path / "out/probe.csv").read_text().splitlines()[:2] == ["Time,probe0", "1,1"]
     assert "probes/0/p" in (tmp_path / "out/probe.source.txt").read_text()
@@ -563,7 +568,12 @@ def test_export_data_writes_what_is_plotted(dialog, tmp_path, monkeypatch, answe
         "ui.dialogs.plot_results_dialog.QFileDialog.getSaveFileName",
         lambda *a, **k: (str(out / "both"), ""),
     )
+    saved = []
+    dialog.file_saved.connect(lambda kind, path, settings: saved.append((kind, path, settings)))
     dialog._on_export_data()
+    # The button itself is what a lesson guide names for this kind.
+    assert [(k, p) for k, p, _ in saved] == [("plot_export_data", str(out / "both.csv"))]
+    assert saved[0][2]["format"] == "csv" and len(saved[0][2]["series"]) == 2
     rows = (out / "both.csv").read_text().splitlines()
     # Two cases: each line its own pair, headed by its legend label.
     assert rows[0] == "caseA: Time,caseA: probe0,caseB: Time,caseB: probe0"
@@ -783,3 +793,150 @@ def test_without_matplotlib_the_action_explains(main_window, monkeypatch, answer
     win._on_plot_results_clicked()
     assert win._plot_results_dialog is None
     assert "pip install matplotlib" in calls[0]
+
+
+def test_clear_plot_unticks_everything_and_keeps_line_settings(dialog):
+    case = dialog.cases[0]
+    dialog.tick(case, PROBE, "probe0")
+    dialog.tick(case, GRAPH, "p")
+    probe = dialog._find_series(case, PROBE, "probe0")
+    probe.label, probe.color = "inlet pressure", "#2ca02c"
+    dialog.title_edit.setText("Kept")
+
+    dialog.clear_plot()
+    assert dialog.spec().series == []
+    assert len(_lines(dialog)) == 0
+    assert dialog.cases == [case]                    # the case stays listed
+    assert dialog.title_edit.text() == "Kept"        # plot settings are not touched
+    assert dialog._column_item(case, PROBE, "probe0").checkState(0).name == "Unchecked"
+
+    dialog.tick(case, PROBE, "probe0")               # its own settings come back
+    again = dialog._find_series(case, PROBE, "probe0")
+    assert (again.label, again.color) == ("inlet pressure", "#2ca02c")
+    dialog.tick(case, GRAPH, "p")
+    assert dialog._find_series(case, GRAPH, "p").label == ""
+
+
+def test_reset_plot_settings_keeps_what_is_plotted(dialog):
+    from services.plot_spec import PlotSpec
+
+    case = dialog.cases[0]
+    dialog.tick(case, PROBE, "probe0")
+    dialog.title_edit.setText("Pressure")
+    dialog.x_fields.label.setText("t")
+    dialog.x_fields.min.setText("1.5")
+    dialog.grid_check.setChecked(False)
+    dialog.legend_check.setChecked(False)
+    dialog.swap_check.setChecked(True)
+    dialog.width_spin.setValue(12.0)
+    dialog.title_size_spin.setValue(20.0)
+
+    dialog.reset_settings()
+    spec, default = dialog.spec(), PlotSpec()
+    assert [s.column for s in spec.series] == ["probe0"]
+    for name in ("title", "x", "y", "swap_axes", "grid", "legend", "legend_loc",
+                 "width", "height", "dpi", "fps", "title_size"):
+        assert getattr(spec, name) == getattr(default, name), name
+
+
+def test_reset_plot_settings_keeps_a_log_axis_for_residuals(dialog):
+    dialog.tick(dialog.cases[0], "log.simpleFoam", "p")
+    dialog.title_edit.setText("Residuals")
+    dialog.reset_settings()
+    assert dialog.title_edit.text() == ""
+    assert dialog.y_fields.log.isChecked()           # residuals span decades
+
+
+def test_the_window_narrows_and_its_rows_wrap(dialog, qtbot):
+    from ui.dialogs.plot_results_dialog import _FlowRow
+
+    # Wrapping rows: the minimum is the widest control, not a row of buttons.
+    assert dialog.minimumSizeHint().width() < 600
+    dialog.show()
+    qtbot.waitExposed(dialog)
+    dialog.resize(dialog.minimumSizeHint().width(), dialog.height())
+    qtbot.wait(50)
+    rows = dialog.findChildren(_FlowRow)
+    assert any(r.layout().heightForWidth(r.width()) > r.layout().minimumSize().height()
+               for r in rows), "nothing wrapped at the minimum width"
+    for row in rows:
+        # Each row gets every line's height, so none is drawn under the next.
+        assert row.height() >= row.layout().heightForWidth(row.width())
+
+
+def test_clear_plot_drops_a_line_whose_data_set_has_gone(dialog, monkeypatch):
+    case = dialog.cases[0]
+    dialog.tick(case, PROBE, "probe0")
+    monkeypatch.setattr(dialog, "_column_item", lambda *a: None)   # gone on a reload
+    dialog.clear_plot()
+    assert dialog.spec().series == []
+
+
+# ── axis xyz lines and Plot Against ─────────────────────────────────────────
+
+XYZ = "postProcessing/singleGraph/YprofileX05_p_U.xy"
+
+
+@pytest.fixture
+def xyz_dialog(tmp_path, destroy_widget):
+    """A vertical line sampled with `axis xyz`: x is 0.5 in every row."""
+    case = tmp_path / "cavity"
+    d = case / "postProcessing" / "singleGraph" / "0.5"
+    d.mkdir(parents=True)
+    rows = [(0.5, y / 4, 0.05, y, y / 4 - 0.5, 0.0, 0.0) for y in range(5)]
+    (d / "YprofileX05_p_U.xy").write_text("".join(" ".join(map(str, r)) + "\n" for r in rows))
+    dlg = PlotResultsDialog(str(case))
+    yield dlg, str(case)
+    destroy_widget(dlg)
+
+
+def _column_names(dlg, case, key):
+    item = dlg._source_item(case, key)
+    dlg._fill_columns(item)
+    return [item.child(i).text(0) for i in range(item.childCount())]
+
+
+def test_a_vertical_xyz_line_is_drawn_against_y(xyz_dialog):
+    dlg, case = xyz_dialog
+    assert "y" not in _column_names(dlg, case, XYZ) and "x" in _column_names(dlg, case, XYZ)
+    dlg.tick(case, XYZ, "U_x")
+    (line,) = _lines(dlg)
+    assert list(line.get_xdata()) == [0.0, 0.25, 0.5, 0.75, 1.0]
+
+
+def test_plot_against_sets_every_line_of_the_data_set(xyz_dialog):
+    dlg, case = xyz_dialog
+    dlg.tick(case, XYZ, "U_x")
+    dlg.tick(case, XYZ, "p")
+    actions = _actions(dlg._build_source_menu(case, XYZ))
+    sub = actions["Plot Against"].menu()
+    choices = {a.text(): a for a in sub.actions()}
+    assert choices["y (default)"].isChecked()
+    choices["p"].trigger()
+    xs = {s.column: s.x_column for s in dlg._series}
+    assert xs == {"U_x": "p", "p": ""}            # a line of p itself is not drawn as y = x
+    dlg.tick(case, XYZ, "U_y")                    # ticked later: follows the choice
+    assert dlg._find_series(case, XYZ, "U_y").x_column == "p"
+    dlg.set_plot_against(case, XYZ, "")
+    assert {s.x_column for s in dlg._series} == {""}
+
+
+def test_plot_against_reaches_lines_unticked_meanwhile(xyz_dialog):
+    dlg, case = xyz_dialog
+    dlg.tick(case, XYZ, "U_x")
+    dlg.tick(case, XYZ, "U_x", False)
+    dlg.set_plot_against(case, XYZ, "z")
+    dlg.tick(case, XYZ, "U_x")
+    assert dlg._find_series(case, XYZ, "U_x").x_column == "z"
+
+
+def test_the_column_menu_offers_the_data_set_choice_and_line_settings_its_default(xyz_dialog):
+    dlg, case = xyz_dialog
+    dlg.tick(case, XYZ, "U_x")
+    assert "Plot Data Set Against" in _actions(dlg._build_column_menu(case, XYZ, "U_x"))
+    settings = dlg.line_settings_dialog(case, XYZ, "U_x")
+    try:
+        assert settings.x_combo.itemText(0) == "y (default)"
+        assert "y" not in [settings.x_combo.itemText(i) for i in range(1, settings.x_combo.count())]
+    finally:
+        settings.deleteLater()

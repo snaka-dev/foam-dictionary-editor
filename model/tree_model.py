@@ -201,14 +201,16 @@ class FoamTreeModel(QAbstractItemModel):
     def _child_list(self, node: FoamNode):
         if node is None:
             return []
-        if node.node_type == "field_value_block":
-            return node.value if isinstance(node.value, list) else []
-        return node.children
+        return node.entries
 
     def insert_node(self, parent_node: FoamNode, position: int, new_node: FoamNode) -> QModelIndex:
         parent_index = self.index_of_node(parent_node)
         self.beginInsertRows(parent_index, position, position)
         new_node.parent = parent_node
+        # Not parsed where it now stands, whatever it was copied from. The
+        # writer goes by this: a copy that kept its original's line and had no
+        # whitespace before it was written onto the end of the previous entry.
+        new_node.forget_position()
         parent_node.children.insert(position, new_node)
         self._non_block_rows.clear()
         self.endInsertRows()
@@ -337,8 +339,7 @@ class FoamTreeModel(QAbstractItemModel):
             return f"{len(node.children)} blocks"
 
         if t == "field_value_block":
-            count = len(node.value) if isinstance(node.value, list) else 0
-            return f"{count} field values"
+            return f"{len(node.entries)} field values"
 
         if t == "field_value":
             data = node.value

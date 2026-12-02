@@ -17,6 +17,7 @@ from pathlib import Path
 from PySide6.QtWidgets import QFileDialog, QMessageBox, QWidget
 
 from i18n import tr
+from services.plot_output import with_image_suffix
 
 # Mirrors pyvista's BasePlotter.screenshot() SUPPORTED_FORMATS; anything else
 # raises ValueError there, which save_view_image() turns into a warning dialog.
@@ -38,12 +39,7 @@ def writable_image_path(path: str) -> str:
     a ValueError from inside the writer, after the user has already chosen
     where to save.
     """
-    suffix = Path(path).suffix
-    if suffix.lower() not in _IMAGE_SUFFIXES:
-        return path + ".png"
-    if suffix != suffix.lower():
-        return str(Path(path).with_suffix(suffix.lower()))
-    return path
+    return with_image_suffix(path, _IMAGE_SUFFIXES)
 
 
 def save_view_image(parent: QWidget, plotter, default_path: str) -> str | None:

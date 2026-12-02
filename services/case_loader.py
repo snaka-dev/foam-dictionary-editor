@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import dataclasses
-import re
+import os
 from pathlib import Path
 
 from foam.variants import variant_base
+from services.field_integrity import read_mesh_sizes
+from services.time_dirs import list_time_dirs
 
 # Files offered for every case. Both forks are covered, so the list carries a
 # name and its post-rename successor side by side: only one of each pair exists
@@ -338,25 +340,32 @@ def _list_variant_files(case_dir: str) -> list[str]:
     ]
 
 
+def field_files(directory: str) -> list[str]:
+    """The field files directly in a time directory, sorted.
+
+    Not hidden files, editor leftovers (``~``), ``.orig`` twins or FoDE's own
+    ``.bak_<time>`` backups: none of them is a field OpenFOAM reads.
+    """
+    try:
+        names = sorted(os.listdir(directory))
+    except OSError:
+        return []
+    return [
+        n for n in names
+        if not n.startswith(".") and not n.endswith((".orig", "~"))
+        and ".bak" not in n and os.path.isfile(os.path.join(directory, n))
+    ]
+
+
 def detect_time_dirs(case_dir: str, extra_dirs: list[str] | None = None) -> list[str]:
     """Return numeric time directories at the case root, sorted ascending.
 
-    Excludes FIELD_DIRS and any directories already listed in extra_dirs (those
-    appear as full group headers rather than in the Results indicator).
+    Excludes FIELD_DIRS -- so never ``0`` -- and any directories already listed
+    in extra_dirs (those appear as full group headers rather than in the
+    Results indicator). ``time_dirs.list_time_dirs`` is the plain listing.
     """
-    base = Path(case_dir)
-    if not base.is_dir():
-        return []
-    excluded = set(FIELD_DIRS) | set(extra_dirs or [])
-    dirs: list[tuple[float, str]] = []
-    for d in base.iterdir():
-        if not d.is_dir() or d.name in excluded:
-            continue
-        try:
-            dirs.append((float(d.name), d.name))
-        except ValueError:
-            continue
-    return [name for _, name in sorted(dirs)]
+    excluded = set(extra_dirs or [])
+    return [n for n in list_time_dirs(case_dir, include_zero=False) if n not in excluded]
 
 
 @dataclasses.dataclass
@@ -369,34 +378,28 @@ class PolyMeshInfo:
     stale: bool  # blockMeshDict mtime > constant/polyMesh/owner mtime
 
 
-_OWNER_NOTE_RE = re.compile(r"nPoints:(\d+)\s+nCells:(\d+)\s+nFaces:(\d+)")
-
-
 def detect_poly_mesh(case_dir: str) -> PolyMeshInfo | None:
     """Return a PolyMeshInfo if constant/polyMesh/owner exists, else None.
 
+    ``owner.gz`` counts: a mesh written with ``writeCompression on`` has no
+    plain ``owner``, and the file list said such a case had no mesh.
+
     Counts come from the owner file's FoamFile header `note` field (e.g.
     "nPoints:9261  nCells:8000  nFaces:25200  nInternalFaces:22800") rather
-    than parsing the mesh itself, so this stays a cheap, no-dependency check.
+    than parsing the mesh itself: only the header is read
+    (``field_integrity.read_mesh_sizes``), since owner runs to gigabytes on a
+    large mesh and this runs on every file-list refresh.
     """
-    owner = Path(case_dir) / "constant" / "polyMesh" / "owner"
-    if not owner.is_file():
+    poly_mesh = Path(case_dir) / "constant" / "polyMesh"
+    owner = next(
+        (p for p in (poly_mesh / "owner", poly_mesh / "owner.gz") if p.is_file()), None
+    )
+    if owner is None:
         return None
-    # Only the header: owner runs to gigabytes on a large mesh, and this runs
-    # on every file-list refresh.
-    try:
-        with owner.open(encoding="utf-8", errors="replace") as f:
-            header = f.read(2000)
-    except OSError:
-        header = ""
-    match = _OWNER_NOTE_RE.search(header)
-    n_points: int | None
-    n_cells: int | None
-    n_faces: int | None
-    if match:
-        n_points, n_cells, n_faces = (int(g) for g in match.groups())
-    else:
-        n_points = n_cells = n_faces = None
+    sizes = read_mesh_sizes(str(owner))
+    n_points = sizes.n_points if sizes else None
+    n_cells = sizes.n_cells if sizes else None
+    n_faces = sizes.n_faces if sizes else None
     stale = False
     dict_path = Path(case_dir) / "system" / "blockMeshDict"
     try:

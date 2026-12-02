@@ -22,6 +22,11 @@ def etc(tmp_path):
     (root / "forces" / "forcesIncompressible").write_text(FOUNDATION_FORCES)
     (root / "solvers").mkdir()
     (root / "solvers" / "codey").write_text("const word a;\nconst word b;\n")
+    # The one solver this installation has: a controlDict's `application` is
+    # run only when the installation knows it (services/post_process.py).
+    make = tmp_path / "install" / "applications" / "solvers" / "incompressible" / "simpleFoam" / "Make"
+    make.mkdir(parents=True)
+    (make / "files").write_text("simpleFoam.C\n\nEXE = $(FOAM_APPBIN)/simpleFoam\n")
     return tmp_path / "install" / "etc"
 
 
@@ -123,6 +128,19 @@ def case(main_window, tmp_path, etc, monkeypatch):
     return case
 
 
+def _drive(monkeypatch, steps):
+    """Stand in for the user: when the (non-modal) dialog is shown, run
+    *steps* on it and press Add or Cancel as it returns."""
+
+    def show(dlg):
+        if steps(dlg) == QDialog.DialogCode.Accepted:
+            dlg.accept()
+        else:
+            dlg.reject()
+
+    monkeypatch.setattr(FunctionObjectDialog, "show", show)
+
+
 def _fill_probes(monkeypatch, name="probes"):
     def fake_exec(dlg):
         dlg.select_template("probes", "probes")
@@ -130,7 +148,7 @@ def _fill_probes(monkeypatch, name="probes"):
         dlg._inputs["probeLocations"].setPlainText("0.05 0.05 0.005")
         return QDialog.DialogCode.Accepted
 
-    monkeypatch.setattr(FunctionObjectDialog, "exec", fake_exec)
+    _drive(monkeypatch, fake_exec)
 
 
 def test_adding_writes_the_file_and_the_include_func(main_window, case, monkeypatch):
@@ -143,7 +161,28 @@ def test_adding_writes_the_file_and_the_include_func(main_window, case, monkeypa
     assert "functions\n{\n    #includeFunc probes\n}" in control
     assert main_window.state.current_file == str(case / "system" / "probes")
     assert main_window.file_list_panel.has_file(str(case / "system" / "probes"))
+    # The row too: the list went on marking the file that was open before.
+    panel = main_window.file_list_panel
+    assert panel._list.currentItem() is panel._find_item_by_path(str(case / "system" / "probes"))
     assert "Added function object probes" in main_window.statusBar().currentMessage()
+
+
+def test_a_change_made_while_the_dialog_was_open_is_kept(main_window, case, monkeypatch):
+    """controlDict was written back from the text read before the dialog
+    opened, undoing whatever changed it in the meantime."""
+    control = case / "system" / "controlDict"
+
+    def fake_exec(dlg):
+        dlg.select_template("probes", "probes")
+        dlg._name.setText("probes")
+        dlg._inputs["probeLocations"].setPlainText("0.05 0.05 0.005")
+        control.write_text(_CONTROL.replace("icoFoam;", "icoFoam;\nstopAt endTime;"))
+        return QDialog.DialogCode.Accepted
+
+    _drive(monkeypatch, fake_exec)
+    main_window._on_add_function_object_clicked()
+    text = control.read_text()
+    assert "stopAt endTime;" in text and "#includeFunc probes" in text
 
 
 def test_a_second_one_goes_into_the_same_block(main_window, case, monkeypatch):
@@ -176,7 +215,7 @@ def test_no_installation(main_window, case, monkeypatch):
 
 
 def test_cancel_writes_nothing(main_window, case, monkeypatch):
-    monkeypatch.setattr(FunctionObjectDialog, "exec", lambda dlg: QDialog.DialogCode.Rejected)
+    _drive(monkeypatch, lambda dlg: QDialog.DialogCode.Rejected)
     main_window._on_add_function_object_clicked()
     assert sorted(p.name for p in (case / "system").iterdir()) == ["controlDict"]
     assert (case / "system" / "controlDict").read_text() == _CONTROL
@@ -190,7 +229,7 @@ def test_the_dialog_offers_the_cases_fields_and_takes_existing_names(main_window
         seen["taken"] = dlg._taken
         return QDialog.DialogCode.Rejected
 
-    monkeypatch.setattr(FunctionObjectDialog, "exec", fake_exec)
+    _drive(monkeypatch, fake_exec)
     main_window._on_add_function_object_clicked()
     assert seen["fields"] == ["p"]
     assert "controlDict" in seen["taken"]  # a file in system/ is a taken name
@@ -297,7 +336,7 @@ def test_the_live_preview_reaches_the_3d_view_and_is_cleared(main_window, case, 
         dlg._emit_preview()
         return QDialog.DialogCode.Rejected
 
-    monkeypatch.setattr(FunctionObjectDialog, "exec", fake_exec)
+    _drive(monkeypatch, fake_exec)
     main_window._on_add_function_object_clicked()
     shown, cleared = panel.calls[0], panel.calls[-1]
     assert shown[0] == cleared[0] == "<function object preview>"
@@ -325,7 +364,7 @@ def test_running_post_process_after_adding(main_window, case, monkeypatch):
         dlg._run_chk.setChecked(True)
         return QDialog.DialogCode.Accepted
 
-    monkeypatch.setattr(FunctionObjectDialog, "exec", fake_exec)
+    _drive(monkeypatch, fake_exec)
     main_window._on_add_function_object_clicked()
     assert main_window.terminal_panel.commands == [
         "postProcess -func probes -latestTime 2>&1 | tee log.postProcess"
@@ -352,12 +391,38 @@ def test_a_function_that_needs_the_solver_runs_through_it_after_adding(main_wind
         dlg._run_chk.setChecked(True)
         return QDialog.DialogCode.Accepted
 
-    monkeypatch.setattr(FunctionObjectDialog, "exec", fake_exec)
+    _drive(monkeypatch, fake_exec)
     main_window._on_add_function_object_clicked()
     assert main_window.terminal_panel.commands == [
         "simpleFoam -postProcess -func drag -latestTime 2>&1 | tee log.postProcess"
     ]
 
+
+def test_an_application_the_installation_does_not_know_is_not_run(main_window, case, monkeypatch):
+    """controlDict comes with the case; its `application` could name any program."""
+    from tests.ui.test_tools_busy_terminal import _Terminal
+
+    (case / "0.5").mkdir()
+    control = case / "system" / "controlDict"
+    control.write_text(control.read_text().replace("application icoFoam;", "application reboot;"))
+    main_window._load_case_dir(str(case))
+    main_window.terminal_panel = _Terminal()
+
+    def fake_exec(dlg):
+        dlg.select_template("forces", "forcesIncompressible")
+        dlg._name.setText("drag")
+        dlg._inputs["patches"].edit.setText("walls")
+        dlg._inputs["rhoInf"].setText("1")
+        dlg._inputs["CofR"].setText("0 0 0")
+        dlg._inputs["nPoints"].setText("10")
+        dlg._run_chk.setChecked(True)
+        return QDialog.DialogCode.Accepted
+
+    _drive(monkeypatch, fake_exec)
+    main_window._on_add_function_object_clicked()
+    assert main_window.terminal_panel.commands == [
+        "postProcess -func drag -latestTime 2>&1 | tee log.postProcess"
+    ]
 
 # ── starting places inside the domain ────────────────────────────────────────
 
@@ -397,6 +462,73 @@ def test_the_action_uses_the_cases_blockmesh(main_window, case, monkeypatch):
         seen["probe"] = dlg._inputs["probeLocations"].toPlainText()
         return QDialog.DialogCode.Rejected
 
-    monkeypatch.setattr(FunctionObjectDialog, "exec", fake_exec)
+    _drive(monkeypatch, fake_exec)
     main_window._on_add_function_object_clicked()
     assert seen["probe"] == "1 0.5 0.5"
+
+
+# ── non-modal: the case can change beneath the open dialog ───────────────────
+
+
+@pytest.fixture
+def open_dialog(main_window, case, monkeypatch):
+    """The dialog as the action leaves it: open, probes filled in."""
+    monkeypatch.setattr(FunctionObjectDialog, "show", lambda dlg: None)
+    main_window._on_add_function_object_clicked()
+    dlg = main_window._function_object_dialog
+    dlg.select_template("probes", "probes")
+    dlg._name.setText("probes")
+    dlg._inputs["probeLocations"].setPlainText("0.05 0.05 0.005")
+    yield dlg
+    if main_window._function_object_dialog is not None:
+        main_window._function_object_dialog.reject()
+
+
+def test_the_dialog_is_not_modal_and_opens_once(main_window, open_dialog):
+    """A modal dialog is pinned to the main window on GNOME, over the 3-D
+    view it previews in."""
+    assert not open_dialog.isModal()
+    main_window._on_add_function_object_clicked()
+    assert main_window._function_object_dialog is open_dialog
+
+
+def test_add_is_held_while_control_dict_has_unsaved_edits(main_window, case, open_dialog, monkeypatch):
+    seen = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: seen.append(a[2]))
+    control = str(case / "system" / "controlDict")
+    main_window.state.file_dirty[control] = True
+    open_dialog.accept()
+    assert "unsaved edits" in seen[0]
+    assert main_window._function_object_dialog is open_dialog  # the form is kept
+    assert not (case / "system" / "probes").exists()
+    main_window.state.file_dirty[control] = False
+    open_dialog.accept()
+    assert main_window._function_object_dialog is None
+    assert (case / "system" / "probes").exists()
+
+
+def test_add_is_held_when_the_name_was_taken_meanwhile(main_window, case, open_dialog, monkeypatch):
+    seen = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: seen.append(a[2]))
+    (case / "system" / "probes").write_text("mine\n")
+    open_dialog.accept()
+    assert "already exists" in seen[0]
+    assert main_window._function_object_dialog is open_dialog
+    assert not open_dialog._ok.isEnabled()  # the name field refuses it now
+    assert (case / "system" / "probes").read_text() == "mine\n"
+    assert "#includeFunc" not in (case / "system" / "controlDict").read_text()
+
+
+def test_switching_case_closes_the_dialog(main_window, case, open_dialog, tmp_path):
+    other = tmp_path / "other"
+    (other / "system").mkdir(parents=True)
+    (other / "system" / "controlDict").write_text(_CONTROL)
+    main_window._load_case_dir(str(other))
+    assert main_window._function_object_dialog is None
+    assert sorted(p.name for p in (other / "system").iterdir()) == ["controlDict"]
+    assert not (case / "system" / "probes").exists()
+
+
+def test_closing_the_case_closes_the_dialog(main_window, open_dialog):
+    main_window._close_case()
+    assert main_window._function_object_dialog is None

@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 from app_config import get_app_config
 from i18n import tr
 from ui.dialogs.about_dialog import DISCLAIMER
-from ui.label_fit import fit_wrapped_labels
+from ui.label_fit import fit_dialog_once
 from ui.theme import colors
 
 _DIALOG_WIDTH = 540
@@ -267,19 +267,11 @@ class OpenFOAMResourcesDialog(QDialog):
         bottom.addWidget(close_btn)
         layout.addLayout(bottom)
 
-        self._labels_fitted = False
 
     def showEvent(self, event):
-        """Give the wrapped labels their real heights, once — see the About
-        dialog's copy of this, and ui/label_fit.py for why it cannot happen at
-        construction time. Both tabs are laid out by the time this runs, so the
-        one pass covers the tab that is not in front."""
+        """Give the wrapped labels their real heights, once (ui/label_fit.py)."""
         super().showEvent(event)
-        if not self._labels_fitted:
-            self._labels_fitted = True
-            fit_wrapped_labels(self)
-            self.layout().activate()
-            self.resize(self.width(), self.sizeHint().height())
+        fit_dialog_once(self)
 
     def _make_openfoam_tab(self) -> QWidget:
         tab = QWidget()

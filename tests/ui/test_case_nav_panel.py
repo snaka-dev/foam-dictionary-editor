@@ -247,3 +247,21 @@ class TestLongNamesDoNotScrollSideways:
         # LayoutRequest queued by the fetchMore triggered from go_to.
         qapp.processEvents()
         assert panel._tree.horizontalScrollBar().maximum() == 0
+
+
+def test_long_path_sets_no_minimum_width(panel, navigator, tmp_path, qapp):
+    """A long location must not make the (often hidden) tab demand a wide window.
+
+    The label elides to its own width, which before any layout is Qt's
+    default; a QLabel's minimum width is its text's, so the "elided" path
+    once set a ~600 px minimum. A QWidget.grab() elsewhere in the window
+    then laid the hidden tab out and widened the whole window by ~130 px.
+    """
+    deep = tmp_path.joinpath(*(["a-rather-long-folder-name"] * 8))
+    deep.mkdir(parents=True)
+    navigator.go_to(deep)
+    qapp.processEvents()
+    panel.layout().activate()
+    # The label's own hint still measures its text; what counts is that the
+    # layout no longer takes it as the panel's minimum.
+    assert panel.minimumSizeHint().width() < 200

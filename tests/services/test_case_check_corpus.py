@@ -58,7 +58,17 @@ def _cases(tree: Path) -> list[Path]:
     return sorted(found)
 
 
-def _restored_view(case: Path, view: Path) -> Path:
+def _restored_view(case: Path, folder: Path) -> Path:
+    """*case* as restore0Dir leaves it, in *folder* beside links to its neighbours.
+
+    The neighbours are there for the scripts that name them: an overset
+    background case's ``mergeMeshes . ../cylinderMesh`` has to lead somewhere.
+    """
+    folder.mkdir()
+    for neighbour in os.listdir(case.parent):
+        if neighbour != case.name:
+            (folder / neighbour).symlink_to(case.parent / neighbour)
+    view = folder / case.name
     view.mkdir()
     names = os.listdir(case)
     for name in names:

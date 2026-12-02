@@ -276,9 +276,19 @@ def _gp_key(spec: PlotSpec) -> str:
     return _GP_KEY.get(spec.legend_loc, "set key")
 
 
+def _one_line(text: str) -> str:
+    """*text* with every line break and control character made a space.
+
+    gnuplot reads a script line by line: a line break in a title or label --
+    which a loaded settings file can hold -- would end the comment or string
+    it sits in and leave the rest of the text as a command of its own.
+    """
+    return "".join(" " if ch.isspace() or not ch.isprintable() else ch for ch in text)
+
+
 def _gp_str(text: str) -> str:
     """A gnuplot single-quoted string: only ``'`` needs escaping, by doubling."""
-    return "'" + text.replace("'", "''") + "'"
+    return "'" + _one_line(text).replace("'", "''") + "'"
 
 
 def _gp_range(axis: Axis) -> str | None:
@@ -293,8 +303,8 @@ def gnuplot_data(resolved: Resolved) -> str:
     """The plotted points, one gnuplot ``index`` block per series."""
     blocks = []
     for i, s in enumerate(resolved.series):
-        lines = [f"# index {i}: {s.label}"]
-        lines += [f"# from {f}" for f in s.files]
+        lines = [f"# index {i}: {_one_line(s.label)}"]
+        lines += [f"# from {_one_line(f)}" for f in s.files]
         names = (s.x_name, s.series.column)
         lines.append("# " + "\t".join(reversed(names) if resolved.swap_axes else names))
         lines += [f"{x!r}\t{y!r}" for x, y in zip(s.x, s.y)]
@@ -307,8 +317,8 @@ def gnuplot_script(spec: PlotSpec, resolved: Resolved, data_name: str, stamp: st
     """A gnuplot script plotting the snapshot written by :func:`gnuplot_data`."""
     w, h = round(spec.width * 100), round(spec.height * 100)
     out = [
-        f"# {spec.title or 'FoDE plot'} -- exported from FoDE's Plot Results on {_today()}.",
-        f"# The data are a snapshot taken then, in {data_name}; export again for newer data.",
+        f"# {_one_line(spec.title or 'FoDE plot')} -- exported from FoDE's Plot Results on {_today()}.",
+        f"# The data are a snapshot taken then, in {_one_line(data_name)}; export again for newer data.",
         "#",
         "#   gnuplot -p this_script.gp     (run it in the directory that holds both files)",
         "#",

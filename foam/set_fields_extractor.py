@@ -43,8 +43,8 @@ def _field_values_label(entry: FoamNode) -> str:
     if fv_node is None or fv_node.node_type != "field_value_block":
         return ""
     parts: list[str] = []
-    for item in fv_node.value or []:
-        if getattr(item, "node_type", None) != "field_value":
+    for item in fv_node.entries:
+        if item.node_type != "field_value":
             continue
         name = item.value.get("field_name", "")
         raw = item.value.get("raw_value", "")

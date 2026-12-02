@@ -114,3 +114,15 @@ class TestSaveFailureIsRecorded:
         )
         cfg.save()
         assert any("could not be saved" in w for w in cfg.take_warnings())
+
+
+def test_a_second_damaged_file_does_not_replace_the_first_copy(tmp_path):
+    """The earlier .bad is the one most likely to hold the real settings."""
+    path = tmp_path / "app_config.json"
+    path.write_text("{first", encoding="utf-8")
+    _manager(path)
+    path.write_text("{second", encoding="utf-8")
+    warning = _manager(path).take_warnings()[0]
+    assert (tmp_path / "app_config.json.bad").read_text(encoding="utf-8") == "{first"
+    assert (tmp_path / "app_config.json.bad2").read_text(encoding="utf-8") == "{second"
+    assert "app_config.json.bad2" in warning

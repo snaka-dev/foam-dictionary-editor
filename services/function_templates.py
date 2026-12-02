@@ -37,8 +37,11 @@ import os
 import re
 from collections.abc import Iterable, Mapping, Sequence
 
-from foam.nodes import FoamNode
+from foam.nodes import BOOL_WORDS, FoamNode
 from foam.parser import OpenFoamParser
+from foam.utils import plain_name
+from services.case_loader import field_files
+from services.installation import FORK_FOUNDATION, installation_info
 
 TEMPLATE_SUBDIR = os.path.join("caseDicts", "postProcessing")
 
@@ -87,7 +90,6 @@ _NUMBER_NAMES = frozenset(
     {"number", "npoints", "scalar", "value", "rhoinf", "maguinf", "lref", "aref",
      "rho", "cp", "pr", "prt", "maxdistance", "clocktime", "label", "integer"}
 )
-_BOOL_WORDS = frozenset({"true", "false", "yes", "no", "on", "off"})
 
 # Entries that are plumbing, not settings: which function object this is and
 # the library it lives in. Shown in the preview, never in the form.
@@ -229,7 +231,7 @@ def _kind_from_example(key: str, node: FoamNode, value: str) -> str:
         return "patch"
     if node.node_type in ("int", "scalar"):
         return "number"
-    if node.node_type == "bool" or value in _BOOL_WORDS:
+    if node.node_type == "bool" or value in BOOL_WORDS:
         return "bool"
     if node.node_type == "vector" or _VECTOR_RE.fullmatch(value):
         return "vector"
@@ -372,16 +374,8 @@ def legacy_plane_keywords(installation: str | None) -> bool:
     reads ``point`` first, like OpenCFD. The version comes from the
     installation's ``etc/bashrc``; unknown means current.
     """
-    if not installation:
-        return False
-    try:
-        with open(os.path.join(installation, "etc", "bashrc"), encoding="utf-8", errors="replace") as f:
-            text = f.read(20_000)
-    except OSError:
-        return False
-    m = re.search(r"^\s*(?:export\s+)?WM_PROJECT_VERSION=['\"]?([^'\"\s]+)", text, re.MULTILINE)
-    version = m.group(1) if m else ""
-    return version.isdigit() and int(version) <= 8
+    info = installation_info(installation)
+    return info is not None and info.fork == FORK_FOUNDATION and info.version <= 8
 
 
 def _split_surfaces(value: str) -> tuple[list[list[str]], str]:
@@ -618,7 +612,7 @@ def case_patch_names(case_dir: str) -> list[str]:
     except OSError:
         pass
     zero = os.path.join(case_dir, "0")
-    for name in sorted(_field_files(zero)):
+    for name in field_files(zero):
         try:
             with open(os.path.join(zero, name), encoding="utf-8", errors="replace") as f:
                 text = f.read(200_000)
@@ -633,18 +627,6 @@ def case_patch_names(case_dir: str) -> list[str]:
     return []
 
 
-def _field_files(directory: str) -> list[str]:
-    try:
-        entries = os.listdir(directory)
-    except OSError:
-        return []
-    return [
-        e for e in entries
-        if not e.startswith(".") and not e.endswith((".orig", "~"))
-        and os.path.isfile(os.path.join(directory, e))
-    ]
-
-
 def case_field_names(case_dir: str, latest_time: str | None = None) -> list[str]:
     """Field names to offer: those in ``0/`` (or ``0.orig/``) and the latest time.
 
@@ -652,12 +634,12 @@ def case_field_names(case_dir: str, latest_time: str | None = None) -> list[str]
     ``nut``, ``vorticity`` from an earlier function object); compressed files
     count under their plain name.
     """
-    names = set(_field_files(os.path.join(case_dir, "0"))) or set(
-        _field_files(os.path.join(case_dir, "0.orig"))
+    names = set(field_files(os.path.join(case_dir, "0"))) or set(
+        field_files(os.path.join(case_dir, "0.orig"))
     )
     if latest_time:
-        names |= set(_field_files(os.path.join(case_dir, latest_time)))
-    return sorted({n[:-3] if n.endswith(".gz") else n for n in names}, key=str.lower)
+        names |= set(field_files(os.path.join(case_dir, latest_time)))
+    return sorted({plain_name(n) for n in names}, key=str.lower)
 
 
 # ── starting places from the domain ─────────────────────────────────────────

@@ -22,6 +22,8 @@ Every movie below is **scripted in full and runs**: `tools/demo_driver.py` drive
 | 14 — An Allrun with no logs | `damBreak-create-allrun-fresh` | bundled `tutorials/damBreak` | ~60 s | https://vimeo.com/1247139407?texttrack=en |
 | 15 — Serial and parallel Allruns | `cavity-create-allrun-parallel` | bundled `tutorials/cavity/cavity` | ~95 s | https://vimeo.com/1247139405?texttrack=en |
 | 16 — Plotting what a run wrote | `pitzDaily-plot-results` | two `pitzDaily` runs from `tools/stage_plot_cases.sh` — **not** bundled | ~122 s | https://vimeo.com/1249931669?texttrack=en |
+| 17 — Teaching from your own work | `damBreak-lesson-recording` | bundled `tutorials/damBreak` | ~168 s | https://vimeo.com/1251160973?texttrack=en |
+| 18 — Two cases, one set-up | `floatingBody-related-cases` | bundled `tutorials/floatingBody` | ~86 s | https://vimeo.com/1251689632?texttrack=en |
 
 ## Choosing what to show
 
@@ -371,6 +373,55 @@ The typed command lands in both scripts, after the solver; in `Allrun-parallel` 
 | 1:53 | Open File | Right-click, **Open File**: `probes/0/U` read-only, one `(x y z)` per probe per iteration | Right-click it to open the file itself, read-only: here, one velocity vector per probe per iteration. |
 
 Shooting this movie found three faults, all fixed before the take: the log scale switched on for residuals stayed on, so the velocity profile ticked next lost everything below zero; a legend dragged below the axes made the plot shrink to fit it; and the export's default name was the title verbatim, spaces and `=` included. A fourth was a property of the take's display rather than the app — it has no window manager, so the non-modal window is never the active one — but it is also true beside an active main window, so the window now shows its tooltips either way.
+
+## Movie 17 — Teaching from your own work (`damBreak`, ~168 s)
+
+**Scene:** `damBreak-lesson-recording`. **Case:** bundled `tutorials/damBreak`; the guide is written to `/tmp/fode-demo/guide`, which `case_prepare` makes. **What it argues:** a teacher records the session as it happens, slips included, tidies it afterwards, and gets a step-by-step guide for students — in FoDE terms or in plain OpenFOAM — without writing it by hand.
+
+Layout: the file list, the tree and the Terminal tab; the 3-D view comes forward for the note. Review Steps is a non-modal window, placed over the main window for its beats; its targets name it with `"in": "_lesson_review_dialog"`.
+
+| At | Beat | On screen | Narration |
+|---|---|---|---|
+| 0:00 | The case | `damBreak` open, `system/controlDict` in the tree | damBreak, open in FoDE. Suppose you want to teach it: every step a student should take, written down, with pictures. |
+| 0:08 | Start | **Case > Lesson Recording > Start…**: variable `CASES`, folder `/tmp/fode-demo`, *In the guide: $CASES/damBreak* | Lesson Recording writes that guide from your own work. Start asks one thing: the folder your cases live in, which the guide will write as a variable, never as your own path. |
+| 0:14 | Recording | **OK**: *● REC* beside the case name | From now on FoDE records what you do. The REC badge says so. |
+| 0:25 | endTime | `endTime` 1 → 0.5 in the tree, **Save File** | Change endTime and save. That is a step. |
+| 0:34 | A slip | `deltaT` 0.001 → 0.1, **Save File** | A slip: deltaT set far too large, and saved. |
+| 0:42 | Corrected | `deltaT` 0.1 → 0.0005, **Save File** | Corrected, and saved again. Both saves are in the recording. |
+| 0:50 | blockMesh | **Tools > Run blockMesh…**, **Run**; the Terminal tab runs it | Commands FoDE runs are recorded with their results. |
+| 1:00 | setFields | **Tools > Run setFields…** with *Restore 0/ from 0.orig/ first* ticked, **Run** | setFields too. The guide will list the files it changed. |
+| 1:18 | A note | `system/setFieldsDict` and the **BlockMesh** tab; **Case > Lesson Recording > Add Note…**, *The water column sits in the left corner of the tank.*, **3-D view**, **OK** | A note in your own words, with a picture of the 3-D view if you want one. |
+| 1:29 | Stop | **Case > Lesson Recording > Stop**: the badge goes | Stop when you are done. |
+| 1:39 | Review Steps | **Case > Lesson Recording > Review Steps…**: six steps listed, the first previewed with its tree picture | Stop, then Review Steps: the recording on the left, each step on the right as the guide will show it. |
+| 1:44 | The slip | *Step 2: Edit system/controlDict* selected: *Change deltaT from 0.001 to 0.1* | Here is the slip. |
+| 1:47 | Merge | **Merge with Next Edit**: *Step 2: Edit system/controlDict (+1 merged)*, *Change deltaT from 0.001 to 0.0005*; five steps | Merge it with the correction: the student sees one change, from 0.001 to 0.0005, and never the mistake. |
+| 2:00 | Heading, comment | Step 1: Heading *Run for half a second*, Comment *Half a second is enough to see the column collapse.* | Give a step your own heading, and a comment of your own after it. |
+| 2:04 | Undo, Redo | **Undo**: the comment goes; **Redo**: it is back | Undo and Redo, as you would expect. |
+| 2:14 | Plain guide | **Preview as: Plain OpenFOAM guide (files and commands)**; *Step 3: Run blockMesh* reads *Run this command in the case folder* | The same steps as a plain OpenFOAM guide, for students who do not use FoDE: files and commands only. |
+| 2:22 | Generate | The window's **Generate Guide…**, **Both**, folder `/tmp/fode-demo/guide`; *Written:* both guides | Generate Guide writes both kinds, with their pictures. |
+| 2:38 | The files | Review Steps closed; `ls ../guide` in the Terminal tab: `guide.md`, `guide-openfoam.md`, `images`, `images-openfoam` | guide.md and guide-openfoam.md, ready for your students. |
+
+Shooting this movie found three faults, all fixed before the take: the light theme drew disabled buttons in the same black as enabled ones, so Review Steps' Undo, Redo, Split and Save looked usable when they were not (the theme now sets disabled colours, as the dark one always did); a setFields run behind *Restore 0/ from 0.orig/ first* was headed *Run rm* in the guide, after the first word of `rm -rf 0 && cp -r 0.orig 0 && setFields`, and is now headed by the tool the menu ran; and — the driver's fault, not the app's — a closed non-modal window's pixels stayed over the main window, because the driver scrubbed only after a menu or a modal dialog closed.
+
+## Movie 18 — Two cases, one set-up (`floatingBody`, ~86 s)
+
+**Scene:** `floatingBody-related-cases`. **Cases:** bundled `tutorials/floatingBody` — `background` and the `floatingBody` mesh case — copied as one folder into scratch. **What it argues:** an overset set-up is two cases, and FoDE treats them as belonging together without being told: it names the other case, crosses to it in a click, and copies both.
+
+Layout: the file list wide enough to read the strip above it, the tree over the editor; the 3-D view comes forward for the donor's mesh and stays for the rest.
+
+| At | Beat | On screen | Narration |
+|---|---|---|---|
+| 0:00 | Two cases, one set-up | `background` open on `controlDict`; above the Files tab the strip reads `floatingBody (mesh donor)` | An overset simulation is rarely one case. This is the background case: it holds the fields, the solver settings and the run. And above the file list, FoDE already names the case that goes with it. |
+| 0:10 | Where the relation comes from | `Allrun.pre` in the editor, scrolled to `mergeMeshes . ../floatingBody -overwrite` | Nothing was set up for that. The relation is a line of the case's own script: mergeMeshes takes in the mesh that the other case builds. FoDE reads that line, so there is nothing to declare and nothing to keep in step. |
+| 0:19 | One click across | A click on the strip; `floatingBody` opens and the strip now reads `background (main case)` | So the other case is one click away. It opens like any case, and from here the strip points back, to the main case. |
+| 0:26 | Its mesh | The BlockMesh tab: the donor's block, and around it the outline of the background mesh; `cases ▾` in the toolbar | This one holds no fields at all. It only builds a mesh. And around its block, FoDE outlines the background mesh it will be merged into, so you can see where it sits. |
+| 0:35 | Marked in the list too | The Cases tab: `background ⇄` beside the open `floatingBody` | In the Cases tab the related case carries the same mark, so it is easy to find among its neighbours. |
+| 0:50 | A copy that still works | Back in `background`; **Case > Duplicate Case…** and the question listing both cases, **Duplicate the Whole Group** suggested | Copying is where a set-up like this usually breaks. A copy of the background case alone still looks for the other case beside it, and finds nothing. So FoDE asks, and suggests the whole group. |
+| 0:59 | One new folder | The Duplicate Case Group dialog: source `floatingBody`, destination `floatingBody_copy` | Both cases go into one new folder. |
+| 1:07 | The copy finds its donor | **OK**, **Yes**; the copy's `background` opens, the strip naming `floatingBody` | The copy opens, and its strip names its own mesh case: the copy beside it, not the original. |
+| 1:16 | The same line, still good | The copy's `Allrun.pre`, the same `mergeMeshes` line; the status bar shows the path under `floatingBody_copy` | The script is the copy's own, and the same line still leads to a case that is there. The set-up works where it landed. |
+
+Nothing is run: the case is about 520,000 cells, and the movie is about getting between the cases, not about the solver. The staging copies the whole `tutorials/floatingBody` folder so the two cases sit side by side as they do in the repository, and `clean` removes `floatingBody_copy`, which a step creates — left from the take before, it would turn the copy into a refusal, since a folder that is not a case is never replaced. Both strip clicks name their target as `related_cases_bar._buttons.0` rather than by label: the label is a case name read at run time, and the button-label check accepts only text the UI source spells.
 
 ## Recording
 

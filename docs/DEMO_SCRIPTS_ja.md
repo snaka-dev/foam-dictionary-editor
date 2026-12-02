@@ -22,6 +22,8 @@
 | 14 — ログがないときの Allrun | `damBreak-create-allrun-fresh` | 同梱 `tutorials/damBreak` | 約 60 秒 | https://vimeo.com/1247139407?texttrack=ja |
 | 15 — 逐次と並列の Allrun | `cavity-create-allrun-parallel` | 同梱 `tutorials/cavity/cavity` | 約 95 秒 | https://vimeo.com/1247139405?texttrack=ja |
 | 16 — 実行が書いたものをプロットする | `pitzDaily-plot-results` | `tools/stage_plot_cases.sh` で作る 2 つの `pitzDaily` の実行 — **同梱ではありません** | 約 122 秒 | https://vimeo.com/1249931669?texttrack=ja |
+| 17 — 自分の作業から教える | `damBreak-lesson-recording` | 同梱 `tutorials/damBreak` | 約 168 秒 | https://vimeo.com/1251160973?texttrack=ja |
+| 18 — 2 つのケースで 1 つの設定 | `floatingBody-related-cases` | 同梱 `tutorials/floatingBody` | 約 86 秒 | https://vimeo.com/1251689632?texttrack=ja |
 
 ## 何を見せるかの選定
 
@@ -371,6 +373,55 @@ snappyHexMesh や topoSet のあるケースでは提案の確かさが下がり
 | 1:53 | Open File | 右クリックして **Open File**: `probes/0/U` を読み取り専用で表示。反復ごと・プローブごとに `(x y z)` が 1 つ | 右クリックすると、ファイルそのものを読み取り専用で開けます。ここでは、反復ごと・プローブごとの速度ベクトルです。 |
 
 この動画を撮ることで 3 つの不具合が見つかり、収録前に直しました。残差のために入った対数軸が残り、次にチェックした速度分布がゼロ未満をすべて失っていたこと、軸の下にドラッグした凡例に合わせてプロットが縮んでしまうこと、エクスポートの既定の名前がタイトルそのまま（空白や `=` を含む）だったことです。4 つ目は収録用ディスプレイの性質でした。ウィンドウマネージャーがないため非モーダルのウィンドウがアクティブにならないのですが、メインウィンドウがアクティブなときにも同じことが起きるため、このウィンドウはどちらの場合もツールチップを表示するようにしました。
+
+## 動画 17 — 自分の作業から教える（`damBreak`、約 168 秒）
+
+**シーン:** `damBreak-lesson-recording`。**ケース:** 同梱 `tutorials/damBreak`。手順書は `case_prepare` が作る `/tmp/fode-demo/guide` に書きます。**伝えること:** 講師はミスも含めて作業をそのまま記録し、あとで整え、受講者向けの手順書を手で書かずに得られます。FoDE の言葉でも、OpenFOAM だけの言葉でも。
+
+レイアウト: ファイル一覧、ツリー、Terminal タブ。メモの場面では 3D ビューが前に出ます。Review Steps はモードレスなウィンドウで、その場面ではメインウィンドウの上に置きます。対象は `"in": "_lesson_review_dialog"` で指定します。
+
+| 時刻 | ビート | 画面 | ナレーション |
+|---|---|---|---|
+| 0:00 | ケース | `damBreak` を開き、ツリーに `system/controlDict` | FoDE で開いた damBreak です。これを教えるとしましょう。受講者がたどる手順をすべて、画像付きで書き出します。 |
+| 0:08 | Start | **Case > Lesson Recording > Start…**: 変数 `CASES`、フォルダー `/tmp/fode-demo`、*In the guide: $CASES/damBreak* | Lesson Recording は、その手順書をあなた自身の作業から書きます。Start が尋ねるのは 1 つだけ。ケースを置いているフォルダーで、手順書ではあなたのパスではなく変数として書かれます。 |
+| 0:14 | 記録中 | **OK**: ケース名の横に *● REC* | ここからは、FoDE があなたの操作を記録します。REC の表示がその印です。 |
+| 0:25 | endTime | ツリーで `endTime` を 1 → 0.5、**Save File** | endTime を変えて保存します。これで 1 つのステップです。 |
+| 0:34 | うっかりミス | `deltaT` を 0.001 → 0.1、**Save File** | うっかりミス。deltaT を大きすぎる値にして、保存してしまいました。 |
+| 0:42 | 訂正 | `deltaT` を 0.1 → 0.0005、**Save File** | 直して、もう一度保存します。どちらの保存も記録に残っています。 |
+| 0:50 | blockMesh | **Tools > Run blockMesh…**、**Run**。Terminal タブで実行 | FoDE が実行するコマンドは、その結果とともに記録されます。 |
+| 1:00 | setFields | *Restore 0/ from 0.orig/ first* にチェックの入った **Tools > Run setFields…**、**Run** | setFields も同じです。手順書には、変更されたファイルが並びます。 |
+| 1:18 | メモ | `system/setFieldsDict` と **BlockMesh** タブ。**Case > Lesson Recording > Add Note…**、*The water column sits in the left corner of the tank.*、**3-D view**、**OK** | あなた自身の言葉でメモを。必要なら 3D ビューの画像も付けられます。 |
+| 1:29 | Stop | **Case > Lesson Recording > Stop**: 表示が消える | 終わったら停止します。 |
+| 1:39 | Review Steps | **Case > Lesson Recording > Review Steps…**: 6 つのステップ。1 つ目をツリーの画像付きでプレビュー | 停止したら Review Steps へ。左に記録、右に各ステップを手順書と同じ形で表示します。 |
+| 1:44 | ミス | *Step 2: Edit system/controlDict* を選択: *Change deltaT from 0.001 to 0.1* | これがさっきのミスです。 |
+| 1:47 | まとめる | **Merge with Next Edit**: *Step 2: Edit system/controlDict (+1 merged)*、*Change deltaT from 0.001 to 0.0005*。ステップは 5 つに | 訂正とまとめます。受講者には 0.001 から 0.0005 への 1 つの変更だけが見え、ミスは見えません。 |
+| 2:00 | 見出しとコメント | ステップ 1: Heading に *Run for half a second*、Comment に *Half a second is enough to see the column collapse.* | ステップには独自の見出しと、後ろに続く自分のコメントを付けられます。 |
+| 2:04 | Undo と Redo | **Undo**: コメントが消える。**Redo**: 戻る | Undo と Redo も、期待どおりに使えます。 |
+| 2:14 | OpenFOAM のみのガイド | **Preview as: Plain OpenFOAM guide (files and commands)**。*Step 3: Run blockMesh* は *Run this command in the case folder* | 同じステップを、FoDE を使わない受講者向けの OpenFOAM のみの手順書として。ファイルとコマンドだけです。 |
+| 2:22 | 生成 | ウィンドウの **Generate Guide…**、**Both**、フォルダー `/tmp/fode-demo/guide`。*Written:* 2 つの手順書 | Generate Guide が、両方の手順書を画像とともに書き出します。 |
+| 2:38 | ファイル | Review Steps を閉じ、Terminal タブで `ls ../guide`: `guide.md`、`guide-openfoam.md`、`images`、`images-openfoam` | guide.md と guide-openfoam.md。受講者に渡せます。 |
+
+この動画を撮ることで 3 つの不具合が見つかり、収録前に直しました。ライトテーマが無効なボタンを有効なボタンと同じ黒で描いていたため、Review Steps の Undo・Redo・Split・Save が使えないのに使えるように見えていたこと（ダークテーマと同じく、無効時の色を設定するようにしました）、*Restore 0/ from 0.orig/ first* を付けた setFields の実行が、`rm -rf 0 && cp -r 0.orig 0 && setFields` の最初の語から手順書で *Run rm* という見出しになっていたこと（今はメニューが実行したツールの名前になります）、そして（アプリではなくドライバーの不具合ですが）閉じたモードレスなウィンドウの画素がメインウィンドウの上に残っていたこと（ドライバーはメニューかモーダルダイアログが閉じたときしか消していませんでした）です。
+
+## 動画 18 — 2 つのケースで 1 つの設定（`floatingBody`、約 86 秒）
+
+**シーン:** `floatingBody-related-cases`。**ケース:** 同梱の `tutorials/floatingBody`（`background` と、メッシュ用ケースの `floatingBody`）を、フォルダごとスクラッチへコピーします。**主張:** 重合格子の設定は 2 つのケースであり、FoDE は教えられなくても、それらを組として扱う。もう一方のケースの名前を出し、ワンクリックで移り、両方をコピーする。
+
+レイアウト: ファイル一覧は、その上の帯が読める幅。エディタの上にツリー。提供ケースのメッシュのところで 3D ビューを前面に出し、以降はそのままにします。
+
+| 時刻 | ショット | 画面 | ナレーション |
+|---|---|---|---|
+| 0:00 | 2 つのケースで 1 つの設定 | `background` を開き、`controlDict` を表示。Files タブの上の帯に `floatingBody (mesh donor)` | 重合格子の計算が 1 ケースで済むことは、まずありません。これは背景ケースで、場、ソルバ設定、実行を受け持ちます。そしてファイル一覧の上に、FoDE は組になるケースの名前をもう出しています。 |
+| 0:10 | 関係はどこから来るのか | エディタに `Allrun.pre`。`mergeMeshes . ../floatingBody -overwrite` の行までスクロール | そのための設定は何もしていません。関係は、ケース自身のスクリプトの 1 行です。mergeMeshes が、もう一方のケースが作るメッシュを取り込みます。FoDE はその行を読むので、宣言するものも、合わせ続けるものもありません。 |
+| 0:19 | ワンクリックで向こうへ | 帯をクリック。`floatingBody` が開き、帯は `background (main case)` に変わる | ですから、もう一方のケースへはワンクリックです。ほかのケースと同じように開き、ここからは帯がメインケースを指し返します。 |
+| 0:26 | そのメッシュ | BlockMesh タブ。提供ケースのブロックと、その周りに背景メッシュの輪郭。ツールバーに `cases ▾` | こちらには場がひとつもありません。メッシュを作るだけのケースです。そしてそのブロックの周りに、FoDE は取り込み先の背景メッシュの輪郭を描くので、どこに収まるのかが分かります。 |
+| 0:35 | 一覧にも印 | Cases タブ。開いている `floatingBody` の隣に `background ⇄` | Cases タブでは、関連ケースに同じ印が付くので、隣り合うケースの中からすぐ見つかります。 |
+| 0:50 | 壊れないコピー | `background` に戻る。**Case > Duplicate Case…** と、2 つのケースを並べた質問。**Duplicate the Whole Group** が既定 | こうした設定が壊れやすいのは、コピーのときです。背景ケースだけをコピーしても、隣にあるはずのケースを探しに行き、何も見つかりません。そこで FoDE は尋ね、グループ全体を勧めます。 |
+| 0:59 | 新しいフォルダひとつ | Duplicate Case Group ダイアログ。ソースは `floatingBody`、コピー先は `floatingBody_copy` | 2 つのケースは、新しいフォルダひとつにまとめて入ります。 |
+| 1:07 | コピーは自分の相手を見つける | **OK**、**Yes**。コピーの `background` が開き、帯には `floatingBody` | コピーが開き、帯にはコピー自身のメッシュ用ケースが出ます。元のケースではなく、隣にあるコピーです。 |
+| 1:16 | 同じ行が、まだ通じる | コピーの `Allrun.pre`。同じ `mergeMeshes` の行。ステータスバーに `floatingBody_copy` 以下のパス | スクリプトはコピー自身のもので、同じ行がいまも、そこにあるケースを指しています。設定は、移った先でも動きます。 |
+
+何も実行しません。ケースは約 52 万セルあり、この動画の主題はケース間の移動であって、ソルバではありません。ステージングでは `tutorials/floatingBody` フォルダ全体をコピーし、2 つのケースがリポジトリと同じく隣り合うようにします。`clean` は、ステップが作る `floatingBody_copy` を取り除きます。前のテイクのものが残っていると、コピーは拒否されます。ケースでないフォルダは置き換えないためです。帯のクリックは 2 回とも、ラベルではなく `related_cases_bar._buttons.0` でターゲットを指定します。ラベルは実行時に読むケース名で、ボタンラベルの検査が通すのは UI のソースに書かれた文字列だけだからです。
 
 ## 収録
 

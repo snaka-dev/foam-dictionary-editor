@@ -1,0 +1,35 @@
+1
+00:00:00,000 --> 00:00:10,256
+An overset simulation is rarely one case. This is the background case: it holds the fields, the solver settings and the run. And above the file list, FoDE already names the case that goes with it.
+
+2
+00:00:10,256 --> 00:00:19,056
+Nothing was set up for that. The relation is a line of the case's own script: mergeMeshes takes in the mesh that the other case builds. FoDE reads that line, so there is nothing to declare and nothing to keep in step.
+
+3
+00:00:19,056 --> 00:00:26,232
+So the other case is one click away. It opens like any case, and from here the strip points back, to the main case.
+
+4
+00:00:26,232 --> 00:00:35,067
+This one holds no fields at all. It only builds a mesh. And around its block, FoDE outlines the background mesh it will be merged into, so you can see where it sits.
+
+5
+00:00:35,067 --> 00:00:50,539
+In the Cases tab the related case carries the same mark, so it is easy to find among its neighbours.
+
+6
+00:00:50,539 --> 00:00:59,058
+Copying is where a set-up like this usually breaks. A copy of the background case alone still looks for the other case beside it, and finds nothing. So FoDE asks, and suggests the whole group.
+
+7
+00:00:59,058 --> 00:01:07,057
+Both cases go into one new folder.
+
+8
+00:01:07,057 --> 00:01:16,459
+The copy opens, and its strip names its own mesh case: the copy beside it, not the original.
+
+9
+00:01:16,459 --> 00:01:20,459
+The script is the copy's own, and the same line still leads to a case that is there. The set-up works where it landed.

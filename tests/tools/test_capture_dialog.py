@@ -33,7 +33,7 @@ _CONTEXT_BACKED = (
     "add-function-object", "case-browser", "data-file-viewer", "find-examples",
     "log-summary", "plot-results",
 )
-_REPO_BACKED = ("run-post-process", "run-solver", "run-tool")
+_REPO_BACKED = ("lesson-review", "lesson-start", "run-post-process", "run-solver", "run-tool")
 
 
 class TestDialogShots:

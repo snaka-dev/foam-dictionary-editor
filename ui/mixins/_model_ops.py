@@ -7,11 +7,12 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 
 from foam.include_expand import ExpandedTree, expand_includes
 from foam.nodes import FoamNode
 from foam.parser import OpenFoamParser
+from foam.source_spans import parsed_spans, written_spans
 from foam.utils import is_text_only, read_foam_file
 from foam.writer import write_root
 from i18n import tr
@@ -29,6 +30,9 @@ _PRIME_DIRS = frozenset({"system", "constant"})
 # Far above any dictionary the view draws; keeps a stray large file from
 # costing a parse every time the file list refreshes.
 _PRIME_MAX_BYTES = 1_000_000
+
+# Files named in the discard question before the rest become a count.
+_DISCARD_LIST_MAX = 10
 
 
 @dataclasses.dataclass
@@ -59,8 +63,44 @@ class _ModelOpsMixin(_Base):
         self.state.file_dirty[self.state.current_file] = self.state.text_dirty
         self.file_list_panel.mark_dirty(self.state.current_file, self.state.text_dirty)
 
+    def _warn_if_text_replaced(self) -> None:
+        """Say so when a tree edit is about to write over unapplied editor text.
+
+        The tree is serialised into the editor after every tree edit, and it
+        does not hold what was typed there since Apply Text to Tree. The edit
+        has already happened by the time this runs, so it cannot be a
+        question; tree undo restores the typed text, and the message says so.
+        Queued, because the operation's own status message comes after this.
+        """
+        if not self.state.unapplied_text:
+            return
+        self.state.unapplied_text = False
+        QTimer.singleShot(0, lambda: self.statusBar().showMessage(
+            tr(
+                "Text typed in the editor was not applied to the tree, and this "
+                "tree edit replaced it. Undo in the tree (Ctrl+Z) brings it back."
+            ),
+            STATUS_WARNING,
+        ))
+
+    def _show_tree_in_editor(self) -> None:
+        """Write the current tree into the editor, the one way a tree edit gets there."""
+        self._warn_if_text_replaced()
+        text = write_root(self.state.current_root)
+        self.editor_panel.set_text(text)
+        self._locate_tree_entries(text)
+
+    def _locate_tree_entries(self, text: str) -> None:
+        """Find the current tree's entries in *text*, which the writer made from it.
+
+        The lines the nodes carry are those of the text they were parsed from;
+        an edit moves entries, so selecting one would highlight the wrong lines.
+        """
+        self.state.source_spans = written_spans(self.state.current_root, text)
+        self._update_sync_checkbox()
+
     def _after_model_edit(self) -> None:
-        self.editor_panel.set_text(write_root(self.state.current_root))
+        self._show_tree_in_editor()
         self._mark_dirty()
         if self.state.current_file:
             self._update_viewer_panels(self.state.current_file, self.state.current_root)
@@ -284,7 +324,8 @@ class _ModelOpsMixin(_Base):
         self._collapse_foam_file()
         self._connect_tree_selection()
         self._resize_tree_columns()
-        self.state.source_lines_valid = True
+        self.state.source_spans = parsed_spans(root)
+        self.state.unapplied_text = False
         self._update_sync_checkbox()
         self.editor_panel.clear_node_highlight()
         self._recompute_diff()
@@ -295,6 +336,9 @@ class _ModelOpsMixin(_Base):
         self.editor_panel.set_text("")
         self.editor_panel.set_read_only(False)
         self._load_tree(FoamNode(name="root", node_type="dictionary"))
+        # Replacing the model emits no selection change, so the pane would keep
+        # showing the previous case's entry beside an empty tree.
+        self.detail_panel.show_empty()
         self._update_window_title()
         self._update_file_label()
         self._update_bm_side_by_side_btn()
@@ -330,13 +374,17 @@ class _ModelOpsMixin(_Base):
     # ── dirty tracking ────────────────────────────────────────────────────────
 
     def _is_read_only(self, path: str | None) -> bool:
-        """True for an `#include` target outside the case directory.
+        """True for a file FoDE must not write: outside the case, or binary.
 
-        The single read-only predicate. Editing such a file would change one
-        shared by every case — usually inside the OpenFOAM installation — so
-        every write path consults this. See DEVELOPER.md's "Include resolution".
+        The single read-only predicate; every write path consults it. An
+        `#include` target outside the case directory is shared by every case —
+        usually inside the OpenFOAM installation (see DEVELOPER.md's "Include
+        resolution"). A binary field file cannot be held in a text buffer at
+        all: saving one destroys its numbers (``foam.utils.is_binary_foam_file``).
         """
-        return bool(path) and path in self.state.read_only_files
+        return bool(path) and (
+            path in self.state.read_only_files or path in self.state.binary_files
+        )
 
     def _current_text(self, path: str, *, fallback: bool = True) -> str | None:
         """The freshest text of one file, as the user currently sees it.
@@ -366,28 +414,30 @@ class _ModelOpsMixin(_Base):
         except OSError:
             return None
 
-    def _dirty_paths(self) -> list[str]:
-        """Every file with unsaved changes that may be written.
+    def _is_dirty(self, path: str) -> bool:
+        """Whether *path* holds unsaved edits.
+
+        The one test: the open file counts through ``text_dirty`` even before
+        its flag in ``file_dirty`` has been flushed.
+        """
+        return bool(self.state.file_dirty.get(path)) or (
+            path == self.state.current_file and self.state.text_dirty
+        )
+
+    def _dirty_paths(self, *, include_read_only: bool = False) -> list[str]:
+        """Every file with unsaved changes -- by default, those that may be written.
 
         A read-only file should never be dirty (``_mark_dirty`` refuses);
         filtering here too keeps one stray flag from writing into the OpenFOAM
-        install. The open file counts through ``text_dirty`` even before its
-        flag in ``file_dirty`` has been flushed.
+        install. A question about what would be *lost* asks for them all.
         """
-        paths = [
-            p
-            for p, dirty in self.state.file_dirty.items()
-            if dirty and not self._is_read_only(p)
-        ]
+        paths = [p for p, dirty in self.state.file_dirty.items() if dirty]
         current = self.state.current_file
-        if (
-            self.state.text_dirty
-            and current is not None
-            and current not in paths
-            and not self._is_read_only(current)
-        ):
+        if current is not None and current not in paths and self._is_dirty(current):
             paths.append(current)
-        return paths
+        if include_read_only:
+            return paths
+        return [p for p in paths if not self._is_read_only(p)]
 
     def _mark_dirty(self) -> None:
         # Never letting a read-only file go dirty is what disables the `*`
@@ -413,9 +463,37 @@ class _ModelOpsMixin(_Base):
             self._update_file_label()
 
     def _confirm_discard_if_needed(self) -> bool:
-        if not self.state.text_dirty:
+        """Ask before unsaved edits are dropped; True when there is nothing to lose.
+
+        Counts every dirty buffer, not only the open file's: ``text_dirty`` is
+        the open file's flag alone, and testing just that let a close or a case
+        switch drop the edits of every file the user had moved on from.
+        """
+        dirty = self._dirty_paths(include_read_only=True)
+        current = self.state.current_file
+        if not dirty and not self.state.text_dirty:
             return True
+        if not dirty or dirty == [current]:
+            return self._confirm(
+                tr("Unsaved Changes"),
+                tr("Text editor has unsaved changes. Discard them?"),
+            )
+        if len(dirty) == 1:
+            # Not the file on screen, so "the text editor" would point at the
+            # wrong one: name it.
+            return self._confirm(
+                tr("Unsaved Changes"),
+                tr("{name} has unsaved changes. Discard them?").format(
+                    name=self._case_relative(dirty[0]) or dirty[0]
+                ),
+            )
+        names = [self._case_relative(p) or p for p in dirty]
+        shown = names[:_DISCARD_LIST_MAX]
+        if len(names) > len(shown):
+            shown.append(tr("… and {count} more").format(count=len(names) - len(shown)))
         return self._confirm(
             tr("Unsaved Changes"),
-            tr("Text editor has unsaved changes. Discard them?"),
+            tr("{count} files have unsaved changes:\n\n{names}\n\nDiscard them?").format(
+                count=len(names), names="\n".join(shown)
+            ),
         )

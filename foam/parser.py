@@ -264,6 +264,7 @@ class OpenFoamParser:
         while True:
             inner_trivia = self._collect_trivia()
             if self._check("RBRACE"):
+                node.closing_trivia = inner_trivia
                 break
             if self._check("EOF"):
                 raise ParseError("unexpected EOF while parsing dictionary")
@@ -504,7 +505,7 @@ class OpenFoamParser:
             entry_node.leading_trivia = inner_trivia
             node.add_child(entry_node)
 
-        self._collect_trivia()
+        node.closing_trivia = self._collect_trivia()
         self._expect("RPAREN")
         self._expect("SEMICOLON")
 
@@ -568,6 +569,7 @@ class OpenFoamParser:
             inner_trivia = self._collect_trivia()
 
             if self._check("RPAREN"):
+                node.closing_trivia = inner_trivia
                 break
             if self._check("EOF"):
                 raise ParseError(f"unexpected EOF while parsing {key!r} block")
@@ -588,6 +590,9 @@ class OpenFoamParser:
             # its name, not start at the "{".
             entry_start = self.index
             entry_name = self._parse_key()
+            # A comment between the name and its brace (`bottom  // face 2`)
+            # stays on the name's line, as it does for a plain dictionary.
+            brace_comment = self._collect_inline_comment()
             self._collect_trivia()
 
             if not self._check("LBRACE"):
@@ -597,6 +602,7 @@ class OpenFoamParser:
                 )
 
             entry_node = self._parse_dictionary_entry(entry_name, entry_start)
+            entry_node.inline_comment = brace_comment
             entry_node.leading_trivia = inner_trivia
             entry_node.node_type = entry_type
             node.add_child(entry_node)
@@ -616,6 +622,7 @@ class OpenFoamParser:
             inner_trivia = self._collect_trivia()
 
             if self._check("RPAREN"):
+                node.closing_trivia = inner_trivia
                 break
             if self._check("EOF"):
                 raise ParseError(f"unexpected EOF while parsing {key!r} block")
@@ -884,3 +891,17 @@ class OpenFoamParser:
         node.source_line = self._token_line(start_index)
         node.source_end_line = self._token_line(self.index - 1)
         return node
+
+
+def parse_or_none(text: str) -> FoamNode | None:
+    """Parse *text*, or None when it cannot be parsed at all.
+
+    For a caller reading a dictionary to learn something from it, to whom a
+    broken file means "unknown", never a crash: every exception is taken, a
+    RecursionError from absurd nesting as much as a ParseError.
+    """
+    try:
+        return OpenFoamParser(text).parse()
+    except Exception:
+        return None
+

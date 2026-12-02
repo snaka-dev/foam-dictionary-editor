@@ -12,12 +12,14 @@ from __future__ import annotations
 import dataclasses
 import re
 
+from services.run_log import FATAL_ERROR
+
 _HEADER_FIELD_RE = re.compile(r"^([A-Za-z][\w ]*?)\s*:\s*(.*)$")
 _HEADER_FIELDS = ("Exec", "Version", "Build", "Date", "Case", "nProcs")
 _HEADER_END_RE = re.compile(r"^//\s*\*")
 
 _WARNING_START_RE = re.compile(r"^-->\s*FOAM Warning\s*:\s*(.*)$")
-_FATAL_HEADER_RE = re.compile(r"FOAM FATAL ERROR", re.IGNORECASE)
+_FATAL_HEADER_RE = re.compile(FATAL_ERROR, re.IGNORECASE)
 _NUMERIC_RE = re.compile(r"[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
 
 

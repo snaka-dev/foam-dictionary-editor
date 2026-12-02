@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import bisect
 import gzip
+import os
+import re
+import stat
+import tempfile
 import zlib
 from pathlib import Path
 
@@ -99,6 +103,23 @@ def is_gzip_file(path: str | Path) -> bool:
         return False
 
 
+# The most a compressed file may decompress to. gzip packs repeated bytes
+# about a thousand to one, so a file of a few hundred kilobytes can ask for
+# gigabytes of memory; nothing FoDE can usefully show as text is this large.
+MAX_DECOMPRESSED_BYTES = 256 * 1024 * 1024
+
+
+def read_gzip_capped(path: str | Path, limit: int = MAX_DECOMPRESSED_BYTES) -> bytes:
+    """The decompressed content of gzip file *path*; ``OSError`` past *limit*."""
+    with gzip.open(path, "rb") as f:
+        data = f.read(limit + 1)
+    if len(data) > limit:
+        raise OSError(
+            f"{path}: decompresses to more than {limit // (1024 * 1024)} MB; not read"
+        )
+    return data
+
+
 def read_foam_file(path: str | Path) -> str:
     """Read a file as text, trying UTF-8 then falling back to latin-1.
 
@@ -115,7 +136,7 @@ def read_foam_file(path: str | Path) -> str:
     p = Path(path)
     if is_gzip_file(p):
         try:
-            data = gzip.decompress(p.read_bytes())
+            data = read_gzip_capped(p)
         except (EOFError, zlib.error, gzip.BadGzipFile) as e:
             raise OSError(f"{p}: not a readable gzip file ({e})") from e
         try:
@@ -130,8 +151,92 @@ def read_foam_file(path: str | Path) -> str:
         return p.read_text(encoding="latin-1")
 
 
+def _read_bytes(path: Path, limit: int | None = None) -> bytes:
+    """The file's content, decompressed when it is gzip; at most *limit* bytes."""
+    if is_gzip_file(path):
+        if limit is None:
+            return read_gzip_capped(path)
+        with gzip.open(path, "rb") as f:
+            return f.read(limit)
+    with open(path, "rb") as f:
+        return f.read() if limit is None else f.read(limit)
+
+
+def _is_clean_text(data: bytes) -> bool:
+    """True when *data* survives being read as text, edited and written back.
+
+    UTF-8, and no control character other than tab, newline and a carriage
+    return that belongs to a CRLF pair: the editor widget and the newline
+    translation of a text read both change anything else.
+    """
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    stripped = data.replace(b"\r\n", b"\n")
+    return not any(b < 0x20 and b not in (0x09, 0x0A) for b in stripped) and 0x7F not in stripped
+
+
+_BINARY_FORMAT_RE = re.compile(rb"\bformat\s+binary\s*;")
+_BINARY_HEADER_BYTES = 2048
+_BINARY_SCAN_BYTES = 1024 * 1024
+
+
+def is_binary_foam_file(path: str | Path) -> bool:
+    """True for a field or mesh file whose data are raw bytes, not text.
+
+    ``FoamFile { format binary; }`` declares it; the data decide. A case run
+    with ``writeFormat binary`` also writes files whose content is all text (a
+    ``uniform`` field), and those edit safely, so the header alone is not
+    enough. A file that does hold raw bytes must never be saved from a text
+    buffer: read as text its bytes are translated (newlines, the fallback
+    encoding, the editor widget's own substitutions) and one save destroys the
+    numbers. The first megabyte is examined, which a binary list fills with
+    raw bytes long before; an unreadable file is not binary.
+    """
+    p = Path(path)
+    try:
+        data = _read_bytes(p, _BINARY_SCAN_BYTES)
+    except (OSError, EOFError, zlib.error):
+        return False
+    if not _BINARY_FORMAT_RE.search(data[:_BINARY_HEADER_BYTES]):
+        return False
+    if len(data) == _BINARY_SCAN_BYTES:
+        # The cut can fall inside a multi-byte character; drop the ragged end.
+        data = data[: data.rfind(b"\n") + 1]
+    return not _is_clean_text(data)
+
+
+def disk_text_format(path: str | Path) -> tuple[str, str]:
+    """``(encoding, newline)`` of the text file at *path* as it is on disk.
+
+    ``("utf-8", "\n")`` for a file that does not exist or cannot be read.
+    ``latin-1`` is ``read_foam_file``'s fallback for bytes that are not UTF-8
+    (a Shift-JIS comment, say); it maps every byte to one character, so
+    encoding with it again writes the same bytes back. CRLF only when every
+    line ends that way -- a file of mixed endings was already read as LF.
+    """
+    try:
+        data = _read_bytes(Path(path))
+    except (OSError, EOFError, zlib.error):
+        return "utf-8", "\n"
+    try:
+        data.decode("utf-8")
+        encoding = "utf-8"
+    except UnicodeDecodeError:
+        encoding = "latin-1"
+    crlf = data.count(b"\r\n")
+    newline = "\r\n" if crlf and crlf == data.count(b"\n") else "\n"
+    return encoding, newline
+
+
 def write_foam_file(
-    path: str | Path, text: str, *, compress: bool | None = None, exclusive: bool = False
+    path: str | Path,
+    text: str,
+    *,
+    compress: bool | None = None,
+    exclusive: bool = False,
+    like: str | Path | None = None,
 ) -> None:
     """Write *text* to *path*, gzip-compressed when the name ends in ``.gz``.
 
@@ -141,26 +246,111 @@ def write_foam_file(
     overrides it for a name that does not say (a backup ``U.gz.bak_…`` keeps
     its source's format, so renaming it back restores a real ``U.gz``).
 
+    The encoding and line endings are those of the file being replaced (see
+    ``disk_text_format``), or of *like* for a new file made from another (a
+    backup, a duplicate): a save used to turn every non-UTF-8 byte into two
+    and every CRLF into LF. Text the old encoding cannot hold -- characters
+    typed into a file read as latin-1 -- is written as UTF-8.
+
     *exclusive* creates the file and fails with ``FileExistsError`` if any
     entry already has the name -- a dangling symlink included, which a plain
     write would follow and create wherever it points. Every path that makes
     a new file in a case passes it (see ``services/case_paths.py``).
+
+    A replacing write cannot leave a truncated file and nothing else: see
+    ``_replace_bytes``. A symlinked target is written through to where it
+    points, as before.
     """
     p = Path(path)
     if compress is None:
-        compress = p.name.endswith(".gz")
-    data = gzip.compress(text.encode("utf-8")) if compress else None
-    if exclusive and data is not None:
+        # The name, as OpenFOAM decides -- or what the file already is: a
+        # compressed file under a name without .gz is read by its magic
+        # bytes, and was then saved back as plain text.
+        compress = p.name.endswith(".gz") or (not exclusive and is_gzip_file(p))
+    encoding, newline = disk_text_format(like if like is not None else p)
+    if newline != "\n":
+        text = text.replace("\r\n", "\n").replace("\n", newline)
+    try:
+        raw = text.encode(encoding)
+    except UnicodeEncodeError:
+        raw = text.encode("utf-8")
+    data = gzip.compress(raw) if compress else raw
+    if exclusive:
         with open(p, "xb") as f:
             f.write(data)
-    elif exclusive:
-        # Text mode, like write_text below, so line endings match a plain save.
-        with open(p, "x", encoding="utf-8") as f:
-            f.write(text)
-    elif data is not None:
-        p.write_bytes(data)
     else:
-        p.write_text(text, encoding="utf-8")
+        _replace_bytes(p, data)
+
+
+def _replace_bytes(path: Path, data: bytes) -> None:
+    """Replace *path*'s content with *data* without ever holding neither.
+
+    The new bytes are first written, whole, to a temporary file beside the
+    target; only then is the target rewritten **in place**, and the temporary
+    file removed. In place, not renamed over, because a running solver with
+    ``fileModificationChecking inotify`` watches the inode and would never see
+    a renamed-in file -- editing a dictionary under a running solver is
+    ordinary use. What the temporary file buys: a full disk fails before the
+    target is touched, a failed rewrite is completed by renaming the copy in
+    (the inode is then the lesser loss), and a kill part-way leaves the whole
+    new content beside the truncated file.
+    """
+    target = Path(os.path.realpath(path))
+    try:
+        mode: int | None = stat.S_IMODE(os.stat(target).st_mode)
+    except OSError:
+        mode = None
+    try:
+        fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
+    except OSError:
+        # No file can be made beside it (a read-only directory holding a
+        # writable file): there is only the plain write.
+        with open(target, "wb") as f:
+            f.write(data)
+        return
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+    except BaseException:
+        _unlink_quietly(tmp)
+        raise
+    try:
+        with open(target, "wb") as f:
+            f.write(data)
+    except PermissionError:
+        # Not ours to write: renaming the copy in would get round the file's
+        # own permissions.
+        _unlink_quietly(tmp)
+        raise
+    except OSError:
+        os.chmod(tmp, mode if mode is not None else 0o666 & ~_umask())
+        os.replace(tmp, target)
+        return
+    _unlink_quietly(tmp)
+
+
+def _unlink_quietly(path: str) -> None:
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+
+
+def _umask() -> int:
+    mask = os.umask(0)
+    os.umask(mask)
+    return mask
+
+
+def plain_name(name: str) -> str:
+    """*name* without a ``.gz`` suffix: the name a file is known by.
+
+    With ``writeCompression on`` OpenFOAM writes ``U.gz`` where another copy
+    of the same file is a plain ``U``, so the two are compared under this.
+    """
+    return name.removesuffix(".gz")
 
 
 def resolve_optionally_gzipped(path: Path) -> Path | None:

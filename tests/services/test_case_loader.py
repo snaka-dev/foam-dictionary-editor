@@ -807,6 +807,18 @@ class TestDetectPolyMesh:
         assert info.n_cells == 8000
         assert info.n_faces == 25200
 
+    def test_a_compressed_owner_is_a_mesh_too(self, tmp_path):
+        """writeCompression on leaves owner.gz only; the list said "no mesh"."""
+        import gzip
+
+        owner = self._write_owner(tmp_path)
+        gz = owner.with_name("owner.gz")
+        gz.write_bytes(gzip.compress(owner.read_bytes()))
+        owner.unlink()
+        info = detect_poly_mesh(str(tmp_path))
+        assert info is not None
+        assert (info.n_points, info.n_cells, info.n_faces) == (9261, 8000, 25200)
+
     def test_counts_none_when_note_unparseable(self, tmp_path):
         """Owner file present but without a parseable note → counts are None, still 'present'."""
         self._write_owner(tmp_path, note=False)

@@ -16,6 +16,7 @@ from foam.include_resolver import ResolvedInclude
 from foam.nodes import FoamNode
 from foam.parser import OpenFoamParser, ParseError
 from foam.utils import (
+    is_binary_foam_file,
     is_large_non_foam_file,
     is_script_text,
     is_text_only,
@@ -79,6 +80,8 @@ class _FileOpsMixin(_Base):
 
     def _load_case_dir(self, directory: str) -> None:
         previous_dir = self.state.current_case_dir
+        # Review Steps and a running lesson recording follow, or end, before the switch.
+        self._lesson_case_changing(previous_dir, directory)
         self.state.current_case_dir = directory
         # Every buffer is cleared below, so from here the buffers and the pinned
         # directory are the same case. Before the listing, which classifies by it.
@@ -88,19 +91,55 @@ class _FileOpsMixin(_Base):
 
         self._sync_case_watch()
 
-        clear_scan_cache()  # the memos are per case; bound them on a switch
+        self._forget_case_state()
+        self._push_file_list(directory)
+
+        if self.block_mesh_panel is not None:
+            self.block_mesh_panel.clear()
+            self.block_mesh_panel.set_case_dir(directory)
+        self._clear_current_file()
+        terminal_moved = (
+            self.terminal_panel is None
+            or self.terminal_panel.set_working_directory(directory)
+        )
+        if self._log_summary_dialog is not None:
+            self._log_summary_dialog.set_case_dir(directory)
+        self._plot_results_case_changed(directory)
+        self._close_function_object_dialog()
+        if self._case_check_dialog is not None and self._case_check_dialog.isVisible():
+            self._refresh_case_check(record=False)
+        if self._allrun_steps_dialog is not None and self._allrun_steps_dialog.isVisible():
+            self._refresh_allrun_steps()
+        # Bolds the open case in the Cases tab and the Case Browser. It does
+        # not move either view: yanking the user's browsing position around
+        # because a case was opened would be the wrong kind of helpful.
+        self._case_navigator.set_current_case(directory)
+        self._update_case_group()
+        self._stop_foam_monitor()
+        self._reset_diff_for_case_dir(directory, previous_dir)
+        # A background run still going, or one stopped while FoDE was closed.
+        self._poll_background_run()
+        # Every listed dictionary that feeds the 3-D view, without opening it.
+        self._prime_viewer()
+        QTimer.singleShot(0, self._reload_boundary_panel)
+        if not terminal_moved:
+            self.statusBar().showMessage(
+                tr(
+                    "The terminal was not moved into this case folder: "
+                    "its path contains control characters."
+                ),
+                STATUS_WARNING,
+            )
+
+    def _forget_case_state(self) -> None:
+        """Drop everything FoDE holds about the files of the case it is leaving.
+
+        Shared by opening a case and closing one, so a new per-case cache has
+        one place to be cleared. The memos are per case; this also bounds them.
+        """
+        clear_scan_cache()
         clear_expand_cache()
         clear_variant_cache()
-        paths, extra, extra_dir_paths, origins = self._case_file_paths(directory)
-        self.file_list_panel.load_files(
-            paths,
-            case_dir=directory,
-            extra_files=extra,
-            extra_dirs=extra_dir_paths,
-            included_files=origins,
-            read_only=self.state.read_only_files,
-        )
-
         self.state.file_buffers.clear()
         self.state.file_dirty.clear()
         self.state.disk_stamps.clear()
@@ -108,31 +147,33 @@ class _FileOpsMixin(_Base):
         self.state.viewer_include_sources.clear()
         self._viewer_primed.clear()
         self._clear_undo_stacks()
-        if self.block_mesh_panel is not None:
-            self.block_mesh_panel.clear()
-            self.block_mesh_panel.set_case_dir(directory)
-        self._clear_current_file()
-        if self.terminal_panel is not None:
-            self.terminal_panel.set_working_directory(directory)
-        if self._log_summary_dialog is not None:
-            self._log_summary_dialog.set_case_dir(directory)
-        self._plot_results_case_changed(directory)
-        if self._case_check_dialog is not None and self._case_check_dialog.isVisible():
-            self._refresh_case_check()
-        if self._allrun_steps_dialog is not None and self._allrun_steps_dialog.isVisible():
-            self._refresh_allrun_steps()
-        # Bolds the open case in the Cases tab and the Case Browser. It does
-        # not move either view: yanking the user's browsing position around
-        # because a case was opened would be the wrong kind of helpful.
-        self._case_navigator.set_current_case(directory)
-        self._stop_foam_monitor()
-        self._reset_diff_for_case_dir(directory, previous_dir)
-        # A background run still going, or one stopped while FoDE was closed.
-        self._poll_background_run()
-        # Every listed dictionary that feeds the 3-D view, without opening it.
-        self._prime_viewer()
+
+    def _push_file_list(self, case_dir: str) -> None:
+        """Hand the file list the case's files and everything it marks them by.
+
+        The one place, for a case just opened and for every reload after: the
+        "Show in 3-D view as" tick was missing on a freshly opened case because
+        only the reload passed the overrides.
+        """
+        paths, extra, extra_dir_paths, origins = self._case_file_paths(case_dir)
         self.file_list_panel.set_function_files(self._function_file_paths())
-        QTimer.singleShot(0, self._reload_boundary_panel)
+        if self.state.case_files_config is not None:
+            # Absolute here, case-relative on disk: the panel works in the paths
+            # its rows carry, the config in paths that survive the case
+            # directory being moved.
+            case_root = Path(case_dir)
+            self.file_list_panel.set_viewer_kind_overrides({
+                str(case_root / rel): kind
+                for rel, kind in self.state.case_files_config.get_viewer_kinds().items()
+            })
+        self.file_list_panel.load_files(
+            paths,
+            case_dir=case_dir,
+            extra_files=extra,
+            extra_dirs=extra_dir_paths,
+            included_files=origins,
+            read_only=self.state.read_only_files,
+        )
 
     def _case_file_paths(
         self, case_dir: str
@@ -157,6 +198,7 @@ class _FileOpsMixin(_Base):
         # disk -- see services/case_paths.py.
         read_only |= {p for p in paths if not editable(p, case_dir)}
         self.state.read_only_files = read_only
+        self.state.binary_files = {p for p in paths if is_binary_foam_file(p)}
         return paths + included, extra, extra_dir_paths, origins
 
     def _case_relative(self, path: str | Path) -> str | None:
@@ -189,25 +231,7 @@ class _FileOpsMixin(_Base):
                 tr("The open case directory is no longer on disk."), STATUS_WARNING
             )
             return
-        paths, extra, extra_dir_paths, origins = self._case_file_paths(
-            self.state.current_case_dir
-        )
-        # Absolute here, case-relative on disk: the panel works in the paths its rows
-        # carry, the config in paths that survive the case directory being moved.
-        case_root = Path(self.state.current_case_dir)
-        self.file_list_panel.set_function_files(self._function_file_paths())
-        self.file_list_panel.set_viewer_kind_overrides({
-            str(case_root / rel): kind
-            for rel, kind in self.state.case_files_config.get_viewer_kinds().items()
-        })
-        self.file_list_panel.load_files(
-            paths,
-            case_dir=self.state.current_case_dir,
-            extra_files=extra,
-            extra_dirs=extra_dir_paths,
-            included_files=origins,
-            read_only=self.state.read_only_files,
-        )
+        self._push_file_list(self.state.current_case_dir)
         for path, dirty in self.state.file_dirty.items():
             if dirty:
                 self.file_list_panel.mark_dirty(path, True)
@@ -215,6 +239,8 @@ class _FileOpsMixin(_Base):
             self.file_list_panel.select_file(self.state.current_file)
         self._sync_case_watch()
         self._prime_viewer()
+        # A saved or new Allrun may name another case, or stop naming one.
+        self._update_case_group()
 
     def _sync_case_watch(self) -> None:
         """Point the watcher at the case, its constant/, and its first processor*.
@@ -404,6 +430,14 @@ class _FileOpsMixin(_Base):
                     self.statusBar().showMessage(
                         tr("Parsed successfully: {path}").format(path=path), STATUS_NORMAL
                     )
+                if path in self.state.binary_files:
+                    # After the parse message: this is the one the user needs.
+                    self.statusBar().showMessage(
+                        tr(
+                            "Binary file — read-only, its data cannot be edited as text: {path}"
+                        ).format(path=path),
+                        STATUS_WARNING,
+                    )
             except ParseError as e:
                 self.statusBar().showMessage(tr("Parse warning: {e}").format(e=e), STATUS_WARNING)
                 QMessageBox.warning(
@@ -417,6 +451,27 @@ class _FileOpsMixin(_Base):
 
         except Exception as e:
             self._error(tr("Error"), str(e))
+
+    def _write_buffer(self, path: str, text: str) -> None:
+        """Write *text* to *path* and record that FoDE's copy is now the file's.
+
+        Everything a save owes once the write has succeeded, in one place:
+        the lesson step, the disk stamp the outside-change check goes by, the
+        buffer, the dirty flags and their marks. Raises when the write fails,
+        leaving all of that as it was. What is checked before and said after
+        is the caller's.
+        """
+        lesson = self._lesson_before_write(path)
+        write_foam_file(path, text)
+        self._lesson_after_write(lesson, path, text)
+        self._record_disk_stamp(path, text)
+        self.state.file_buffers[path] = text
+        self.state.file_dirty[path] = False
+        self.file_list_panel.mark_dirty(path, False)
+        if path == self.state.current_file:
+            self.state.text_dirty = False
+            self._update_window_title()
+            self._update_file_label()
 
     def save_file(self) -> None:
         if not self.state.current_file:
@@ -433,14 +488,7 @@ class _FileOpsMixin(_Base):
         if self._edit_refused(self.state.current_file):
             return
         try:
-            write_foam_file(self.state.current_file, text)
-            self._record_disk_stamp(self.state.current_file, text)
-            self.state.file_buffers[self.state.current_file] = text
-            self.state.file_dirty[self.state.current_file] = False
-            self.state.text_dirty = False
-            self._update_window_title()
-            self._update_file_label()
-            self.file_list_panel.mark_dirty(self.state.current_file, False)
+            self._write_buffer(self.state.current_file, text)
             self._reload_file_list()
             self.statusBar().showMessage(
                 tr("Saved: {path}").format(path=self.state.current_file), STATUS_NORMAL
@@ -479,10 +527,26 @@ class _FileOpsMixin(_Base):
         except Exception as e:
             self._error(tr("Save Error"), str(e))
 
+    def _save_buffered_file(self, path: str) -> bool:
+        """Save one file that is not on screen from its buffer. True when written."""
+        text = self.state.file_buffers.get(path)
+        if text is None or self._edit_refused(path):
+            return False
+        if self._changed_outside([path]) and not self._confirm_overwrite([path]):
+            return False
+        # Checked again once the prompt has returned, however long it was open.
+        if self._edit_refused(path):
+            return False
+        try:
+            self._write_buffer(path, text)
+        except Exception as e:
+            self._error(tr("Save Error"), str(e))
+            return False
+        self._reload_file_list()
+        return True
+
     def save_all_files(self) -> None:
-        if self.state.current_file is not None:
-            self.state.file_buffers[self.state.current_file] = self.editor_panel.get_text()
-            self.state.file_dirty[self.state.current_file] = self.state.text_dirty
+        self._save_current_buffer()
 
         dirty_paths = self._dirty_paths()
         if not dirty_paths:
@@ -522,22 +586,13 @@ class _FileOpsMixin(_Base):
                 failed.append((path, why))
                 continue
             try:
-                write_foam_file(path, text)
-                self._record_disk_stamp(path, text)
-                self.state.file_buffers[path] = text
-                self.state.file_dirty[path] = False
-                self.file_list_panel.mark_dirty(path, False)
+                self._write_buffer(path, text)
                 saved.append(path)
             except Exception as e:
                 failed.append((path, str(e)))
 
         if saved:
             self._reload_file_list()
-
-        if self.state.current_file in saved:
-            self.state.text_dirty = False
-            self._update_window_title()
-            self._update_file_label()
 
         if failed:
             failed_names = "\n".join(f"{display_file_name(p)}: {why}" for p, why in failed)
@@ -605,6 +660,16 @@ class _FileOpsMixin(_Base):
             tr("Removed directory from file list: {dir}/").format(dir=rel_dir), STATUS_SHORT
         )
 
+    def _forget_file(self, path: str) -> None:
+        """Drop FoDE's copy of *path*: it is gone, or about to be read afresh.
+
+        The editor first when it shows that file -- an editor left holding a
+        file with no buffer behind it would write it back on the next switch.
+        """
+        if path == self.state.current_file:
+            self._clear_current_file()
+        self._purge_file_caches(path)
+
     def _purge_file_caches(self, path: str) -> None:
         self.state.file_buffers.pop(path, None)
         self.state.file_dirty.pop(path, None)
@@ -662,26 +727,20 @@ class _FileOpsMixin(_Base):
 
     def _ask_overwrite_many(self, changed: dict[str, str]) -> bool | None:
         """For Save Case: True overwrite them, False save only the others, None cancel."""
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Icon.Warning)
-        box.setWindowTitle(tr("Files Changed on Disk"))
-        box.setText(
+        choice = self._choose(
+            tr("Files Changed on Disk"),
             tr(
                 "These files were changed or deleted by another program after "
                 "FoDE read them:\n\n{files}\n\nSaving them replaces those "
                 "versions with yours."
-            ).format(files=self._outside_change_lines(changed))
+            ).format(files=self._outside_change_lines(changed)),
+            [
+                ("overwrite", tr("Save Them Anyway"), QMessageBox.ButtonRole.AcceptRole),
+                ("others", tr("Save the Others Only"), QMessageBox.ButtonRole.ActionRole),
+            ],
+            icon=QMessageBox.Icon.Warning,
         )
-        overwrite = box.addButton(tr("Save Them Anyway"), QMessageBox.ButtonRole.AcceptRole)
-        others = box.addButton(tr("Save the Others Only"), QMessageBox.ButtonRole.ActionRole)
-        box.addButton(QMessageBox.StandardButton.Cancel)
-        box.exec()
-        clicked = box.clickedButton()
-        if clicked is overwrite:
-            return True
-        if clicked is others:
-            return False
-        return None
+        return None if choice is None else choice == "overwrite"
 
     def reload_file_from_disk(self, path: str | None = None) -> None:
         """Re-read *path* (default: the open file) from disk, dropping FoDE's copy.
@@ -702,7 +761,7 @@ class _FileOpsMixin(_Base):
         was_current = path == self.state.current_file
         if was_current:
             self._save_current_buffer()
-        if self.state.file_dirty.get(path) and not self._confirm(
+        if self._is_dirty(path) and not self._confirm(
             tr("Reload File from Disk"),
             tr(
                 "{name} has unsaved changes. Reloading replaces them with the "
@@ -712,9 +771,7 @@ class _FileOpsMixin(_Base):
             return
         if path in self.state.file_buffers:
             self._checkpoint_for_undo([path])
-        if was_current:
-            self._clear_current_file()
-        self._purge_file_caches(path)
+        self._forget_file(path)
         self.file_list_panel.mark_dirty(path, False)
         if was_current:
             self.load_selected_file(path)

@@ -8,7 +8,7 @@ import re
 from functools import partial
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QDialog, QMessageBox
+from PySide6.QtWidgets import QDialog, QMessageBox, QWidget
 
 from foam.nodes import FoamNode
 from foam.parser import OpenFoamParser
@@ -31,6 +31,7 @@ from services.include_scan import foam_etc_dirs
 from services.post_process import (
     ALL_FUNCTIONS,
     COMMON_FUNCTIONS,
+    is_openfoam_solver,
     post_process_command,
     post_process_tool,
 )
@@ -77,7 +78,7 @@ class _FunctionObjectOpsMixin(_Base):
 
         warnings = []
         decomposed = decomposition_status(case_dir)
-        results_at_root = any(t != "0" for t in detect_time_dirs(case_dir))
+        results_at_root = bool(detect_time_dirs(case_dir))
         if not results_at_root and not (decomposed and decomposed.unreconstructed):
             warnings.append(
                 tr(
@@ -105,8 +106,10 @@ class _FunctionObjectOpsMixin(_Base):
             tool,
             _include_func_names(control_text),
             COMMON_FUNCTIONS,
-            info.application,
-            info.module,
+            # Only a solver FoDE can vouch for is offered as the way to run it:
+            # controlDict's word for it comes from whoever wrote the case.
+            info.application if is_openfoam_solver(info.application, _installation()) else None,
+            info.module if is_openfoam_solver(info.module, _installation()) else None,
             self.state.run_tool_options.get(POST_PROCESS_SPEC.name),
             "\n".join(warnings),
             self,
@@ -118,7 +121,7 @@ class _FunctionObjectOpsMixin(_Base):
             return
         # Options only, like Run Solver: the function is chosen afresh each time.
         self.state.run_tool_options[POST_PROCESS_SPEC.name] = dlg.get_values()
-        self._run_in_terminal(dlg.get_command())
+        self._run_in_terminal(dlg.get_command(), menu="post_process")
 
     def _function_file_paths(self) -> set[str]:
         """``system/<name>`` files controlDict runs with ``#includeFunc <name>``."""
@@ -134,6 +137,18 @@ class _FunctionObjectOpsMixin(_Base):
         self._on_run_post_process_clicked(os.path.basename(path))
 
     def _on_add_function_object_clicked(self) -> None:
+        """Open Add Function Object, non-modal, or bring the open one forward.
+
+        Non-modal so the window can be moved off the 3-D view it previews
+        in (a window manager may pin a modal dialog to its parent) and the
+        view turned while filling the form. The price is that the case can
+        change beneath it: :meth:`_function_object_can_add` re-checks when
+        Add is pressed, and a case switch closes the dialog.
+        """
+        if self._function_object_dialog is not None:
+            self._function_object_dialog.raise_()
+            self._function_object_dialog.activateWindow()
+            return
         case_dir = self.state.current_case_dir
         if not case_dir:
             return
@@ -151,15 +166,7 @@ class _FunctionObjectOpsMixin(_Base):
             )
             return
         control_dict = os.path.join(case_dir, "system", "controlDict")
-        if self.state.file_dirty.get(control_dict):
-            QMessageBox.warning(
-                self,
-                tr("Add Function Object"),
-                tr(
-                    "system/controlDict has unsaved edits. Save or reload it "
-                    "first: adding a function object writes to it."
-                ),
-            )
+        if self._control_dict_unsaved(self, control_dict):
             return
         try:
             with open(control_dict, encoding="utf-8") as f:
@@ -198,15 +205,79 @@ class _FunctionObjectOpsMixin(_Base):
         self._preview_shown = False
         if self.block_mesh_panel is not None:
             dlg.preview_changed.connect(self._preview_function_object)
+        dlg.set_accept_guard(partial(self._function_object_can_add, dlg, case_dir))
+        dlg.finished.connect(
+            partial(self._on_function_object_finished, dlg, case_dir, installation)
+        )
+        self._function_object_dialog = dlg
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+
+    def _control_dict_unsaved(self, parent: QWidget, control_dict: str) -> bool:
+        """Say that controlDict has unsaved edits; True when it has."""
+        if not self._is_dirty(control_dict):
+            return False
+        QMessageBox.warning(
+            parent,
+            tr("Add Function Object"),
+            tr(
+                "system/controlDict has unsaved edits. Save or reload it "
+                "first: adding a function object writes to it."
+            ),
+        )
+        return True
+
+    def _function_object_can_add(self, dlg: FunctionObjectDialog, case_dir: str) -> bool:
+        """Add was pressed: is what the dialog was opened on still true?
+
+        Asked before the dialog closes, so a refusal keeps the filled-in
+        form: controlDict edited since, or the name taken since.
+        """
+        if self.state.current_case_dir != case_dir:
+            return False
+        if self._control_dict_unsaved(dlg, os.path.join(case_dir, "system", "controlDict")):
+            return False
+        name = dlg.result_name()
+        if os.path.lexists(os.path.join(case_dir, "system", name)):
+            QMessageBox.warning(
+                dlg,
+                tr("Add Function Object"),
+                tr("system/{name} already exists; nothing was written.").format(name=name),
+            )
+            dlg.add_taken(name)  # the name field now refuses it by itself
+            return False
+        return True
+
+    def _close_function_object_dialog(self) -> None:
+        """The case is going: the open dialog was about it."""
+        if self._function_object_dialog is not None:
+            self._function_object_dialog.reject()
+
+    def _on_function_object_finished(
+        self, dlg: FunctionObjectDialog, case_dir: str, installation: str, result: int
+    ) -> None:
+        self._function_object_dialog = None
+        self._clear_function_object_preview()
+        dlg.deleteLater()
+        if result != QDialog.DialogCode.Accepted or self.state.current_case_dir != case_dir:
+            return
+        control_dict = os.path.join(case_dir, "system", "controlDict")
         try:
-            accepted = dlg.exec() == QDialog.DialogCode.Accepted
-        finally:
-            self._clear_function_object_preview()
-        if not accepted:
+            with open(control_dict, encoding="utf-8") as f:
+                control_text = f.read()
+        except OSError as e:
+            self._error(tr("Add Function Object"), str(e))
             return
         name, content = dlg.result_name(), dlg.result_text()
         tool = post_process_tool(installation)
-        if self._write_function_object(case_dir, control_dict, control_text, name, content, tool):
+        template, changed = dlg.lesson_info()
+        lesson_params = {
+            "template": template, "name": name, "values": changed, "include_func": True,
+        }
+        if self._write_function_object(
+            case_dir, control_dict, control_text, name, content, tool, lesson_params
+        ):
             if dlg.run_post_process() and not self._refuse_while_running(
                 tr("running postProcess")
             ):
@@ -214,7 +285,7 @@ class _FunctionObjectOpsMixin(_Base):
                 command = post_process_command(
                     installation, case_dir, name, info.application, info.module
                 )
-                self._run_in_terminal(f"{command} 2>&1 | tee log.{tool}")
+                self._run_in_terminal(f"{command} 2>&1 | tee log.{tool}", menu="add_function_object_run")
 
     def _preview_function_object(self, name: str, text: str) -> None:
         """Draw the dialog's file in the 3-D view as it is being filled in."""
@@ -248,12 +319,21 @@ class _FunctionObjectOpsMixin(_Base):
         name: str,
         content: str,
         tool: str = "postProcess",
+        lesson_params: dict | None = None,
     ) -> bool:
         """Write ``system/<name>`` and its ``#includeFunc`` line, then show both.
 
         True when both were written.
         """
         target = os.path.join(case_dir, "system", name)
+        # *control_text* was read before the dialog opened. Read it again: a
+        # change made meanwhile (another program, or FoDE putting stopAt back
+        # after a background run ended) must not be written over with it.
+        try:
+            with open(control_dict, encoding="utf-8") as f:
+                control_text = f.read()
+        except OSError:
+            pass  # gone or unreadable now: the write below reports it
         new_control = add_include_func(control_text, name)
         if new_control is None:
             QMessageBox.warning(
@@ -280,12 +360,18 @@ class _FunctionObjectOpsMixin(_Base):
             )
             return False
         try:
-            with open(target, "x", encoding="utf-8") as f:
-                f.write(content if content.endswith("\n") else content + "\n")
-            # In place, like every other controlDict write: a running solver
-            # may be watching the file.
-            with open(control_dict, "w", encoding="utf-8") as f:
-                f.write(new_control)
+            # The lesson action covers only these two writes, never the dialog
+            # before them (a hand edit made meanwhile must not be hidden in it).
+            with self._lesson_action(
+                "add_function_object",
+                lesson_params or {"template": "", "name": name, "values": {}, "include_func": True},
+            ):
+                with open(target, "x", encoding="utf-8") as f:
+                    f.write(content if content.endswith("\n") else content + "\n")
+                # In place, like every other controlDict write: a running solver
+                # may be watching the file.
+                with open(control_dict, "w", encoding="utf-8") as f:
+                    f.write(new_control)
         except OSError as e:
             self._error(tr("Add Function Object"), str(e))
             return False
@@ -309,6 +395,7 @@ class _FunctionObjectOpsMixin(_Base):
             self.state.case_files_config.save()
             self._reload_file_list()
         self.load_selected_file(target)
+        self.file_list_panel.select_file(target)    # the list follows what the editor shows
         self.statusBar().showMessage(
             tr(
                 "Added function object {name}: system/{name}, and "

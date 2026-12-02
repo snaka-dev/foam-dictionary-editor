@@ -39,7 +39,10 @@ class _PlotOpsMixin(_Base):
         case_dir = self.state.current_case_dir or ""
 
         def _make() -> PlotResultsDialog:
-            return PlotResultsDialog(case_dir, parent=self)
+            dialog = PlotResultsDialog(case_dir, parent=self)
+            # Lesson Recording hears of each saved file; the dialog knows nothing of it.
+            dialog.file_saved.connect(self._on_lesson_plot_file_saved)
+            return dialog
 
         existed = self._plot_results_dialog is not None
         self._show_cached_dialog("_plot_results_dialog", _make)

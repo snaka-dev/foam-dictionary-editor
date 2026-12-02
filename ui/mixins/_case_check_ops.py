@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from i18n import tr
 from services.case_check import PROCESSOR_COUNT, STOP_AT_LEFT, CaseCheck, check_case
 from services.include_scan import foam_etc_dirs
-from ui.case_check_text import finding_location, finding_message
+from ui.case_check_text import finding_location, finding_message, severity_label, skip_message
 from ui.dialogs.case_check_dialog import CaseCheckDialog
 from ui.mixins._function_object_ops import _installation
 
@@ -55,8 +55,13 @@ class _CaseCheckOpsMixin(_Base):
         self._show_cached_dialog("_case_check_dialog", _make)
         self._refresh_case_check()
 
-    def _refresh_case_check(self) -> None:
-        """Re-run the check into the open dialog, or clear it with no case."""
+    def _refresh_case_check(self, record: bool = True) -> None:
+        """Re-run the check into the open dialog, or clear it with no case.
+
+        *record* False for a refresh the user did not ask for (a case opened or
+        reloaded while the window is up): Lesson Recording records only a check
+        the teacher ran, as View Log Summary does with its quiet reloads.
+        """
         dialog = self._case_check_dialog
         if dialog is None:
             return
@@ -64,7 +69,23 @@ class _CaseCheckOpsMixin(_Base):
         if not case_dir:
             dialog.hide()
             return
-        dialog.set_result(case_dir, self._run_case_check(case_dir))
+        result = self._run_case_check(case_dir)
+        dialog.set_result(case_dir, result)
+        if record and dialog.isVisible():      # Lesson Recording: the teacher looked at this
+            self._lesson_record_view(
+                "check_case",
+                {
+                    "findings": [
+                        {
+                            "severity": severity_label(f.severity),
+                            "location": finding_location(f),
+                            "text": finding_message(f),
+                        }
+                        for f in result.findings
+                    ],
+                    "skipped": [skip_message(s) for s in result.skipped],
+                },
+            )
 
     def _case_check_solver_warnings(self, case_dir: str) -> list[str]:
         """Check Case's findings, as lines for Run Solver's pre-flight warnings."""

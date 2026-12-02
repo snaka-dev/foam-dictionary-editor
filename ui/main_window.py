@@ -30,7 +30,9 @@ from app_config import get_app_config
 from i18n import tr
 from model.tree_model import FoamTreeModel
 from services.background_run import BackgroundRun
-from ui.app_state import AppState
+from services.case_group import CaseGroup
+from services.lesson import LessonRecorder
+from ui.app_state import AppState, LessonSwitch
 from ui.case_navigation import CaseNavigator
 from ui.fonts import button_pixel_width, icon_pixel_size
 from ui.icons import icon
@@ -54,6 +56,7 @@ from ui.mixins._file_mgmt_ops import _FileManagementOpsMixin
 from ui.mixins._file_ops import _FileOpsMixin
 from ui.mixins._foam_monitor_ops import _FoamMonitorOpsMixin
 from ui.mixins._function_object_ops import _FunctionObjectOpsMixin
+from ui.mixins._lesson_ops import _LessonOpsMixin
 from ui.mixins._menu_bar_ops import _MenuBarOpsMixin
 from ui.mixins._model_ops import _ModelOpsMixin
 from ui.mixins._panel_ops import _PanelOpsMixin
@@ -79,6 +82,8 @@ from ui.panels.file_list_panel import FileListPanel
 from ui.panels.terminal_panel import TerminalPanel
 from ui.session_restore import save_session
 from ui.theme import colors, splitter_qss
+from ui.widgets.elided_label import ElidedLabel
+from ui.widgets.related_cases_bar import RelatedCasesBar
 
 if TYPE_CHECKING:
     # Only imported for their types: block_mesh_panel is deliberately imported
@@ -90,6 +95,8 @@ if TYPE_CHECKING:
     from ui.dialogs.case_browser_dialog import CaseBrowserDialog
     from ui.dialogs.case_check_dialog import CaseCheckDialog
     from ui.dialogs.find_examples_dialog import FindExamplesDialog
+    from ui.dialogs.function_object_dialog import FunctionObjectDialog
+    from ui.dialogs.lesson_review_dialog import LessonReviewDialog
     from ui.dialogs.log_summary_dialog import LogSummaryDialog
     from ui.dialogs.plot_results_dialog import PlotResultsDialog
     from ui.panels.block_mesh_panel import BlockMeshPanel
@@ -120,6 +127,7 @@ class MainWindow(
     _BackgroundRunOpsMixin,
     _FunctionObjectOpsMixin,
     _CaseCheckOpsMixin,
+    _LessonOpsMixin,
     _AllrunOpsMixin,
     _PlotOpsMixin,
     _FileOpsMixin,
@@ -145,6 +153,10 @@ class MainWindow(
         # Every case whose background run FoDE has seen this session, so the
         # close-time reminder covers runs in cases no longer open.
         self._background_cases: set[str] = set()
+        # The Tools actions enabled by an open case, and by a case plus the
+        # terminal; filled as _build_tools_menu declares each (its needs=).
+        self._case_tool_actions: list[QAction] = []
+        self._terminal_tool_actions: list[QAction] = []
         self._foam_monitor_action: QAction | None = None
         self._restore_0dir_action: QAction | None = None
         self._run_blockmesh_action: QAction | None = None
@@ -159,7 +171,22 @@ class MainWindow(
         # Whether the open Add Function Object dialog has brought the 3-D
         # view forward yet (ui/mixins/_function_object_ops.py).
         self._preview_shown = False
+        # The open Add Function Object dialog (non-modal), None when closed.
+        self._function_object_dialog: FunctionObjectDialog | None = None
         self._stop_background_run_action: QAction | None = None
+        # Lesson Recording (ui/mixins/_lesson_ops.py): the recorder while one runs, the
+        # Case > Lesson Recording actions (filled by _build_lesson_menu) and a title suffix.
+        self._lesson: LessonRecorder | None = None
+        self._lesson_actions: dict[str, QAction] = {}
+        self._lesson_title = ""
+        # The open Review Steps window (non-modal), or None.
+        self._lesson_review_dialog: LessonReviewDialog | None = None
+        # The decision taken before a case switch, applied by _load_case_dir.
+        self._lesson_switch: LessonSwitch | None = None
+        # Not persisted: each session starts with the tree picture showing the changed row.
+        self._lesson_select_changed_action = QAction(tr("Select Changed Entry for Screenshots"), self)
+        self._lesson_select_changed_action.setCheckable(True)
+        self._lesson_select_changed_action.setChecked(True)
         self._run_reconstructpar_action: QAction | None = None
         self._delete_processor_dirs_action: QAction | None = None
         self._run_allrun_action: QAction | None = None
@@ -268,6 +295,37 @@ class MainWindow(
         badge_menu.addAction(tr("View Log Summary…"), self._on_view_log_summary_clicked)
         self.background_run_btn.setMenu(badge_menu)
 
+        # The cases that belong with the open one (an overset background case
+        # and its mesh donors): shown only when it has any, each entry a
+        # one-click switch. Filled by _update_case_group.
+        self.related_cases_btn = QToolButton()
+        self.related_cases_btn.setAutoRaise(True)
+        self.related_cases_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.related_cases_btn.setToolTip(
+            tr(
+                "Cases that belong with this one: one takes in another's mesh "
+                "(mergeMeshes), or one script runs them all. Click to switch."
+            )
+        )
+        self.related_cases_btn.setMenu(QMenu(self.related_cases_btn))
+        self._case_group: CaseGroup | None = None
+
+        # The recording badge, built the same way: shown only while recording.
+        self.lesson_badge_btn = QToolButton()
+        self.lesson_badge_btn.setAutoRaise(True)
+        self.lesson_badge_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.lesson_badge_btn.setText(tr("● REC"))
+        self.lesson_badge_btn.setStyleSheet(
+            f"color: {colors().attention_text}; font-weight: bold;"
+        )
+        self.lesson_badge_btn.setToolTip(
+            tr("Recording a lesson. Click to add a note or stop the recording.")
+        )
+        lesson_menu = QMenu(self.lesson_badge_btn)
+        lesson_menu.addAction(tr("Add Note…"), self._on_lesson_add_note)
+        lesson_menu.addAction(tr("Stop"), self._on_lesson_stop)
+        self.lesson_badge_btn.setMenu(lesson_menu)
+
         self.current_file_label = QLabel("-")
         self.current_file_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.current_file_label.setToolTip(tr("Current file name"))
@@ -337,9 +395,13 @@ class MainWindow(
         self._action_toolbar.addSeparator()
         self._action_toolbar.addWidget(QLabel(tr("Case:")))
         self._action_toolbar.addWidget(self.current_case_label)
+        self._related_cases_action = self._action_toolbar.addWidget(self.related_cases_btn)
+        self._related_cases_action.setVisible(False)
         # A toolbar widget is hidden through the action addWidget returns.
         self._background_badge_action = self._action_toolbar.addWidget(self.background_run_btn)
         self._background_badge_action.setVisible(False)
+        self._lesson_badge_action = self._action_toolbar.addWidget(self.lesson_badge_btn)
+        self._lesson_badge_action.setVisible(False)
         # QToolBar has no addSpacing; a fixed-width empty widget is the
         # native equivalent of the old layout's addSpacing(16) between the
         # two labels.
@@ -479,6 +541,7 @@ class MainWindow(
                 self._on_blockmesh_vertices_changed
             )
             self.block_mesh_panel.image_saved.connect(self._on_blockmesh_image_saved)
+            self.block_mesh_panel.image_saved.connect(self._lesson_view_image_saved)
 
     def _build_splitters(self, tree_container: QWidget) -> None:
         self.right_upper_splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -567,7 +630,19 @@ class MainWindow(
         tab_bar.setUsesScrollButtons(True)
 
         self.main_splitter = QSplitter(Qt.Orientation.Horizontal)
-        self.main_splitter.addWidget(self.left_tabs)
+        # Above both tabs, so the cases that belong with the open one are in
+        # sight whichever is showing. The column stays main_splitter index 0
+        # (PANE_FILE_LIST addresses the index) and keeps no minimum of its
+        # own, so it still closes fully.
+        self.related_cases_bar = RelatedCasesBar()
+        left_column = QWidget()
+        left_layout = QVBoxLayout(left_column)
+        left_layout.setContentsMargins(0, 0, 0, 0)
+        left_layout.setSpacing(0)
+        left_layout.addWidget(self.related_cases_bar)
+        left_layout.addWidget(self.left_tabs, 1)
+        left_column.setMinimumSize(0, 0)
+        self.main_splitter.addWidget(left_column)
         self.main_splitter.addWidget(right_splitter)
         self.main_splitter.setSizes([SPLITTER_FILE_LIST_WIDTH, SPLITTER_TREE_WIDTH + SPLITTER_DETAIL_WIDTH])
 
@@ -643,6 +718,7 @@ class MainWindow(
         nav = self._case_navigator
         nav.browser_requested.connect(self._on_open_case_browser)
         nav.open_case_requested.connect(self._on_case_nav_open_requested)
+        self.related_cases_bar.case_requested.connect(self._on_case_nav_open_requested)
         nav.compare_case_requested.connect(self._on_case_nav_compare_requested)
         nav.duplicate_case_requested.connect(self._on_case_nav_duplicate_requested)
         nav.move_requested.connect(self._on_case_nav_move_requested)
@@ -698,8 +774,8 @@ class MainWindow(
 
     def dropEvent(self, event) -> None:
         path = self._dir_from_drop(event.mimeData())
-        if path and self._confirm_discard_if_needed():
-            self._load_case_dir(path)
+        if path:
+            self._open_case_dir(path)
 
     def eventFilter(self, obj, event):
         # QPlainTextEdit (the code editor) accepts drops by default; intercept
@@ -711,8 +787,7 @@ class MainWindow(
         elif event.type() == QEvent.Drop:
             path = self._dir_from_drop(event.mimeData())
             if path:
-                if self._confirm_discard_if_needed():
-                    self._load_case_dir(path)
+                self._open_case_dir(path)
                 return True
         return False
 
@@ -729,10 +804,14 @@ class MainWindow(
         if not self._confirm_discard_if_needed():
             event.ignore()
             return
+        if not self._lesson_close_review(cancellable=True):
+            event.ignore()
+            return
         # After both questions that can cancel the close, so it only appears
         # when FoDE really is closing; before the save, so "Don't remind me
         # again" is stored.
         self._remind_background_runs()
+        self._lesson_close_notice()
         cfg = get_app_config()
         # "Reset All Settings" deleted app_config.json earlier in this run.
         # Capturing the layout and window size below would recreate the file and
@@ -778,6 +857,9 @@ class MainWindow(
         )
         legend.setTextFormat(Qt.TextFormat.RichText)
         self._diff_path_label = QLabel()
+        # The reference case's folder, shortened to the room there is: as part
+        # of the label above, a deep folder widened the whole window.
+        self._diff_dir_label = ElidedLabel()
         self._side_by_side_cb = QCheckBox(tr("Side by side"))
         self._side_by_side_cb.toggled.connect(self._on_side_by_side_toggled)
         clear_text = tr("Clear")
@@ -791,7 +873,8 @@ class MainWindow(
         bar_layout = QHBoxLayout(self._diff_bar)
         bar_layout.setContentsMargins(8, 2, 8, 2)
         bar_layout.addWidget(legend)
-        bar_layout.addWidget(self._diff_path_label, 1)
+        bar_layout.addWidget(self._diff_path_label)
+        bar_layout.addWidget(self._diff_dir_label, 1)
         bar_layout.addWidget(self._side_by_side_cb)
         bar_layout.addWidget(clear_btn)
         self._diff_bar.hide()

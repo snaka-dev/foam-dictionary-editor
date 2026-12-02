@@ -1618,6 +1618,7 @@
         },
         {
           "do": "click",
+          "in": "_function_object_dialog",
           "item": "probes",
           "then": 5500,
           "beat": "a probe at the centre",
@@ -1625,6 +1626,7 @@
         },
         {
           "do": "click",
+          "in": "_function_object_dialog",
           "field": "probeLocations",
           "then": 500,
           "beat": "a row along the floor"
@@ -1643,6 +1645,7 @@
         },
         {
           "do": "click",
+          "in": "_function_object_dialog",
           "field": "fields",
           "then": 400,
           "beat": "which fields"
@@ -1661,6 +1664,7 @@
         },
         {
           "do": "click",
+          "in": "_function_object_dialog",
           "button": "Add",
           "then": 5000,
           "beat": "added",
@@ -2781,6 +2785,581 @@
           "do": "wait",
           "ms": 2000,
           "beat": "done"
+        }
+      ]
+    },
+    "damBreak-lesson-recording": {
+      "note": "Movie 17: teaching from your own work — record a session, tidy it in Review Steps, and write a FoDE guide and a plain OpenFOAM guide.",
+      "theme": "light",
+      "case_source": "{repo}/tutorials/damBreak",
+      "workdir": "{work}/damBreak",
+      "clean": [
+        "{work}/guide"
+      ],
+      "case_prepare": [
+        "mkdir -p ../guide"
+      ],
+      "terminal_prelude": [
+        "source /usr/lib/openfoam/openfoam2606/etc/bashrc",
+        "clear"
+      ],
+      "state": {
+        "block_mesh_visible": true,
+        "side_by_side": false,
+        "upper_tab": "Tree",
+        "current_file": "system/controlDict",
+        "splitter_sizes": {
+          "main": [
+            230,
+            1050
+          ],
+          "right": [
+            500,
+            270
+          ],
+          "right_upper": [
+            1050,
+            0,
+            0
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "wait",
+          "ms": 4500,
+          "beat": "the case",
+          "say": "damBreak, open in FoDE. Suppose you want to teach it: every step a student should take, written down, with pictures."
+        },
+        {
+          "do": "click",
+          "menu": "Case",
+          "then": 700,
+          "beat": "Start"
+        },
+        {
+          "do": "click",
+          "menu_item": "Lesson Recording",
+          "then": 700
+        },
+        {
+          "do": "click",
+          "menu_item": "Start…",
+          "then": 4500,
+          "say": "Lesson Recording writes that guide from your own work. Start asks one thing: the folder your cases live in, which the guide will write as a variable, never as your own path."
+        },
+        {
+          "do": "click",
+          "button": "OK",
+          "then": 2500,
+          "beat": "recording",
+          "say": "From now on FoDE records what you do. The REC badge says so."
+        },
+        {
+          "do": "click",
+          "file": "system/controlDict",
+          "then": 1500,
+          "beat": "endTime"
+        },
+        {
+          "do": "click",
+          "tree": [
+            "endTime"
+          ],
+          "col": 2,
+          "double": true,
+          "then": 600
+        },
+        {
+          "do": "key",
+          "keys": "ctrl+a",
+          "then": 200
+        },
+        {
+          "do": "type",
+          "text": "0.5",
+          "delay": 80,
+          "then": 300
+        },
+        {
+          "do": "key",
+          "keys": "Return",
+          "then": 800
+        },
+        {
+          "do": "click",
+          "button": "Save File",
+          "then": 2500,
+          "say": "Change endTime and save. That is a step."
+        },
+        {
+          "do": "click",
+          "tree": [
+            "deltaT"
+          ],
+          "col": 2,
+          "double": true,
+          "then": 600,
+          "beat": "a slip"
+        },
+        {
+          "do": "key",
+          "keys": "ctrl+a",
+          "then": 200
+        },
+        {
+          "do": "type",
+          "text": "0.1",
+          "delay": 80,
+          "then": 300
+        },
+        {
+          "do": "key",
+          "keys": "Return",
+          "then": 600
+        },
+        {
+          "do": "click",
+          "button": "Save File",
+          "then": 2500,
+          "say": "A slip: deltaT set far too large, and saved."
+        },
+        {
+          "do": "click",
+          "tree": [
+            "deltaT"
+          ],
+          "col": 2,
+          "double": true,
+          "then": 600
+        },
+        {
+          "do": "key",
+          "keys": "ctrl+a",
+          "then": 200
+        },
+        {
+          "do": "type",
+          "text": "0.0005",
+          "delay": 80,
+          "then": 300
+        },
+        {
+          "do": "key",
+          "keys": "Return",
+          "then": 600
+        },
+        {
+          "do": "click",
+          "button": "Save File",
+          "then": 2500,
+          "say": "Corrected, and saved again. Both saves are in the recording."
+        },
+        {
+          "do": "click",
+          "menu": "Tools",
+          "then": 800,
+          "beat": "blockMesh"
+        },
+        {
+          "do": "click",
+          "menu_item": "Run blockMesh…",
+          "then": 1500
+        },
+        {
+          "do": "click",
+          "button": "Run",
+          "then": 4000,
+          "say": "Commands FoDE runs are recorded with their results."
+        },
+        {
+          "do": "click",
+          "menu": "Tools",
+          "then": 800,
+          "beat": "setFields"
+        },
+        {
+          "do": "click",
+          "menu_item": "Run setFields…",
+          "then": 1500
+        },
+        {
+          "do": "click",
+          "button": "Run",
+          "then": 4000,
+          "say": "setFields too. The guide will list the files it changed."
+        },
+        {
+          "do": "click",
+          "file": "system/setFieldsDict",
+          "then": 1200,
+          "beat": "a note"
+        },
+        {
+          "do": "click",
+          "tab": "BlockMesh",
+          "then": 2500
+        },
+        {
+          "do": "click",
+          "menu": "Case",
+          "then": 700
+        },
+        {
+          "do": "click",
+          "menu_item": "Lesson Recording",
+          "then": 700
+        },
+        {
+          "do": "click",
+          "menu_item": "Add Note…",
+          "then": 1200
+        },
+        {
+          "do": "type",
+          "text": "The water column sits in the left corner of the tank.",
+          "delay": 40,
+          "then": 600,
+          "say": "A note in your own words, with a picture of the 3-D view if you want one."
+        },
+        {
+          "do": "click",
+          "button": "3-D view",
+          "then": 800
+        },
+        {
+          "do": "click",
+          "button": "OK",
+          "then": 2000
+        },
+        {
+          "do": "click",
+          "menu": "Case",
+          "then": 700,
+          "beat": "stop"
+        },
+        {
+          "do": "click",
+          "menu_item": "Lesson Recording",
+          "then": 700
+        },
+        {
+          "do": "click",
+          "menu_item": "Stop",
+          "then": 2500,
+          "say": "Stop when you are done."
+        },
+        {
+          "do": "click",
+          "menu": "Case",
+          "then": 700,
+          "beat": "review"
+        },
+        {
+          "do": "click",
+          "menu_item": "Lesson Recording",
+          "then": 700
+        },
+        {
+          "do": "click",
+          "menu_item": "Review Steps…",
+          "then": 1200
+        },
+        {
+          "do": "place",
+          "rect": [
+            40,
+            20,
+            1200,
+            760
+          ],
+          "then": 5500,
+          "say": "Stop, then Review Steps: the recording on the left, each step on the right as the guide will show it."
+        },
+        {
+          "do": "click",
+          "item": "Step 2: Edit system/controlDict",
+          "in": "_lesson_review_dialog",
+          "then": 2000,
+          "beat": "merge",
+          "say": "Here is the slip."
+        },
+        {
+          "do": "click",
+          "button": "Merge with Next Edit",
+          "in": "_lesson_review_dialog",
+          "then": 4500,
+          "say": "Merge it with the correction: the student sees one change, from 0.001 to 0.0005, and never the mistake."
+        },
+        {
+          "do": "click",
+          "item": "Step 1: Edit system/controlDict",
+          "in": "_lesson_review_dialog",
+          "then": 1200,
+          "beat": "heading and comment"
+        },
+        {
+          "do": "click",
+          "widget": "_lesson_review_dialog.title_edit",
+          "then": 400
+        },
+        {
+          "do": "type",
+          "text": "Run for half a second",
+          "delay": 45,
+          "then": 600
+        },
+        {
+          "do": "click",
+          "widget": "_lesson_review_dialog.comment_edit",
+          "then": 400
+        },
+        {
+          "do": "type",
+          "text": "Half a second is enough to see the column collapse.",
+          "delay": 35,
+          "then": 2500,
+          "say": "Give a step your own heading, and a comment of your own after it."
+        },
+        {
+          "do": "click",
+          "button": "Undo",
+          "in": "_lesson_review_dialog",
+          "then": 1800,
+          "beat": "undo",
+          "say": "Undo and Redo, as you would expect."
+        },
+        {
+          "do": "click",
+          "button": "Redo",
+          "in": "_lesson_review_dialog",
+          "then": 2000
+        },
+        {
+          "do": "click",
+          "widget": "_lesson_review_dialog.style_combo",
+          "then": 600,
+          "beat": "plain guide"
+        },
+        {
+          "do": "key",
+          "keys": "Down",
+          "then": 200
+        },
+        {
+          "do": "key",
+          "keys": "Return",
+          "then": 800
+        },
+        {
+          "do": "click",
+          "item": "Step 3: Run blockMesh",
+          "in": "_lesson_review_dialog",
+          "then": 4500,
+          "say": "The same steps as a plain OpenFOAM guide, for students who do not use FoDE: files and commands only."
+        },
+        {
+          "do": "click",
+          "button": "Generate Guide…",
+          "in": "_lesson_review_dialog",
+          "then": 1500,
+          "beat": "generate"
+        },
+        {
+          "do": "click",
+          "button": "Both",
+          "then": 1500,
+          "say": "Generate Guide writes both kinds, with their pictures."
+        },
+        {
+          "do": "type",
+          "text": "{work}/guide",
+          "delay": 30,
+          "then": 500
+        },
+        {
+          "do": "key",
+          "keys": "Return",
+          "then": 1500
+        },
+        {
+          "do": "click",
+          "button": "Close",
+          "then": 1200
+        },
+        {
+          "do": "click",
+          "button": "Close",
+          "in": "_lesson_review_dialog",
+          "then": 1500,
+          "beat": "the files"
+        },
+        {
+          "do": "click",
+          "tab": "Terminal",
+          "then": 800
+        },
+        {
+          "do": "click",
+          "widget": "terminal_panel._widget._input",
+          "then": 400
+        },
+        {
+          "do": "type",
+          "text": "ls ../guide",
+          "delay": 45,
+          "then": 300
+        },
+        {
+          "do": "key",
+          "keys": "Return",
+          "then": 5000,
+          "say": "guide.md and guide-openfoam.md, ready for your students."
+        },
+        {
+          "do": "wait",
+          "ms": 1500,
+          "beat": "done"
+        }
+      ]
+    },
+    "floatingBody-related-cases": {
+      "note": "Movie 18: an overset set-up is two cases — the strip that names the other one, one click across, and a copy that takes both.",
+      "theme": "light",
+      "case_source": "{repo}/tutorials/floatingBody/background",
+      "workdir": "{work}/floatingBody/background",
+      "copy_also": [
+        {
+          "source": "{repo}/tutorials/floatingBody",
+          "into": "{work}/floatingBody"
+        }
+      ],
+      "clean": [
+        "{work}/floatingBody_copy"
+      ],
+      "browse_dir": "{work}/floatingBody",
+      "state": {
+        "block_mesh_visible": true,
+        "side_by_side": false,
+        "left_tab": "Files",
+        "current_file": "system/controlDict",
+        "splitter_sizes": {
+          "main": [
+            270,
+            1010
+          ],
+          "right": [
+            520,
+            250
+          ],
+          "right_upper": [
+            1010,
+            0,
+            0
+          ]
+        }
+      },
+      "steps": [
+        {
+          "do": "wait",
+          "ms": 7000,
+          "beat": "two cases, one set-up",
+          "say": "An overset simulation is rarely one case. This is the background case: it holds the fields, the solver settings and the run. And above the file list, FoDE already names the case that goes with it."
+        },
+        {
+          "do": "click",
+          "file": "Allrun.pre",
+          "then": 1200,
+          "beat": "the case's own script"
+        },
+        {
+          "do": "scroll",
+          "widget": "editor_panel",
+          "direction": "down",
+          "amount": 2,
+          "then": 7500,
+          "beat": "where the relation comes from",
+          "say": "Nothing was set up for that. The relation is a line of the case's own script: mergeMeshes takes in the mesh that the other case builds. FoDE reads that line, so there is nothing to declare and nothing to keep in step."
+        },
+        {
+          "do": "click",
+          "widget": "related_cases_bar._buttons.0",
+          "then": 6000,
+          "beat": "one click across",
+          "say": "So the other case is one click away. It opens like any case, and from here the strip points back, to the main case."
+        },
+        {
+          "do": "click",
+          "tab": "BlockMesh",
+          "then": 7500,
+          "beat": "its mesh",
+          "say": "This one holds no fields at all. It only builds a mesh. And around its block, FoDE outlines the background mesh it will be merged into, so you can see where it sits."
+        },
+        {
+          "do": "click",
+          "tab": "Cases",
+          "then": 5000,
+          "beat": "marked in the list too",
+          "say": "In the Cases tab the related case carries the same mark, so it is easy to find among its neighbours."
+        },
+        {
+          "do": "click",
+          "widget": "related_cases_bar._buttons.0",
+          "then": 2500,
+          "beat": "and back"
+        },
+        {
+          "do": "click",
+          "tab": "Files",
+          "then": 1200
+        },
+        {
+          "do": "click",
+          "menu": "Case",
+          "then": 900,
+          "beat": "the Case menu"
+        },
+        {
+          "do": "click",
+          "menu_item": "Duplicate Case…",
+          "then": 7500,
+          "beat": "a copy that still works",
+          "say": "Copying is where a set-up like this usually breaks. A copy of the background case alone still looks for the other case beside it, and finds nothing. So FoDE asks, and suggests the whole group."
+        },
+        {
+          "do": "click",
+          "button": "Duplicate the Whole Group",
+          "then": 3500,
+          "beat": "one new folder",
+          "say": "Both cases go into one new folder."
+        },
+        {
+          "do": "click",
+          "button": "OK",
+          "then": 2200,
+          "beat": "copy it"
+        },
+        {
+          "do": "click",
+          "button": "Yes",
+          "then": 4500,
+          "beat": "the copy finds its donor",
+          "say": "The copy opens, and its strip names its own mesh case: the copy beside it, not the original."
+        },
+        {
+          "do": "click",
+          "file": "Allrun.pre",
+          "then": 1200,
+          "beat": "the copy's script"
+        },
+        {
+          "do": "scroll",
+          "widget": "editor_panel",
+          "direction": "down",
+          "amount": 2,
+          "then": 6500,
+          "beat": "the same line, still good",
+          "say": "The script is the copy's own, and the same line still leads to a case that is there. The set-up works where it landed."
         }
       ]
     }

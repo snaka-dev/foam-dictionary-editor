@@ -35,6 +35,7 @@ from ui.dialogs.add_files_dialog import AddFilesDialog
 from ui.dialogs.clean_backups_dialog import CleanBackupsDialog
 from ui.dialogs.manage_extra_files_dialog import ManageExtraFilesDialog
 from ui.layout_constants import STATUS_NORMAL, STATUS_SHORT, STATUS_WARNING
+from ui.mixins._ui_ops import CHOICE_CANCEL
 from ui.panels.file_list_panel import display_file_name, group_display_name
 
 if TYPE_CHECKING:
@@ -89,16 +90,16 @@ class _FileManagementOpsMixin(_Base):
             return
 
         try:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            write_foam_file(target, _foamfile_template(group, target.name), exclusive=True)
+            with self._lesson_action(
+                "file_op", {"op": "create", "files": [str(Path(group) / target.name)]}
+            ):
+                target.parent.mkdir(parents=True, exist_ok=True)
+                write_foam_file(target, _foamfile_template(group, target.name), exclusive=True)
         except OSError as e:
             self._error(tr("Create File Error"), tr("Could not create file:\n{e}").format(e=e))
             return
 
-        if not self._is_auto_scan_group(group) and self.state.case_files_config:
-            self.state.case_files_config.add_file(str(Path(group) / target.name))
-            self.state.case_files_config.save()
-
+        self._list_new_file(target)
         self._reload_file_list()
         created_rel = str(Path(group) / target.name)  # normalizes './x' to 'x' for case root
         self.statusBar().showMessage(tr("Created: {name}").format(name=created_rel), STATUS_SHORT)
@@ -157,6 +158,14 @@ class _FileManagementOpsMixin(_Base):
         """
         if not self._is_read_only(path):
             return False
+        if path in self.state.binary_files:
+            self.statusBar().showMessage(
+                tr("Read-only file — binary data cannot be edited as text: {name}").format(
+                    name=Path(path).name
+                ),
+                STATUS_WARNING,
+            )
+            return True
         self.statusBar().showMessage(
             tr("Read-only file — outside the case directory: {name}").format(
                 name=Path(path).name
@@ -210,9 +219,12 @@ class _FileManagementOpsMixin(_Base):
         if self._create_refused(backup_path):
             return False
 
+        # The open file's buffer is as old as its last switch or save: what
+        # the editor holds now is what "includes unsaved edits" promises.
+        self._save_current_buffer()
         if path in self.state.file_buffers:
             content = self.state.file_buffers[path]
-            has_unsaved = self.state.file_dirty.get(path, False)
+            has_unsaved = self._is_dirty(path)
         else:
             try:
                 content = read_foam_file(p)
@@ -222,10 +234,13 @@ class _FileManagementOpsMixin(_Base):
             has_unsaved = False
 
         try:
-            # Same format as the source, so renaming the backup back restores it.
-            write_foam_file(
-                backup_path, content, compress=p.name.endswith(".gz"), exclusive=True
-            )
+            with self._lesson_action(
+                "file_op", {"op": "backup", "files": [self._lesson_rel(backup_path)]}
+            ):
+                # Same format as the source, so renaming the backup back restores it.
+                write_foam_file(
+                    backup_path, content, compress=p.name.endswith(".gz"), exclusive=True, like=p
+                )
         except Exception as e:
             self._error(tr("Backup Error"), tr("Could not write backup:\n{e}").format(e=e))
             return False
@@ -328,12 +343,36 @@ class _FileManagementOpsMixin(_Base):
             STATUS_NORMAL,
         )
 
-    def _on_remove_extra_file(self, abs_path: str) -> None:
-        rel = self._case_relative(abs_path)
-        if not self.state.case_files_config or rel is None:
+    def _list_new_file(self, path: str | Path) -> None:
+        """Keep a file FoDE has just made in the file list.
+
+        Recorded as an extra file of the case, unless a listing rule finds it
+        anyway: a name the list always shows, or a folder that is listed whole.
+        """
+        config = self.state.case_files_config
+        rel = self._case_relative(path)
+        if config is None or rel is None or rel in TARGET_FILES:
             return
-        self.state.case_files_config.remove_file(rel)
-        self.state.case_files_config.save()
+        parent = Path(rel).parent
+        if self._is_auto_scan_group(str(parent) if parent.parts else ""):
+            return
+        config.add_file(rel)
+        config.save()
+
+    def _unlist_file(self, path: str, *, save: bool = True) -> None:
+        """Take *path* out of the case's extra files, if it is one."""
+        config = self.state.case_files_config
+        rel = self._case_relative(path)
+        if config is None or rel is None:
+            return
+        config.remove_file(rel)
+        if save:
+            config.save()
+
+    def _on_remove_extra_file(self, abs_path: str) -> None:
+        if not self.state.case_files_config or self._case_relative(abs_path) is None:
+            return
+        self._unlist_file(abs_path)
         self._reload_file_list()
         self.statusBar().showMessage(
             tr("Removed from extra files: {name}").format(name=display_file_name(abs_path)),
@@ -343,31 +382,24 @@ class _FileManagementOpsMixin(_Base):
     def _on_delete_file_requested(self, path: str) -> None:
         if self._read_only_refused(path):
             return
-        is_dirty = self.state.file_dirty.get(path, False) or (
-            path == self.state.current_file and self.state.text_dirty
-        )
+        is_dirty = self._is_dirty(path)
 
-        msg = QMessageBox(self)
-        msg.setIcon(QMessageBox.Icon.Warning)
-        msg.setWindowTitle(tr("Delete File"))
-        msg.setText(tr("Delete <b>{name}</b> from disk?").format(name=display_file_name(path)))
         info = tr("This action cannot be undone.")
         if is_dirty:
             info = tr("This file has unsaved changes.\nThis action cannot be undone.")
-        msg.setInformativeText(info)
-
-        backup_btn = msg.addButton(tr("Backup && Delete"), QMessageBox.ButtonRole.ActionRole)
-        msg.addButton(tr("Delete"), QMessageBox.ButtonRole.DestructiveRole)
-        cancel_btn = msg.addButton(QMessageBox.StandardButton.Cancel)
-        msg.setDefaultButton(cancel_btn)
-        msg.setEscapeButton(cancel_btn)
-
-        msg.exec()
-        clicked = msg.clickedButton()
-        if clicked is None or clicked is cancel_btn:
+        choice = self._choose(
+            tr("Delete File"),
+            tr("Delete <b>{name}</b> from disk?").format(name=display_file_name(path)),
+            [
+                ("backup", tr("Backup && Delete"), QMessageBox.ButtonRole.ActionRole),
+                ("delete", tr("Delete"), QMessageBox.ButtonRole.DestructiveRole),
+            ],
+            icon=QMessageBox.Icon.Warning, informative=info, default=CHOICE_CANCEL,
+        )
+        if choice is None:
             return
 
-        if clicked is backup_btn:
+        if choice == "backup":
             if not self._create_backup(path):
                 return
 
@@ -381,20 +413,14 @@ class _FileManagementOpsMixin(_Base):
             )
             return
         try:
-            os.unlink(path)  # the entry itself: a symlink goes, never its target
+            with self._lesson_action("file_op", {"op": "delete", "files": [self._lesson_rel(path)]}):
+                os.unlink(path)  # the entry itself: a symlink goes, never its target
         except OSError as e:
             self._error(tr("Delete Error"), tr("Could not delete file:\n{e}").format(e=e))
             return
 
-        rel = self._case_relative(path)
-        if self.state.case_files_config and rel is not None:
-            self.state.case_files_config.remove_file(rel)
-            self.state.case_files_config.save()
-
-        if path == self.state.current_file:
-            self._clear_current_file()
-
-        self._purge_file_caches(path)
+        self._unlist_file(path)
+        self._forget_file(path)
         self._reload_file_list()
         self._reload_boundary_panel()
         self.statusBar().showMessage(
@@ -414,20 +440,31 @@ class _FileManagementOpsMixin(_Base):
         if dest is None:
             return
 
-        if self.state.file_dirty.get(path, False):
-            msg = QMessageBox(self)
-            msg.setWindowTitle(tr("Unsaved Changes"))
-            msg.setText(tr("{name} has unsaved changes.").format(name=display_file_name(path)))
-            msg.setInformativeText(tr("How would you like to duplicate this file?"))
-            save_btn = msg.addButton(tr("Save and Duplicate"), QMessageBox.ButtonRole.AcceptRole)
-            msg.addButton(tr("Duplicate with Unsaved Changes"), QMessageBox.ButtonRole.ActionRole)
-            msg.addButton(QMessageBox.StandardButton.Cancel)
-            msg.exec()
-            clicked = msg.clickedButton()
-            if clicked is None or msg.buttonRole(clicked) == QMessageBox.ButtonRole.RejectRole:
+        self._save_current_buffer()  # the open file's buffer may be behind the editor
+        if self._is_dirty(path):
+            choice = self._choose(
+                tr("Unsaved Changes"),
+                tr("{name} has unsaved changes.").format(name=display_file_name(path)),
+                [
+                    ("save", tr("Save and Duplicate"), QMessageBox.ButtonRole.AcceptRole),
+                    (
+                        "unsaved", tr("Duplicate with Unsaved Changes"),
+                        QMessageBox.ButtonRole.ActionRole,
+                    ),
+                ],
+                icon=QMessageBox.Icon.NoIcon,
+                informative=tr("How would you like to duplicate this file?"),
+            )
+            if choice is None:
                 return
-            if clicked == save_btn:
-                self.save_file()
+            if choice == "save":
+                # save_file saves the file on screen, which need not be this one.
+                if path == self.state.current_file:
+                    self.save_file()
+                else:
+                    self._save_buffered_file(path)
+                if self._is_dirty(path):
+                    return  # refused or failed, and said so: nothing is duplicated
 
         content = self.state.file_buffers.get(path)
         if content is None:
@@ -442,18 +479,15 @@ class _FileManagementOpsMixin(_Base):
         if self._create_refused(dest):
             return
         try:
-            write_foam_file(dest, content, exclusive=True)
+            with self._lesson_action(
+                "file_op", {"op": "duplicate", "files": [self._lesson_rel(dest)]}
+            ):
+                write_foam_file(dest, content, exclusive=True, like=p)
         except OSError as e:
             self._error(tr("Duplicate Error"), tr("Could not write file:\n{e}").format(e=e))
             return
 
-        rel_str = self._case_relative(dest)
-        if self.state.case_files_config and rel_str is not None:
-            group = str(Path(rel_str).parent) if Path(rel_str).parent.parts else ""
-            if not self._is_auto_scan_group(group):
-                self.state.case_files_config.add_file(rel_str)
-                self.state.case_files_config.save()
-
+        self._list_new_file(dest)
         self._reload_file_list()
         self.statusBar().showMessage(
             tr("Duplicated: {src} → {dst}").format(src=p.name, dst=dest.name), STATUS_SHORT
@@ -536,23 +570,23 @@ class _FileManagementOpsMixin(_Base):
                         STATUS_WARNING,
                     )
                     return
-                _replace_link_with_copy(dest, Path(target))
+                with self._lesson_action(
+                    "file_op", {"op": "copy_into_case", "files": [self._lesson_rel(dest)]}
+                ):
+                    _replace_link_with_copy(dest, Path(target))
             else:
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                _copy_exclusive(src, dest)
+                with self._lesson_action(
+                    "file_op", {"op": "copy_into_case", "files": [self._lesson_rel(dest)]}
+                ):
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    _copy_exclusive(src, dest)
         except OSError as e:
             self._error(tr("Copy Error"), tr("Could not copy file:\n{e}").format(e=e))
             return
 
         # Register explicitly: the include scan would re-surface the copy, but
         # only for as long as the directive still points at it.
-        if self.state.case_files_config:
-            rel = dest.relative_to(Path(case_dir))
-            group = str(rel.parent) if rel.parent.parts else ""
-            if not self._is_auto_scan_group(group) and str(rel) not in TARGET_FILES:
-                self.state.case_files_config.add_file(str(rel))
-                self.state.case_files_config.save()
-
+        self._list_new_file(dest)
         self._reload_file_list()
         self.statusBar().showMessage(
             tr("Copied into case: {name}").format(name=str(dest.relative_to(Path(case_dir)))),
@@ -570,7 +604,7 @@ class _FileManagementOpsMixin(_Base):
         source = self.state.current_file
         if not case_dir or not source:
             return None
-        text = self.state.file_buffers.get(source)
+        text = self._current_text(source, fallback=False)
         if text is None:
             return None
         for line in text.splitlines():
@@ -606,8 +640,11 @@ class _FileManagementOpsMixin(_Base):
             )
             return
         try:
-            # Links stay links: their targets' contents are not copied in.
-            shutil.copytree(str(src_path), str(dst_path), symlinks=True)
+            with self._lesson_action(
+                "file_op", {"op": "duplicate_dir", "files": [dst.rstrip("/") + "/"]}
+            ):
+                # Links stay links: their targets' contents are not copied in.
+                shutil.copytree(str(src_path), str(dst_path), symlinks=True)
         except Exception as e:
             self._error(
                 tr("Duplicate Error"),
@@ -653,12 +690,13 @@ class _FileManagementOpsMixin(_Base):
 
         affected = [p for p in list(self.state.file_buffers) if Path(p).is_relative_to(dir_path)]
         for path in affected:
-            if path == self.state.current_file:
-                self._clear_current_file()
-            self._purge_file_caches(path)
+            self._forget_file(path)
 
         try:
-            shutil.rmtree(str(dir_path))
+            with self._lesson_action(
+                "file_op", {"op": "delete_dir", "files": [group.rstrip("/") + "/"]}
+            ):
+                shutil.rmtree(str(dir_path))
         except OSError as e:
             self._error(tr("Delete Error"), tr("Could not delete directory:\n{e}").format(e=e))
             return
@@ -683,23 +721,22 @@ class _FileManagementOpsMixin(_Base):
         errors: list[str] = []
         deleted_count = 0
         case_dir = self.state.current_case_dir
-        for path in paths:
-            if not removable(path, case_dir):
-                errors.append(f"{Path(path).name}: " + tr("not inside the case directory"))
-                continue
-            try:
-                os.unlink(path)
-                deleted_count += 1
-            except OSError as e:
-                errors.append(f"{Path(path).name}: {e}")
+        with self._lesson_action(
+            "file_op", {"op": "clean_backups", "files": [self._lesson_rel(p) for p in paths]}
+        ):
+            for path in paths:
+                if not removable(path, case_dir):
+                    errors.append(f"{Path(path).name}: " + tr("not inside the case directory"))
+                    continue
+                try:
+                    os.unlink(path)
+                    deleted_count += 1
+                except OSError as e:
+                    errors.append(f"{Path(path).name}: {e}")
 
         for path in paths:
-            self._purge_file_caches(path)
-            rel = self._case_relative(path)
-            if self.state.case_files_config and rel is not None:
-                self.state.case_files_config.remove_file(rel)
-            if path == self.state.current_file:
-                self._clear_current_file()
+            self._unlist_file(path, save=False)
+            self._forget_file(path)
 
         if self.state.case_files_config:
             self.state.case_files_config.save()

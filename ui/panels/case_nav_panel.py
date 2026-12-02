@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSizePolicy,
     QTreeView,
     QVBoxLayout,
     QWidget,
@@ -46,6 +47,13 @@ class CaseNavPanel(QWidget):
 
         self._path_label = QLabel()
         self._path_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        # The text is elided to the label's own width, and a QLabel's minimum
+        # width is its text's: while the tab is hidden that width is Qt's
+        # default (~640 px), so the "elided" path set a ~600 px minimum, and the
+        # first layout pass that reached the hidden tab (a QWidget.grab() of a
+        # sibling, say) widened the whole window. Ignored: the layout decides.
+        self._path_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self._path_label.setMinimumWidth(1)
 
         self._browse_btn = QPushButton(tr("Browse…"))
         self._browse_btn.setToolTip(tr("Open the full Case Browser window"))

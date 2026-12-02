@@ -304,6 +304,25 @@ def test_allrun_quotes_and_marks(case: Path):
     assert "runApplication interFoam    # suggested: no log found\n" in text
 
 
+def test_a_log_header_word_is_never_left_for_the_shell_to_expand(case: Path):
+    """A log is a file in the case: its Exec line and its name are text the
+    case's author chose, and a word starting with ``$`` used to go into the
+    new Allrun unquoted, the log-name suffix always."""
+    write_log(case, "log.blockMesh", "blockMesh -dict $(touch x)", time="10:00:00")
+    write_log(case, "log.checkMesh.a;b", "checkMesh", time="10:00:01")
+    p = ac.propose(str(case))
+    steps = [replace(s, checked=True) for s in p.steps]
+    text = ac.render_allrun(steps, p)
+    assert "runApplication blockMesh -dict '$(touch x)'\n" in text
+    assert "runApplication -s 'a;b' checkMesh" in text
+
+
+def test_a_typed_row_keeps_its_variable_but_not_a_substitution():
+    row = ac.user_row("blockMesh -dict $dict -region '$(id)'")
+    assert row is not None
+    assert ac.step_line(row) == "runApplication blockMesh -dict $dict -region '$(id)'"
+
+
 @pytest.mark.skipif(shutil.which("sh") is None, reason="needs sh")
 def test_scripts_are_valid_shell(case: Path):
     _zero_orig_case(case)

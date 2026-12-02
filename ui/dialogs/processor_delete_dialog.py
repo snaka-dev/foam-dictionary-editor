@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from i18n import tr
-from ui.label_fit import fit_wrapped_labels
+from ui.label_fit import fit_dialog
 
 
 class ProcessorDeleteDialog(QDialog):
@@ -90,6 +90,4 @@ class ProcessorDeleteDialog(QDialog):
         # The text changes when an option is toggled, so the label's minimum
         # is reset before fitting rather than only ever raised.
         self._label.setMinimumHeight(0)
-        fit_wrapped_labels(self)
-        self._layout.activate()
-        self.resize(self.width(), self.sizeHint().height())
+        fit_dialog(self)

@@ -370,3 +370,125 @@ def test_xterm_reads_a_command_typed_behind_a_stopped_tail(qapp, shell_cwd):
         assert _wait_for(qapp, lambda: (shell_cwd / "marker").exists())
     finally:
         backend.stop()
+
+
+# ── what may be typed into the shell, and where a command runs ───────────────
+
+class TestTypable:
+    @pytest.mark.parametrize(
+        "line", ["cd /home/u/case", "cd '/home/u/my case'", "cd '/home/u/ケース'", "a | tee log.x"]
+    )
+    def test_ordinary_lines(self, line):
+        from ui.widgets._xterm_widget import typable
+
+        assert typable(line)
+
+    @pytest.mark.parametrize(
+        "char", ["\x15", "\x1b", "\n", "\r", "\t", "\x03", "\x7f", "\x9b", "\udcff"]
+    )
+    def test_a_control_character_is_a_key_press_even_inside_quotes(self, char):
+        from ui.widgets._xterm_widget import typable
+
+        assert not typable(f"cd '/home/u/x{char}y'")
+
+
+@pytest.mark.skipif(not _XTERM_AVAILABLE, reason="needs QtWebEngine")
+class TestXtermWidgetRefusesWhatCannotBeTyped:
+    """The methods read only ``_backend``/``_bridge``, so a stand-in self does."""
+
+    class _Backend:
+        def __init__(self, running):
+            self.is_running = running
+            self.written: list[bytes] = []
+
+        def write(self, data):
+            self.written.append(data)
+
+    class _Bridge:
+        def __init__(self):
+            self.cwd = None
+            self.cmd = None
+
+        def set_pending_cwd(self, path):
+            self.cwd = path
+
+        def set_pending_cmd(self, cmd):
+            self.cmd = cmd
+
+    def _widget(self, running=True):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(_backend=self._Backend(running), _bridge=self._Bridge())
+
+    def test_a_path_with_a_control_character_is_never_typed(self):
+        from ui.widgets._xterm_widget import XtermTerminalWidget
+
+        w = self._widget()
+        assert XtermTerminalWidget.set_working_directory(w, "/tmp/x\x15echo hi #") is False
+        assert w._backend.written == []
+
+    def test_an_ordinary_path_is_typed_quoted(self):
+        from ui.widgets._xterm_widget import XtermTerminalWidget
+
+        w = self._widget()
+        assert XtermTerminalWidget.set_working_directory(w, "/tmp/my case") is True
+        assert w._backend.written == [b"cd '/tmp/my case'\n"]
+
+    def test_before_the_shell_starts_the_path_is_not_typed_at_all(self):
+        from ui.widgets._xterm_widget import XtermTerminalWidget
+
+        w = self._widget(running=False)
+        assert XtermTerminalWidget.set_working_directory(w, "/tmp/x\x15y") is True
+        assert w._bridge.cwd == "/tmp/x\x15y" and w._backend.written == []
+
+    def test_a_command_with_a_control_character_is_not_sent_or_queued(self):
+        from ui.widgets._xterm_widget import XtermTerminalWidget
+
+        for running in (True, False):
+            w = self._widget(running)
+            assert XtermTerminalWidget.run_command(w, "ls 'a\x1bb'") is False
+            assert w._backend.written == [] and w._bridge.cmd is None
+
+
+class TestEnsureDirectory:
+    class _Widget:
+        def __init__(self, accepts=True):
+            self.moved: list[str] = []
+            self.accepts = accepts
+
+        def set_working_directory(self, path):
+            self.moved.append(path)
+            return self.accepts
+
+    def _panel(self, monkeypatch, widget, pid):
+        from types import SimpleNamespace
+
+        panel = SimpleNamespace(_widget=widget, _cwd="", _shell_pid=lambda: pid)
+        panel.set_working_directory = lambda p: TerminalPanel.set_working_directory(panel, p)
+        return panel
+
+    @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="reads /proc")
+    def test_nothing_is_typed_when_the_shell_is_already_there(self, monkeypatch, tmp_path):
+        import os
+
+        monkeypatch.chdir(tmp_path)
+        widget = self._Widget()
+        panel = self._panel(monkeypatch, widget, os.getpid())
+        assert TerminalPanel.ensure_directory(panel, str(tmp_path)) is True
+        assert widget.moved == []
+
+    @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="reads /proc")
+    def test_a_shell_taken_elsewhere_is_brought_back(self, monkeypatch, tmp_path):
+        import os
+
+        (tmp_path / "case").mkdir()
+        monkeypatch.chdir(tmp_path)
+        widget = self._Widget()
+        panel = self._panel(monkeypatch, widget, os.getpid())
+        assert TerminalPanel.ensure_directory(panel, str(tmp_path / "case")) is True
+        assert widget.moved == [str(tmp_path / "case")]
+
+    def test_false_when_the_shell_cannot_be_moved(self, monkeypatch, tmp_path):
+        widget = self._Widget(accepts=False)
+        panel = self._panel(monkeypatch, widget, None)
+        assert TerminalPanel.ensure_directory(panel, str(tmp_path)) is False

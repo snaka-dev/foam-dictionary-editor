@@ -2,12 +2,13 @@
 # Copyright (C) 2025-2026 Shinji NAKAGAWA
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QModelIndex
 from PySide6.QtGui import QAction, QActionGroup
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QMessageBox, QWidget
 
 from app_config import get_app_config
 from app_config.defaults import UI_SCALE_CHOICES
@@ -26,13 +27,16 @@ if TYPE_CHECKING:
 else:
     _Base = object
 
+# ``_choose``'s *default* naming the Cancel (or Close) button rather than a choice.
+CHOICE_CANCEL = "\0cancel"
+
 
 class _UiOpsMixin(_Base):
     """Tree view helpers, label/title updates, and auxiliary dialog launchers."""
 
     # ── shared dialogs ────────────────────────────────────────────────────────
 
-    def _error(self, title: str, message: str) -> None:
+    def _error(self, title: str, message: str, parent: QWidget | None = None) -> None:
         """Show a modal error dialog.
 
         A thin wrapper, like :meth:`_confirm` beside it: the caller still builds the
@@ -41,16 +45,59 @@ class _UiOpsMixin(_Base):
         errors do not go raw while confirmations go through a helper, which was the state
         of it across four mixins and eighteen call sites.
         """
-        QMessageBox.critical(self, title, message)
+        QMessageBox.critical(parent or self, title, message)
 
-    def _confirm(self, title: str, message: str) -> bool:
-        """Show a Yes/No confirmation dialog defaulting to No."""
+    def _confirm(self, title: str, message: str, parent: QWidget | None = None) -> bool:
+        """Show a Yes/No confirmation dialog defaulting to No (over *parent*, else the window)."""
         reply = QMessageBox.question(
-            self, title, message,
+            parent or self, title, message,
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
         return reply == QMessageBox.StandardButton.Yes
+
+    def _choose(
+        self,
+        title: str,
+        text: str,
+        choices: Sequence[tuple[str, str, QMessageBox.ButtonRole]],
+        *,
+        icon: QMessageBox.Icon = QMessageBox.Icon.Question,
+        informative: str = "",
+        cancel: QMessageBox.StandardButton | None = QMessageBox.StandardButton.Cancel,
+        default: str | None = None,
+        parent: QWidget | None = None,
+    ) -> str | None:
+        """Ask with named buttons; the key of the one clicked, None for Cancel/Escape.
+
+        *choices* are ``(key, label, role)`` in the order they are added (the
+        style still orders them by role); *cancel* is the standard button added
+        after them (None for none -- then Escape, if it closes the box at all,
+        also gives None); *default* is a key or :data:`CHOICE_CANCEL`. Like
+        :meth:`_confirm`, the caller builds every label, so its ``tr()`` literals
+        stay where the i18n scans see them.
+        """
+        box = QMessageBox(parent or self)
+        box.setIcon(icon)
+        box.setWindowTitle(title)
+        box.setText(text)
+        if informative:
+            box.setInformativeText(informative)
+        buttons = [(key, box.addButton(label, role)) for key, label, role in choices]
+        cancel_button = box.addButton(cancel) if cancel is not None else None
+        if cancel_button is not None:
+            box.setEscapeButton(cancel_button)
+        if default == CHOICE_CANCEL:
+            if cancel_button is not None:
+                box.setDefaultButton(cancel_button)
+        elif default is not None:
+            box.setDefaultButton(next(b for key, b in buttons if key == default))
+        try:
+            box.exec()
+            clicked = box.clickedButton()
+        finally:
+            box.deleteLater()
+        return next((key for key, b in buttons if b is clicked), None)
 
     # ── help dialogs ──────────────────────────────────────────────────────────
 
@@ -243,10 +290,11 @@ class _UiOpsMixin(_Base):
             self.current_case_label.setToolTip(tr("No case opened"))
         self._update_foam_monitor_btn()
         self._update_tools_actions()
+        self._lesson_update_actions()
 
     def _update_file_label(self) -> None:
         if self.state.current_file:
-            dirty_mark = "*" if self.state.file_dirty.get(self.state.current_file, False) else ""
+            dirty_mark = "*" if self._is_dirty(self.state.current_file) else ""
             self.current_file_label.setText(f"{display_file_name(self.state.current_file)}{dirty_mark}")
             self.current_file_label.setToolTip(self.state.current_file)
         else:
@@ -258,10 +306,12 @@ class _UiOpsMixin(_Base):
         title = f"{tr('foam dictionary editor')}{mark}"
         if self._background_title:
             title += f" — {self._background_title}"
+        if self._lesson_title:
+            title += f" — {self._lesson_title}"
         self.setWindowTitle(title)
 
     def _update_sync_checkbox(self) -> None:
-        stale = self.state.current_file is not None and not self.state.source_lines_valid
+        stale = self.state.current_file is not None and self.state.source_spans is None
         if stale:
             self.editor_autoscroll_checkbox.setText(tr("Auto-scroll editor (stale)"))
             self.editor_autoscroll_checkbox.setStyleSheet(f"color: {colors().hint_text};")

@@ -125,3 +125,18 @@ class TestTheWholeWayThrough:
         outside = tmp_path.parent / "elsewhere"
         win._on_viewer_kind_requested(str(outside / "sample"), vd.SAMPLING)
         assert win.state.case_files_config.get_viewer_kinds() == {}
+
+
+def test_a_freshly_opened_case_hands_the_overrides_to_the_file_list(main_window, tmp_path):
+    """Only a reload passed them, so the tick was missing until the list was reloaded."""
+    (tmp_path / "system").mkdir()
+    (tmp_path / "system" / "mySample").write_text(SAMPLE, encoding="utf-8")
+    (tmp_path / ".foam-editor-files.json").write_text(
+        json.dumps({"viewer_kinds": {"system/mySample": vd.SAMPLING}}), encoding="utf-8"
+    )
+    got = []
+    panel = main_window.file_list_panel
+    original = panel.set_viewer_kind_overrides
+    panel.set_viewer_kind_overrides = lambda o: (got.append(dict(o)), original(o))
+    main_window._load_case_dir(str(tmp_path))
+    assert got and got[-1] == {str(tmp_path / "system" / "mySample"): vd.SAMPLING}

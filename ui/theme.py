@@ -365,6 +365,14 @@ def _fusion_light_palette() -> QPalette:
     p.setColor(QPalette.ColorRole.ToolTipText, QColor("#000000"))
     p.setColor(QPalette.ColorRole.Highlight, QColor("#2A6FB8"))
     p.setColor(QPalette.ColorRole.Link, QColor("#1A5FA8"))
+    # The one-argument setColor above writes every colour group, Disabled
+    # included, so without these a disabled button, menu item or label drew in
+    # the same black as an enabled one -- found by Movie 17's still of Review
+    # Steps. The dark palette below always had them.
+    for group in (QPalette.ColorGroup.Disabled,):
+        p.setColor(group, QPalette.ColorRole.WindowText, QColor("#8A8A8A"))
+        p.setColor(group, QPalette.ColorRole.Text, QColor("#8A8A8A"))
+        p.setColor(group, QPalette.ColorRole.ButtonText, QColor("#8A8A8A"))
     return p
 
 

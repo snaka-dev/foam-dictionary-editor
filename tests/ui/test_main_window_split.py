@@ -24,13 +24,19 @@ CASE_OPS_METHODS = [
     "open_from_library",
     "duplicate_from_library",
     "_duplicate_case_from",
+    "_duplicate_open_case",
+    "_duplicate_with_dialog",
+    "_run_duplicate_group",
     "_pick_case_from_library",
-    "_confirm_and_remove_existing_dir",
+    "_confirm_and_set_aside_existing_dir",
+    "_replacement_refused",
+    "_finish_replacement",
     "_destination_refused",
     "_copy_case",
     "_write_dirty_buffers_to",
     "_run_duplicate",
     "_confirm_open_dir",
+    "_open_case_dir",
     "_copy_visible_files",
     "save_as_new_case",
     "set_default_case_directory",
@@ -46,6 +52,7 @@ MENU_BAR_OPS_METHODS = [
     "_build_view_menu",
     "_build_tools_menu",
     "_build_help_menu",
+    "_build_lesson_menu",
 ]
 
 CASE_NAV_OPS_METHODS = [
@@ -61,9 +68,13 @@ CASE_NAV_OPS_METHODS = [
     "_refuse_case_nav",
     "_case_nav_relates_to_open_case",
     "_settle_open_case_for",
+    "_refused_for_background_run",
     "_trash_directory",
     "_run_case_nav_move",
     "_close_case",
+    "_update_case_group",
+    "_on_duplicate_case_group",
+    "_draw_related_meshes",
 ]
 
 FOAM_MONITOR_OPS_METHODS = [
@@ -96,6 +107,7 @@ TOOLS_OPS_METHODS = [
     "_on_clean_case_clicked",
     "_show_cached_dialog",
     "_on_view_log_summary_clicked",
+    "_show_log_summary",
     "_on_find_examples_clicked",
     "_on_example_compare_requested",
     "_on_example_duplicate_requested",
@@ -147,10 +159,15 @@ FILE_OPS_METHODS = [
     "load_selected_file",
     "save_file",
     "save_all_files",
+    "_write_buffer",
+    "_save_buffered_file",
+    "_push_file_list",
+    "_forget_case_state",
     "reset_file_list",
     "_on_add_time_dir",
     "_on_remove_extra_dir",
     "_purge_file_caches",
+    "_forget_file",
     "_is_auto_scan_group",
 ]
 
@@ -167,6 +184,8 @@ FILE_MGMT_OPS_METHODS = [
     "_on_manage_extra_files",
     "_on_viewer_kind_requested",
     "_on_remove_extra_file",
+    "_list_new_file",
+    "_unlist_file",
     "_on_delete_file_requested",
     "_on_duplicate_file_requested",
     "_on_copy_into_case_requested",
@@ -194,12 +213,10 @@ TREE_CRUD_OPS_METHODS = [
     "_apply_comparison_value",
     "_node_indent",
     "_mark_parent_modified",
-    "_is_commented_out_node",
 ]
 
 TREE_SYNC_OPS_METHODS = [
     "_sync_tree_to_editor_line",
-    "_find_deepest",
     "on_tree_selection",
     "_highlight_selected_block",
     "_on_value_apply",
@@ -366,6 +383,10 @@ FUNCTION_OBJECT_OPS_METHODS = [
     "_on_run_post_process_for_file",
     "_function_file_paths",
     "_on_add_function_object_clicked",
+    "_control_dict_unsaved",
+    "_function_object_can_add",
+    "_close_function_object_dialog",
+    "_on_function_object_finished",
     "_write_function_object",
     "_preview_function_object",
     "_clear_function_object_preview",
@@ -403,6 +424,56 @@ CASE_CHECK_OPS_METHODS = [
     "_refresh_case_check",
     "_case_check_solver_warnings",
 ]
+
+
+LESSON_OPS_METHODS = [
+    "_lesson_update_actions",
+    "_lesson_report",
+    "_lesson_try",
+    "_lesson_ask_existing",
+    "_lesson_stop",
+    "_lesson_before_write",
+    "_lesson_after_write",
+    "_lesson_record_command",
+    "_lesson_action",
+    "_lesson_close_action",
+    "_lesson_rel",
+    "_lesson_attach_artifact",
+    "_lesson_record_file_saved",
+    "_on_lesson_plot_file_saved",
+    "_lesson_view_image_saved",
+    "_lesson_ask_style",
+    "_lesson_take_tree_shot",
+    "_lesson_select_first_change",
+    "_lesson_take_view_shot",
+    "_lesson_take_tree_picture",
+    "_lesson_view_available",
+    "_lesson_tree_available",
+    "_lesson_record_view",
+    "_on_lesson_log_viewed",
+    "_lesson_confirm_leave",
+    "_lesson_begin_switch",
+    "_lesson_follow_move",
+    "_lesson_case_changing",
+    "_lesson_close_notice",
+    "_lesson_refusal_text",
+    "_lesson_show_result",
+    "_on_lesson_start",
+    "_on_lesson_add_note",
+    "_on_lesson_stop",
+    "_on_lesson_generate_guide",
+    "_on_lesson_review_steps",
+    "_lesson_generate_guide",
+    "_lesson_review_closed",
+    "_lesson_view_changed",
+    "_lesson_close_review",
+]
+
+
+def test_lesson_ops_owns_its_methods():
+    from ui.mixins._lesson_ops import _LessonOpsMixin
+    missing = [m for m in LESSON_OPS_METHODS if m not in _LessonOpsMixin.__dict__]
+    assert missing == [], f"_LessonOpsMixin is missing {missing}"
 
 
 def test_case_check_ops_owns_its_methods():
@@ -552,6 +623,9 @@ CORE_METHODS = [
 MODEL_OPS_METHODS = [
     "_save_current_buffer",
     "_after_model_edit",
+    "_warn_if_text_replaced",
+    "_show_tree_in_editor",
+    "_locate_tree_entries",
     "_update_viewer_panels",
     "_prime_viewer",
     "_viewer_kind_for",
@@ -566,6 +640,7 @@ MODEL_OPS_METHODS = [
     "_is_read_only",
     "_current_text",
     "_dirty_paths",
+    "_is_dirty",
     "_mark_dirty",
     "_mark_path_dirty",
     "_confirm_discard_if_needed",
@@ -574,6 +649,7 @@ MODEL_OPS_METHODS = [
 UI_OPS_METHODS = [
     "_error",
     "_confirm",
+    "_choose",
     "_build_radio_menu",
     "_build_language_menu",
     "_on_language_changed",
@@ -726,6 +802,7 @@ def test_all_mixin_methods_are_assigned_to_a_list():
         "BACKGROUND_RUN_OPS_METHODS": BACKGROUND_RUN_OPS_METHODS,
         "FUNCTION_OBJECT_OPS_METHODS": FUNCTION_OBJECT_OPS_METHODS,
         "CASE_CHECK_OPS_METHODS": CASE_CHECK_OPS_METHODS,
+        "LESSON_OPS_METHODS": LESSON_OPS_METHODS,
         "ALLRUN_OPS_METHODS": ALLRUN_OPS_METHODS,
         "PLOT_OPS_METHODS": PLOT_OPS_METHODS,
         "FILE_OPS_METHODS": FILE_OPS_METHODS,

@@ -129,6 +129,13 @@ _PLOT_RECIPE = (
 )
 
 
+# The Lesson Recording shots work in a fresh copy of the bundled damBreak, made
+# outside $HOME: the Start dialog prints the folder it will write as $CASES, and
+# Review Steps masks the path but the shot should not depend on that.
+_LESSON_DIR = Path("/tmp/fode-shots/lesson")
+_LESSON_SOURCE = ROOT / "tutorials" / "damBreak"
+
+
 @dataclass(frozen=True)
 class ShotContext:
     """What a shot may need from the capture machine."""
@@ -442,6 +449,117 @@ def _build_data_file_viewer(ctx: ShotContext):
     return DataFileViewer(str(ctx.plot_cases / _PLOT_CASE_NAMES[0] / _PLOT_PROBE_FILE))
 
 
+def _requires_lesson(ctx: ShotContext) -> None:
+    if not (_LESSON_SOURCE / "system" / "controlDict").is_file():
+        raise SystemExit(f"missing {_LESSON_SOURCE}: the bundled tutorials are not checked out")
+
+
+def _lesson_case() -> Path:
+    """A fresh copy of the bundled damBreak (a recording left by a previous run is gone)."""
+    import shutil
+
+    case = _LESSON_DIR / "damBreak"
+    if case.exists():
+        shutil.rmtree(case)
+    shutil.copytree(_LESSON_SOURCE, case)
+    return case
+
+
+def _build_lesson_start(ctx: ShotContext):
+    from ui.dialogs.lesson_start_dialog import LessonStartDialog
+
+    case = _lesson_case()
+    return LessonStartDialog(str(case), "CASES", str(case.parent))
+
+
+def _tree_picture(path: Path, text: str, key: str, out: str) -> None:
+    """The tree's picture of *text* with *key* selected, as a save would take it."""
+    from PySide6.QtWidgets import QTreeView
+
+    from foam.parser import OpenFoamParser
+    from model.tree_model import FoamTreeModel
+    from ui.window_state import index_for_key_path
+
+    model = FoamTreeModel(OpenFoamParser(text).parse())
+    view = QTreeView()
+    view.setModel(model)
+    view.resize(560, 420)
+    view.setColumnWidth(0, 180)
+    view.setColumnWidth(1, 90)
+    index = index_for_key_path(model, [key])
+    view.setCurrentIndex(index)
+    view.show()
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.processEvents()
+    view.viewport().grab().save(out, "PNG")
+    view.close()
+
+
+def _build_lesson_review(ctx: ShotContext):
+    """A short recording on damBreak, tidied: a slip merged away, a heading and a comment.
+
+    Recorded through the recorder's own API -- the same events the menus
+    produce -- so the window shows what a teacher who did that would see.
+    """
+    from services.lesson import (
+        LessonEdits,
+        LessonRecorder,
+        build_steps,
+        lesson_masker,
+        load_edits,
+        save_edits,
+    )
+    from ui.dialogs.lesson_review_dialog import LessonReviewDialog
+    from ui.lesson_text import LessonText
+
+    case = _lesson_case()
+    clock = iter(range(1_000_000, 2_000_000, 10))
+    rec = LessonRecorder.start(
+        str(case), "CASES", str(case.parent), resume=False, now=lambda: float(next(clock))
+    )
+    control = case / "system" / "controlDict"
+    ids: list[str] = []
+
+    def save(old: str, new: str, key: str | None = None) -> None:
+        control.write_text(new)
+        sid = rec.record_save(str(control), old, new) or ""
+        ids.append(sid)
+        if key is not None:
+            out = rec.new_shot_path(sid, "tree")
+            _tree_picture(control, new, key, out)
+            rec.attach_shot(sid, "tree", out)
+
+    text = control.read_text()
+    shorter = text.replace("endTime         1;", "endTime         0.5;")
+    slip = shorter.replace("deltaT          0.001;", "deltaT          0.1;")
+    fixed = shorter.replace("deltaT          0.001;", "deltaT          0.0005;")
+    save(text, shorter, "endTime")
+    save(shorter, slip)
+    save(slip, fixed, "deltaT")
+    (case / "log.blockMesh").write_text("Create time\n\nEnd\n")
+    rec.record_command("blockMesh 2>&1 | tee log.blockMesh", menu="run_tool:blockMesh")
+    rec.record_note("The water column sits in the left corner of the tank.")
+    rec.stop()
+
+    edits = LessonEdits(merges={ids[1]: [ids[2]]})
+    edits.edit(ids[0]).title = "Run for half a second"
+    edits.edit(ids[0]).comment = "Half a second is enough to see the column collapse."
+    save_edits(str(case), edits)
+    masker = lesson_masker(str(case))
+    assert masker is not None
+    return LessonReviewDialog(
+        str(case), build_steps(str(case)), load_edits(str(case)), LessonText(), masker
+    )
+
+
+def _prepare_lesson_review(dialog, pump: Callable[[int], None]) -> None:
+    """The first step selected: the teacher's heading and comment, and its picture."""
+    pump(200)
+    dialog.list.setCurrentRow(0)
+    pump(300)
+
+
 def _case_browser_dir(ctx: ShotContext) -> Path:
     """The directory the browser shows: a tutorials level of the installation.
 
@@ -566,6 +684,23 @@ DIALOG_SHOTS: dict[str, DialogShot] = {
         requires=_requires_plot_cases,
         build=_build_data_file_viewer,
         note="A probes file opened read-only from Plot Results.",
+    ),
+    "lesson-start": DialogShot(
+        name="lesson-start",
+        output="lesson-start-dialog.png",
+        size=None,
+        requires=_requires_lesson,
+        build=_build_lesson_start,
+        note="Start Lesson Recording on damBreak: the folder written as $CASES in the guide.",
+    ),
+    "lesson-review": DialogShot(
+        name="lesson-review",
+        output="lesson-review-dialog.png",
+        size=(1100, 700),
+        requires=_requires_lesson,
+        build=_build_lesson_review,
+        prepare=_prepare_lesson_review,
+        note="Review Steps on a damBreak recording: a slip merged away, a heading and a comment.",
     ),
     "find-examples": DialogShot(
         name="find-examples",

@@ -118,6 +118,16 @@ Tools メニューの **Run …** アクションの背後にあるオプショ�
 
 データを右クリックすると、元のファイルを読み取り専用で開けます。ここではプローブのファイルで、時間ステップごと・プローブごとにベクトルが 1 つずつ並んでおり、プロットウィンドウはこれを `_x`/`_y`/`_z` の列に分けます。実行中でまだ書き込まれているファイルは、**Reload** で読み直せます。
 
+### Lesson Recording
+
+![Start Lesson Recording ダイアログ](images/lesson-start-dialog.png)
+
+`damBreak` での **Case > Lesson Recording > Start…** です。尋ねるのはケースを置いているフォルダーだけで、手順書ではそれを変数として書きます（最後の行のとおり `$CASES/damBreak`）。あなたのパスが受講者に届くことはなく、受講者は自分の好きな場所にケースを置けます。
+
+![Review Steps ウィンドウ](images/lesson-review-dialog.png)
+
+短い作業のあとの **Case > Lesson Recording > Review Steps…** です。`endTime` を変え、`deltaT` を間違えて直し、blockMesh を実行し、メモを加えました。2 回の `deltaT` の保存は 1 つの変更にまとめられ（*+1 merged*）、最初のステップには講師独自の見出しとコメントが付いています。右のプレビューは、ツリーの画像も含めて手順書とまったく同じ形です。ボタンでステップを隠す・移動する・まとめる・分割する・メモを加えることができ、**Undo**・**Redo**・**Save** は変更があるまで無効です。**Generate Guide…** はウィンドウを閉じずに手順書を書きます。[Lesson Recording](../USER_GUIDE_ja.md#lesson-recording) を参照してください。
+
 ### Tools メニュー
 
 ![Tools メニュー](images/tools-menu.png)

@@ -168,6 +168,19 @@ def test_apply_theme_sets_mode_and_darkness(qapp):
     assert colors() is _LIGHT
 
 
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_disabled_text_looks_disabled(qapp, mode):
+    """A disabled button drew in the enabled colour under the light theme."""
+    apply_theme(qapp, mode)
+    palette = qapp.palette()
+    for role in (QPalette.ColorRole.ButtonText, QPalette.ColorRole.WindowText, QPalette.ColorRole.Text):
+        active = palette.color(QPalette.ColorGroup.Active, role)
+        disabled = palette.color(QPalette.ColorGroup.Disabled, role)
+        assert disabled != active, f"{mode}: {role}"
+        # Still readable on the window background, just dimmer.
+        assert contrast_ratio(disabled, palette.color(QPalette.ColorRole.Window)) >= 2.5
+
+
 def test_unknown_mode_falls_back_to_system(qapp):
     apply_theme(qapp, "chartreuse")  # type: ignore[arg-type]
     assert theme.active_mode() == "system"

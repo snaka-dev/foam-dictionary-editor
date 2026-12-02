@@ -106,7 +106,7 @@ def test_contents_lists_every_section(name):
     assert not missing, f"{name}: sections missing from the contents: {missing}"
 
 
-@pytest.mark.parametrize("name", ["USER_GUIDE.md", "DEVELOPER.md"])
+@pytest.mark.parametrize("name", ["USER_GUIDE.md", "DEVELOPER.md", "RELEASE_NOTES.md"])
 def test_japanese_mirror_keeps_the_heading_levels(name):
     en = [level for level, _h in _headings(_text(name))]
     ja = [level for level, _h in _headings(_text(name.replace(".md", "_ja.md")))]
@@ -128,6 +128,53 @@ def test_coverage_notes_name_every_test_file(name):
     assert not stale, f"{name}'s Test coverage notes list files that are gone: {stale}"
 
 
+# The packages whose every module the Project structure tree must name.
+SOURCE_PACKAGES = ("app_config", "foam", "model", "schemas", "services", "i18n", "ui")
+
+
+def _tree_paths(text: str) -> set[str]:
+    """The paths named in a manual's Project structure tree, relative to the root.
+
+    One entry per line, its depth read off the column its name starts at; a
+    directory's name ends in ``/``.
+    """
+    # The tree is the block that opens with the repository's own folder, under
+    # a heading each language words its own way.
+    block = text[text.index("```text\nfoam-dictionary-editor/"):]
+    block = block[block.index("\n") + 1:block.index("\n```")]
+    paths: set[str] = set()
+    stack: list[str] = []
+    for line in block.splitlines()[1:]:          # the first line is the root itself
+        marker = re.search(r"[├└]── ", line)
+        if marker is None:
+            continue
+        depth = marker.start() // 4
+        name = line[marker.end():].split("#")[0].split()[0].rstrip(",")
+        del stack[depth:]
+        if name.endswith("/"):
+            stack.append(name.rstrip("/"))
+        else:
+            paths.add("/".join([*stack, name]))
+    return paths
+
+
+@pytest.mark.parametrize("name", ["DEVELOPER.md", "DEVELOPER_ja.md"])
+def test_project_structure_names_every_source_module(name):
+    """The tree had fallen 26 modules behind: nothing compared it with the files."""
+    listed = {p for p in _tree_paths(_text(name)) if p.endswith(".py")}
+    on_disk = {"main.py"} | {
+        str(p.relative_to(ROOT))
+        for package in SOURCE_PACKAGES
+        for p in (ROOT / package).rglob("*.py")
+    }
+    missing = sorted(on_disk - listed)
+    assert not missing, f"{name}'s Project structure lacks: {missing}"
+    stale = sorted(
+        p for p in listed - on_disk if p == "main.py" or p.split("/")[0] in SOURCE_PACKAGES
+    )
+    assert not stale, f"{name}'s Project structure lists files that are gone: {stale}"
+
+
 def test_readme_movie_count_matches_the_demo_table():
     rows = re.findall(r"^\| \d+ — ", _text("docs/DEMO_SCRIPTS.md"), flags=re.M)
     readme = _text("README.md")
@@ -145,7 +192,7 @@ def test_readme_movie_count_matches_the_demo_table():
     )
 
 
-@pytest.mark.parametrize("name", MIRRORED)
+@pytest.mark.parametrize("name", MIRRORED + ["RELEASE_NOTES.md", "RELEASE_NOTES_ja.md"])
 def test_no_runs_of_blank_lines(name):
     runs, previous_blank = [], False
     for n, line in _outside_code(_text(name)):

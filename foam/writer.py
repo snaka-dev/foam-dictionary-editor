@@ -2,6 +2,7 @@
 # Copyright (C) 2025-2026 Shinji NAKAGAWA
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 
 from foam.nodes import FoamNode
@@ -33,9 +34,9 @@ def _continues_previous_line(node: FoamNode) -> bool:
     entry, and breaking the line before it would move it off the ``}``.
 
     A node added in the tree carries no trivia either. The two are told apart
-    by ``source_line``, which only a parsed node has.
+    by whether the node still stands where it was parsed.
     """
-    return node.source_line > 0 and not node.leading_trivia
+    return node.stands_where_parsed and not node.leading_trivia
 
 
 def _own_indent(node: FoamNode, indent: int) -> str:
@@ -153,8 +154,24 @@ def _write_block(
         parts.append((head, False))
         parts.append((f"{_indent(indent)}{opener}", False))
     parts.extend(_part(child, indent + 1) for child in node.children)
+    closing = _closing_comments(node)
+    if closing:
+        parts.append((closing, True))
     parts.append((f"{_indent(indent)}{closer}", False))
     return _join(parts)
+
+
+def _closing_comments(node: FoamNode) -> str:
+    """The comments between *node*'s last entry and its closing brace, or "".
+
+    Verbatim from the source, less the indentation of the closer's own line,
+    which the writer generates. Whitespace alone is not kept: the closer goes
+    on a line of its own either way.
+    """
+    text = "".join(node.closing_trivia)
+    if not text.strip():
+        return ""
+    return text.rstrip(" \t")
 
 
 def _write_field_value_block(node: FoamNode, indent: int = 0) -> str:
@@ -181,10 +198,10 @@ def _macro_suffix(node: FoamNode) -> str:
 
     OpenFOAM accepts both `$macro;` and a bare `$macro` as a complete statement
     (`maxX { $minX }`), so regenerating an edited entry must not add a `;` the
-    file never had. A node with no `raw_text` was built by the app rather than
-    parsed, and takes the usual terminated form.
+    file never had. A node whose source spelling is unknown -- one built in
+    the tree, not a copy of a parsed one -- takes the usual terminated form.
     """
-    if not node.raw_text:
+    if not node.has_source_text:
         return ";"
     # raw_text ends with the inline comment, which _finalize_node collects
     # before capturing it; strip that off to see the entry's own terminator.
@@ -202,10 +219,7 @@ def _write_inline_entry(node: FoamNode, indent: int, suffix: str = "") -> str:
 
 
 def _write_block_entry(node: FoamNode, indent: int = 0) -> str:
-    line = f"{_own_indent(node, indent)}{node.value}"
-    if node.inline_comment:
-        line += node.inline_comment
-    return _with_leading_trivia(node, line)
+    return _write_inline_entry(node, indent)
 
 
 def _write_simple_entry(node: FoamNode, indent: int = 0) -> str:
@@ -213,10 +227,41 @@ def _write_simple_entry(node: FoamNode, indent: int = 0) -> str:
         # `p;` -- no value, and so no separating space either.
         line = f"{_own_indent(node, indent)}{node.name};"
     else:
-        line = f"{_own_indent(node, indent)}{node.name} {_format_value(node)};"
+        line = f"{_own_indent(node, indent)}{node.name}{_key_gap(node)}{_format_value(node)};"
     if node.inline_comment:
         line += node.inline_comment
     return line
+
+
+# A key as the source wrote it: quoted (a regular expression may hold spaces)
+# or a run of anything but whitespace, then the whitespace before the value.
+_KEY_AND_GAP_RE = re.compile(r'("[^"\n]*"|\S+)(\s+)')
+
+
+def _key_gap(node: FoamNode) -> str:
+    """The whitespace between a simple entry's key and its value.
+
+    A dictionary is usually written with its values in one column
+    (``endTime         0.5;``), and an entry whose value was edited keeps the
+    gap the source had, so it stays in that column. After a rename the gap
+    grows or shrinks by what the key lost or gained. A gap with a line break
+    or a tab in it is no column padding and is kept as it is. An entry added
+    in the tree has no source, and gets one space.
+    """
+    raw = node.raw_text
+    rest = raw[len(node.name):]
+    if raw.startswith(node.name) and rest[:1].isspace():
+        # The usual case, and the only safe reading of a key the pattern
+        # below would split (none is known, but the key is right here).
+        key, gap = node.name, rest[:len(rest) - len(rest.lstrip())]
+    else:
+        match = _KEY_AND_GAP_RE.match(raw)
+        if match is None:
+            return " "
+        key, gap = match.groups()
+    if key == node.name or "\n" in gap or "\t" in gap:
+        return gap
+    return " " * max(1, len(key) + len(gap) - len(node.name))
 
 
 def _format_value(node: FoamNode) -> str:
@@ -233,8 +278,7 @@ def _format_field_value_dict(data: dict) -> str:
     )
 
 def _with_leading_trivia(node: FoamNode, text: str) -> str:
-    leading = "".join(node.leading_trivia) if getattr(node, "leading_trivia", None) else ""
-    return leading + text
+    return "".join(node.leading_trivia) + text
 
 
 def _indent(level: int) -> str:
@@ -244,8 +288,6 @@ def _has_modified_descendant(node: FoamNode) -> bool:
     for child in node.children:
         if child.modified or _has_modified_descendant(child):
             return True
-    if node.node_type == "field_value_block" and isinstance(node.value, list):
-        for item in node.value:
-            if isinstance(item, FoamNode) and item.modified:
-                return True
+    if node.node_type == "field_value_block":
+        return any(item.modified for item in node.entries)
     return False

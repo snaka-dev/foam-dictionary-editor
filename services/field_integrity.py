@@ -69,6 +69,9 @@ class MeshSizes:
     n_points: int
     n_cells: int
     n_internal_faces: int
+    # Not one of the three a field's size comes from, so it does not make two
+    # meshes differ; the file list shows it.
+    n_faces: int | None = dataclasses.field(default=None, compare=False)
 
     def expected_count(self, field_class: str) -> int | None:
         """How many internalField values a field of *field_class* holds.
@@ -101,7 +104,9 @@ def read_mesh_sizes(owner_path: str) -> MeshSizes | None:
             return None
         if m is not None:
             found[key] = int(m.group(1))
-    return MeshSizes(found["nPoints"], found["nCells"], found["nInternalFaces"])
+    return MeshSizes(
+        found["nPoints"], found["nCells"], found["nInternalFaces"], found.get("nFaces")
+    )
 
 
 @dataclasses.dataclass(frozen=True)

@@ -39,7 +39,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from services.plot_data import Source, Table
+from services.plot_data import Source, Table, default_x_column
 
 NOTE_MARKER = "# Exported by FoDE's Plot Results"
 
@@ -177,12 +177,12 @@ class PlottedLine:
     column: str
     time: str | None
     files: Sequence[str]
-    # Plotted along x; empty means the table's first column.
+    # Plotted along x; empty means the table's default (plot_data.default_x_column).
     x_column: str = ""
 
     @property
     def x_name(self) -> str:
-        return self.x_column or self.table.names[0]
+        return self.x_column or default_x_column(self.table)
 
     def same_data_set(self, other: PlottedLine) -> bool:
         """Same table and the same x column: the lines share their x values."""
