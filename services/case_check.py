@@ -35,10 +35,18 @@ from foam.block_mesh_extractor import extract_block_mesh_data
 from foam.include_expand import expand_includes
 from foam.include_resolver import parse_include_directive
 from foam.nodes import FoamNode
-from foam.parser import OpenFoamParser
+from foam.parser import parse_or_none
+from foam.related_mesh import RelatedMesh, read_related_mesh
 from foam.tree_utils import find_child, resolve_scalar, resolve_vector
+from foam.utils import plain_name
 from foam.var_resolver import build_var_map
+from services.case_group import merge_lines
+from services.case_loader import field_files
+from services.installation import FORK_FOUNDATION
+from services.installation import Installation as Installation
+from services.installation import installation_info as installation_info
 from services.solver_run import decomposed_count
+from services.time_dirs import list_time_dirs
 
 ERROR = "error"
 WARNING = "warning"
@@ -59,12 +67,18 @@ DECOMPOSITION_PRODUCT = "decomposition_product"
 PROCESSOR_COUNT = "processor_count"
 MISSING_DICTIONARY = "missing_dictionary"
 OTHER_FORK_DICTIONARY = "other_fork_dictionary"
+OVERSET_NO_INTERPOLATION = "overset_no_interpolation"
+OVERSET_NO_ZONE_ID = "overset_no_zone_id"
+MERGE_CASE_MISSING = "merge_case_missing"
+OVERSET_NO_OVERLAP = "overset_no_overlap"
+OVERSET_ENCLOSES = "overset_encloses"
 
 FINDING_CODES = frozenset({
     NO_CONTROL_DICT, NO_START_DIR, MISSING_PATCH_ENTRY, UNMATCHED_PATCH_ENTRY,
     CONSTRAINT_MISMATCH, NOTHING_WRITTEN, DELTA_T_EXCEEDS_RUN, ALREADY_AT_END,
     STOP_AT_LEFT, DECOMPOSITION_PRODUCT, PROCESSOR_COUNT, MISSING_DICTIONARY,
-    OTHER_FORK_DICTIONARY,
+    OTHER_FORK_DICTIONARY, OVERSET_NO_INTERPOLATION, OVERSET_NO_ZONE_ID,
+    MERGE_CASE_MISSING, OVERSET_NO_OVERLAP, OVERSET_ENCLOSES,
 })
 
 # Skips: what could not be checked, and why. Shown under the findings so
@@ -189,13 +203,6 @@ def _read(path: str, read_text: ReadText | None) -> str | None:
         return data.decode("latin-1")
 
 
-def _parse(text: str) -> FoamNode | None:
-    try:
-        return OpenFoamParser(text).parse()
-    except Exception:  # a broken dictionary means "unknown", not a crash
-        return None
-
-
 def _strip_lists(text: str) -> str:
     """*text* with every ``nonuniform`` list body replaced by ``()``."""
     out: list[str] = []
@@ -228,19 +235,7 @@ def _rel(case_dir: str, path: str) -> str:
 
 def _time_dirs(case_dir: str) -> list[tuple[float, str]]:
     """Numeric directories at the case root, ``0`` included, ascending."""
-    found: list[tuple[float, str]] = []
-    try:
-        entries = os.listdir(case_dir)
-    except OSError:
-        return []
-    for name in entries:
-        try:
-            value = float(name)
-        except ValueError:
-            continue
-        if math.isfinite(value) and os.path.isdir(os.path.join(case_dir, name)):
-            found.append((value, name))
-    return sorted(found)
+    return [(float(name), name) for name in list_time_dirs(case_dir)]
 
 
 @dataclass
@@ -262,7 +257,7 @@ class _Control:
 
 
 def _read_control(text: str) -> _Control:
-    root = _parse(text)
+    root = parse_or_none(text)
     ctl = _Control(root=root)
     if root is None:
         return ctl
@@ -350,7 +345,7 @@ def read_boundary_patches(text: str) -> list[Patch] | None:
     end = body.rfind(")")
     if start < 0 or end <= start:
         return None
-    root = _parse(body[start + 1:end])
+    root = parse_or_none(body[start + 1:end])
     if root is None:
         return None
     patches = []
@@ -404,7 +399,7 @@ def _block_mesh_patches(
     text = _read(path, read_text)
     if text is None:
         return None
-    root = _parse(text)
+    root = parse_or_none(text)
     if root is None:
         return None
     expanded = expand_includes(
@@ -474,7 +469,7 @@ def _field_entries(
     path: str, text: str, case_dir: str, etc_dirs: Sequence[Path]
 ) -> tuple[_Entries, FoamNode] | None:
     """The boundaryField entries of a field file, or None when unreadable."""
-    root = _parse(_strip_lists(text))
+    root = parse_or_none(_strip_lists(text))
     if root is None:
         return None
     own_bf = find_child(root, "boundaryField")
@@ -560,18 +555,6 @@ def _constraint_problem(patch: Patch, field_type: str) -> bool:
 _OPTIONALLY_READ_FIELDS = frozenset({"cellDisplacement", "cellMotionU"})
 
 
-def _field_files(directory: str) -> list[str]:
-    try:
-        names = sorted(os.listdir(directory))
-    except OSError:
-        return []
-    return [
-        n for n in names
-        if not n.startswith(".") and not n.endswith((".orig", "~"))
-        and ".bak" not in n and os.path.isfile(os.path.join(directory, n))
-    ]
-
-
 def _check_fields(
     case_dir: str,
     field_dir: str,
@@ -581,7 +564,7 @@ def _check_fields(
     findings: list[Finding],
     skipped: list[Skip],
 ) -> None:
-    for name in _field_files(field_dir):
+    for name in field_files(field_dir):
         path = os.path.join(field_dir, name)
         text = _read(path, read_text)
         if text is None:
@@ -598,7 +581,7 @@ def _check_fields(
         if fmt is not None and fmt.group(1) == "binary":
             continue
         rel = _rel(case_dir, path)
-        field_name = name[:-3] if name.endswith(".gz") else name
+        field_name = plain_name(name)
         if field_name in _OPTIONALLY_READ_FIELDS:
             continue
         read = _field_entries(path, text, case_dir, etc_dirs)
@@ -775,7 +758,7 @@ def _check_decomposition(
     text = _read(path, read_text)
     if text is None:
         return
-    root = _parse(text)
+    root = parse_or_none(text)
     if root is None:
         return
     rel = _rel(case_dir, path)
@@ -846,36 +829,6 @@ SOLVER_DICTIONARIES: dict[str, tuple[tuple[str, str, int], ...]] = {
 }
 
 
-@dataclass(frozen=True)
-class Installation:
-    """Which OpenFOAM the case will run on, as far as it is known."""
-
-    fork: str  # "opencfd" | "foundation"
-    version: float  # v2606 -> 2606; Foundation 12 -> 12; dev -> inf
-
-
-def installation_info(installation: str | None) -> Installation | None:
-    """Fork and version from an installation's ``etc/bashrc``; None if unknown."""
-    if not installation:
-        return None
-    try:
-        with open(os.path.join(installation, "etc", "bashrc"), encoding="utf-8", errors="replace") as f:
-            text = f.read(20_000)
-    except OSError:
-        return None
-    m = re.search(r"^\s*(?:export\s+)?WM_PROJECT_VERSION=['\"]?([^'\"\s]+)", text, re.M)
-    if not m:
-        return None
-    version = m.group(1)
-    if re.fullmatch(r"v\d+", version):
-        return Installation("opencfd", float(version[1:]))
-    if re.fullmatch(r"\d+(\.\d+)?", version):
-        return Installation("foundation", float(version))
-    if version == "dev":
-        return Installation("foundation", math.inf)
-    return None
-
-
 def _check_dictionaries(
     case_dir: str, ctl: _Control, inst: Installation | None, findings: list[Finding]
 ) -> None:
@@ -902,7 +855,7 @@ def _check_dictionaries(
             # `turbulenceProperties.template`, `.orig`, …: a script writes the
             # real file from it (NACA4412), so its absence is by design.
             continue
-        reads_new = inst is not None and inst.fork == "foundation" and inst.version >= since
+        reads_new = inst is not None and inst.fork == FORK_FOUNDATION and inst.version >= since
         if has_new:
             if inst is not None and not reads_new:
                 findings.append(Finding(
@@ -917,6 +870,123 @@ def _check_dictionaries(
         findings.append(Finding(
             MISSING_DICTIONARY, ERROR, "constant", 0, {"name": want, "solver": solver},
         ))
+
+
+# ── overset ──────────────────────────────────────────────────────────────────
+
+# OpenCFD's overset solvers: overPimpleDyMFoam, overInterDyMFoam, overSimpleFoam…
+_OVERSET_SOLVER_RE = re.compile(r"over[A-Z]\w*Foam")
+# A donor this many times the background's size is a unit mistake, not a mesh.
+_ENCLOSING_RATIO = 10.0
+# Utilities that move a mesh after blockMesh: the dictionaries' boxes then say
+# nothing certain about where the meshes end up.
+_MESH_MOVERS_RE = re.compile(r"\b(transformPoints|rotateMesh|mirrorMesh|moveDynamicMesh)\b")
+
+
+def _has_zone_id(case_dir: str) -> bool:
+    """A ``zoneID`` field where ``cellCellStencil::zoneID`` can find one.
+
+    It is read ``MUST_READ`` from ``findInstance(…, "zoneID")``: the start
+    time, an earlier one, or ``constant/``. ``0.orig/`` counts, being what
+    ``restore0Dir`` puts in place.
+    """
+    places = [name for _value, name in _time_dirs(case_dir)] + ["0.orig", "constant"]
+    return any(
+        os.path.isfile(os.path.join(case_dir, place, name))
+        for place in places for name in ("zoneID", "zoneID.gz")
+    )
+
+
+def _script_text(case_dir: str, read_text: ReadText | None) -> str:
+    """Every ``All*`` script of *case_dir*, joined; '' when it has none."""
+    try:
+        names = sorted(n for n in os.listdir(case_dir) if n.startswith("All"))
+    except OSError:
+        return ""
+    return "\n".join(_read(os.path.join(case_dir, n), read_text) or "" for n in names)
+
+
+def _box(mesh: RelatedMesh) -> tuple[list[float], list[float]]:
+    used = [mesh.vertices[i] for block in mesh.hex_blocks for i in block]
+    return [min(v[k] for v in used) for k in range(3)], [max(v[k] for v in used) for k in range(3)]
+
+
+def _check_overset(
+    case_dir: str,
+    ctl: _Control,
+    read_text: ReadText | None,
+    etc: tuple[Path, ...],
+    findings: list[Finding],
+) -> None:
+    """What an overset set-up needs, and where its meshes are.
+
+    Each rule is one the solver or ``mergeMeshes`` enforces, or a position no
+    set-up can mean. A mesh that only *reaches outside* the background is
+    legal (overInterDyMFoam/twoSquaresOutDomain) and is not reported.
+    """
+    set_up_to_solve = bool(_time_dirs(case_dir)) or os.path.isdir(
+        os.path.join(case_dir, "0.orig")
+    )
+    # A mesh-only donor carries a controlDict naming the solver too
+    # (aeroFoil_overset); it is never run, so nothing is asked of it.
+    if set_up_to_solve and _OVERSET_SOLVER_RE.fullmatch(ctl.application or ""):
+        schemes_rel = os.path.join("system", "fvSchemes")
+        schemes_path = os.path.join(case_dir, schemes_rel)
+        text = _read(schemes_path, read_text)
+        root = parse_or_none(text) if text is not None else None
+        if root is not None:
+            expanded = expand_includes(
+                root, source_file=Path(schemes_path), case_dir=Path(case_dir), etc_dirs=etc
+            )
+            if not expanded.unresolved and find_child(expanded.root, "oversetInterpolation") is None:
+                findings.append(Finding(
+                    OVERSET_NO_INTERPOLATION, ERROR, schemes_rel, 0,
+                    {"solver": ctl.application or ""},
+                ))
+        if not _has_zone_id(case_dir):
+            times = _time_dirs(case_dir)
+            findings.append(Finding(
+                OVERSET_NO_ZONE_ID, WARNING, times[0][1] if times else "0.orig", 0,
+                {"solver": ctl.application or ""},
+            ))
+
+    merges = merge_lines(case_dir, read_text)
+    if not merges:
+        return
+    own_scripts = _script_text(case_dir, read_text)
+    background: RelatedMesh | None = None
+    for merge in merges:
+        name = os.path.basename(merge.added)
+        if not os.path.isdir(merge.added):
+            # Unless a script makes the folder first (cp -r, foamCloneCase):
+            # its name then stands on another line too.
+            if len(re.findall(rf"(?<![\w.-]){re.escape(name)}(?![\w.-])", own_scripts)) <= 1:
+                findings.append(Finding(
+                    MERGE_CASE_MISSING, WARNING, merge.script, merge.line, {"case": name},
+                ))
+            continue
+        if _MESH_MOVERS_RE.search(own_scripts + _script_text(merge.added, None)):
+            continue
+        if background is None:
+            background = read_related_mesh(case_dir, "", "", etc, read_text=read_text)
+            if background is None:
+                return  # this case's own blockMeshDict says nothing we can use
+        donor = read_related_mesh(merge.added, name, "", etc)
+        if donor is None:
+            continue
+        (b_min, b_max), (d_min, d_max) = _box(background), _box(donor)
+        rel = os.path.join("system", "blockMeshDict")
+        if any(d_max[k] < b_min[k] or d_min[k] > b_max[k] for k in range(3)):
+            findings.append(Finding(OVERSET_NO_OVERLAP, WARNING, rel, 0, {"case": name}))
+            continue
+        encloses = all(d_min[k] <= b_min[k] and d_max[k] >= b_max[k] for k in range(3))
+        d_size = math.dist(d_min, d_max)
+        b_size = math.dist(b_min, b_max)
+        if encloses and b_size > 0 and d_size >= _ENCLOSING_RATIO * b_size:
+            findings.append(Finding(
+                OVERSET_ENCLOSES, WARNING, rel, 0,
+                {"case": name, "ratio": f"{d_size / b_size:.0f}"},
+            ))
 
 
 # ── entry point ─────────────────────────────────────────────────────────────
@@ -960,4 +1030,5 @@ def check_case(
     _check_control(ctl, start[0] if start is not None else None, findings)
     _check_decomposition(case_dir, read_text, findings)
     _check_dictionaries(case_dir, ctl, installation_info(installation), findings)
+    _check_overset(case_dir, ctl, read_text, etc, findings)
     return CaseCheck(tuple(findings), tuple(skipped))

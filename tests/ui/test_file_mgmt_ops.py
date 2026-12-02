@@ -393,3 +393,79 @@ class TestManageExtraFiles:
         )
         win._on_manage_extra_files()
         assert saved == []
+
+
+class TestTheOpenFilesEditorText:
+    """The open file's buffer is as old as its last save or switch; the editor is not."""
+
+    def _edit_open_file(self, win, case) -> str:
+        src = str(case / "system" / "controlDict")
+        win.load_selected_file(src)
+        win.editor_panel.set_text(CONTROL_DICT.replace("endTime 1;", "endTime 42;"))
+        win._mark_dirty()
+        return src
+
+    def test_a_backup_holds_what_the_editor_shows(self, win, case):
+        """It held the text before the edits, under "includes unsaved edits"."""
+        self._edit_open_file(win, case)
+        assert win._create_backup(str(case / "system" / "controlDict"))
+        backup = next((case / "system").glob("controlDict.bak_*"))
+        assert "endTime 42;" in backup.read_text(encoding="utf-8")
+        assert "includes unsaved edits" in win.statusBar().currentMessage()
+        win.state.file_dirty.clear()
+        win.state.text_dirty = False
+
+    def test_a_duplicate_with_unsaved_changes_holds_them(self, win, case, monkeypatch):
+        src = self._edit_open_file(win, case)
+        monkeypatch.setattr(
+            type(win), "_prompt_new_filename",
+            lambda self, *a, **k: case / "system" / "controlDict2",
+        )
+        monkeypatch.setattr(type(win), "_choose", lambda self, *a, **k: "unsaved")
+        win._on_duplicate_file_requested(src)
+        assert "endTime 42;" in (case / "system" / "controlDict2").read_text(encoding="utf-8")
+        win.state.file_dirty.clear()
+        win.state.text_dirty = False
+
+
+class TestSaveAndDuplicateAFileNotOnScreen:
+    def _setup(self, win, case, monkeypatch):
+        other = str(case / "0" / "U")
+        src = str(case / "system" / "controlDict")
+        win.load_selected_file(src)
+        win.load_selected_file(other)        # controlDict is buffered, U is on screen
+        win.editor_panel.set_text(win.editor_panel.get_text() + "// U edit\n")
+        win._mark_dirty()
+        win.state.file_buffers[src] = CONTROL_DICT.replace("endTime 1;", "endTime 42;")
+        win.state.file_dirty[src] = True
+        monkeypatch.setattr(
+            type(win), "_prompt_new_filename",
+            lambda self, *a, **k: case / "system" / "controlDict2",
+        )
+        monkeypatch.setattr(type(win), "_choose", lambda self, *a, **k: "save")
+        return src, other
+
+    def test_it_saves_that_file_and_not_the_one_on_screen(self, win, case, monkeypatch):
+        """save_file() wrote the open file unasked and left the duplicated one unsaved."""
+        src, other = self._setup(win, case, monkeypatch)
+        win._on_duplicate_file_requested(src)
+        assert "endTime 42;" in Path(src).read_text(encoding="utf-8")
+        assert not win.state.file_dirty[src]
+        assert "// U edit" not in Path(other).read_text(encoding="utf-8")
+        assert win.state.file_dirty[other]      # still unsaved, as it was left
+        assert "endTime 42;" in (case / "system" / "controlDict2").read_text(encoding="utf-8")
+        win.state.file_dirty.clear()
+        win.state.text_dirty = False
+
+    def test_a_save_that_fails_duplicates_nothing(self, win, case, monkeypatch):
+        src, _ = self._setup(win, case, monkeypatch)
+
+        def fail(*a, **k):
+            raise OSError("disk full")
+
+        monkeypatch.setattr("ui.mixins._file_ops.write_foam_file", fail)
+        win._on_duplicate_file_requested(src)
+        assert not (case / "system" / "controlDict2").exists()
+        assert win.state.file_dirty[src]
+        win.state.file_dirty.clear()
+        win.state.text_dirty = False

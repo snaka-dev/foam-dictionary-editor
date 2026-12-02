@@ -14,8 +14,9 @@ from typing import Any
 
 from foam.utils import is_log_filename, read_foam_file
 from services import case_paths
-from services.allrun_create import read_log_header
 from services.case_loader import list_case_files
+from services.run_log import read_log_header
+from services.time_dirs import is_time_name
 
 from ._events import (
     SCHEMA_VERSION,
@@ -725,11 +726,7 @@ class LessonRecorder:
 
 
 def _is_time_path(rel: str) -> bool:
-    try:
-        float(rel.split("/", 1)[0])
-    except ValueError:
-        return False
-    return "/" in rel
+    return "/" in rel and is_time_name(rel.split("/", 1)[0])
 
 
 def _number(event_id: str) -> int:

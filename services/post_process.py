@@ -25,11 +25,15 @@ as ``liftOnWing`` counts too.
 """
 from __future__ import annotations
 
+import functools
+import glob
 import os
 import re
+import shlex
+from pathlib import Path
 
 from services.case_loader import detect_time_dirs
-from services.solver_run import decomposition_status
+from services.solver_run import decomposition_status, is_valid_solver_name
 
 # Function objects that construct the solver's models, so must run through
 # it. By type, as it appears in a function's dictionary or template name.
@@ -117,6 +121,78 @@ def needs_solver(case_dir: str, func: str) -> bool:
     return any(kind == s or kind.startswith(s) for s in SOLVER_FUNCTIONS)
 
 
+# Where an installation keeps the source of what a case may name as its
+# solver: applications (both forks), and Foundation 11+'s solver modules and
+# the legacy applications it kept beside them.
+_SOLVER_TREES = ("solvers", "modules", "legacy")
+_EXE_RE = re.compile(r"^\s*EXE\s*=\s*\S*/([A-Za-z0-9_.+-]+)\s*$", re.MULTILINE)
+
+
+@functools.lru_cache(maxsize=8)
+def _installation_solvers(installation: str) -> frozenset[str]:
+    """Every solver application and solver module *installation* has source for.
+
+    Read from each ``Make/files``: an application is the executable its
+    ``EXE =`` line builds (the directory name is not enough -- the solver
+    trees also hold libraries, such as ``BCs``); a solver module, which is a
+    library, goes by the name of its directory under ``modules``.
+    """
+    names: set[str] = set()
+    apps = os.path.join(installation, "applications")
+    for tree in _SOLVER_TREES:
+        for root, dirs, _files in os.walk(os.path.join(apps, tree)):
+            if "Make" not in dirs:
+                continue
+            if "modules" in os.path.relpath(root, apps).split(os.sep)[:-1]:
+                names.add(os.path.basename(root))
+            try:
+                with open(os.path.join(root, "Make", "files"), encoding="utf-8") as f:
+                    names.update(_EXE_RE.findall(f.read()))
+            except (OSError, UnicodeDecodeError):
+                pass
+    return frozenset(names)
+
+
+def _user_built(name: str, home: str) -> bool:
+    """True when the user has compiled *name* themselves: an executable in a
+    ``~/OpenFOAM/<user>-<version>/platforms/<arch>/bin`` (``$FOAM_USER_APPBIN``),
+    or the library of a solver module beside it. A case cannot put a file there."""
+    platforms = [
+        p for p in glob.glob(os.path.join(home, "OpenFOAM", "*", "platforms", "*"))
+        # A whole installation built under ~/OpenFOAM is not the user's own
+        # applications: its bin holds every utility too.
+        if not Path(p).parents[1].name.startswith(("OpenFOAM-", "ThirdParty-"))
+    ]
+    user_bin = os.environ.get("FOAM_USER_APPBIN")
+    if user_bin:
+        platforms.append(os.path.dirname(user_bin))
+    for platform in platforms:
+        exe = os.path.join(platform, "bin", name)
+        if os.path.isfile(exe) and os.access(exe, os.X_OK):
+            return True
+        if os.path.isfile(os.path.join(platform, "lib", f"lib{name}.so")):
+            return True
+    return False
+
+
+def is_openfoam_solver(name: str | None, installation: str | None, home: str | None = None) -> bool:
+    """True when *name* is a solver FoDE can vouch for.
+
+    controlDict's ``application`` (or ``solver``) is written by whoever wrote
+    the case, and running a function object through the solver makes it the
+    first word of a command line. A well-formed name is not enough -- any
+    program on the PATH has one -- so it must be a solver of the installation
+    in use (found in its ``applications/`` source tree, never by what happens
+    to be on the PATH) or one the user compiled themselves. Without an
+    installation to ask, only the user's own count.
+    """
+    if not name or not is_valid_solver_name(name):
+        return False
+    if installation and name in _installation_solvers(installation):
+        return True
+    return _user_built(name, home if home is not None else os.path.expanduser("~"))
+
+
 def invocation(
     tool: str, through_solver: bool, application: str | None, module: str | None
 ) -> list[str] | None:
@@ -125,13 +201,19 @@ def invocation(
     Through the solver: ``<application> -postProcess`` where the tool is
     ``postProcess``, ``foamPostProcess -solver <module>`` where it is
     Foundation 11+'s ``foamPostProcess``. None when the solver run needs an
-    application or module controlDict does not name.
+    application or module controlDict does not name -- or names as something
+    that is not a plain executable name. controlDict belongs to whoever wrote
+    the case, and this becomes the first word of a command line.
     """
     if not through_solver:
         return [tool]
     if tool == "foamPostProcess":
-        return ["foamPostProcess", "-solver", module] if module else None
-    return [application, "-postProcess"] if application else None
+        if module and is_valid_solver_name(module):
+            return ["foamPostProcess", "-solver", module]
+        return None
+    if application and is_valid_solver_name(application):
+        return [application, "-postProcess"]
+    return None
 
 
 def post_process_command(
@@ -155,11 +237,18 @@ def post_process_command(
     tool = post_process_tool(installation)
     lead = None
     if name != "{name}" and needs_solver(case_dir, name):
-        lead = invocation(tool, True, application, module)
-    command = f"{' '.join(lead) if lead else tool} -func {name} -latestTime"
+        lead = invocation(
+            tool,
+            True,
+            application if is_openfoam_solver(application, installation) else None,
+            module if is_openfoam_solver(module, installation) else None,
+        )
+    # *name* is left as written: it may still be the "{name}" placeholder,
+    # and a real one is a plain word (function_templates' name check).
+    command = f"{shlex.join(lead) if lead else tool} -func {name} -latestTime"
     decomposed = decomposition_status(case_dir)
     if decomposed is not None and decomposed.unreconstructed and not decomposed.collated:
         return f"mpirun -np {decomposed.count} {command} -parallel"
-    if any(t != "0" for t in detect_time_dirs(case_dir)):
+    if detect_time_dirs(case_dir):
         return command
     return ""

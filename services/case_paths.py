@@ -36,8 +36,9 @@ see DEVELOPER.md's "Writes stay inside the case".
 from __future__ import annotations
 
 import os
+import re
 import stat
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 
@@ -140,6 +141,27 @@ def writable(path: str | os.PathLike[str], case_dir: str | os.PathLike[str]) -> 
     """True when Save may write *path*: an :func:`editable` file, or -- a file
     deleted on disk while its buffer was open -- a :func:`creatable` name."""
     return editable(path, case_dir) or creatable(path, case_dir)
+
+
+# A run log named in a command line: ``tee log.blockMesh``, ``> log.simpleFoam``.
+_LOG_WORD_RE = re.compile(r"(?<![\w/.+-])log\.[\w.+-]+")
+
+
+def unsafe_log_targets(command: str, case_dir: str | os.PathLike[str]) -> list[str]:
+    """The run logs *command* names that exist in the case root as something
+    other than an ordinary file inside it.
+
+    The shell follows a link when it redirects into one, so a case holding
+    ``log.blockMesh`` as a link to a file in the user's home would have that
+    file overwritten by ``blockMesh 2>&1 | tee log.blockMesh``. A name with
+    nothing at it yet is fine: the shell creates it in the case.
+    """
+    names = dict.fromkeys(_LOG_WORD_RE.findall(command))
+    return [
+        name for name in names
+        if os.path.lexists(os.path.join(case_dir, name))
+        and not editable(os.path.join(case_dir, name), case_dir)
+    ]
 
 
 def creatable(path: str | os.PathLike[str], case_dir: str | os.PathLike[str]) -> bool:
@@ -280,6 +302,52 @@ def _same_entry(a: Path, b: Path) -> bool:
         return os.path.samefile(a, b)
     except OSError:
         return False
+
+
+DEST_PROTECTED = "protected"
+DEST_NOT_A_CASE = "not-a-case"
+DEST_NOT_A_DIRECTORY = "not-a-directory"
+
+
+def replace_destination_problem(
+    dest: str | os.PathLike[str], protected: Iterable[str | os.PathLike[str]] = ()
+) -> str | None:
+    """Why the existing *dest* may not be deleted to make room for a copy, or None.
+
+    ``copy_destination_problem`` relates the destination to the case being
+    copied; this is about what the destination *is*. The name is typed by the
+    user, the folder under it is deleted whole, and "Overwrite?" reads like a
+    merge -- so only something recognisable as a case (or an empty folder) is
+    ever replaced:
+
+    * never the filesystem root, the home directory or anything in
+      *protected* (the Case Library roots, the open case), nor a folder
+      holding one of them -- the name ``.`` makes the destination the parent
+      folder itself;
+    * never a folder that is not an OpenFOAM case and is not empty.
+
+    None for a destination that does not exist.
+    """
+    d = Path(dest)
+    if not os.path.lexists(d):
+        return None
+    real = real_path(d)
+    if real is None or not real.is_dir():
+        return DEST_NOT_A_DIRECTORY
+    keep = {Path(os.path.abspath(os.sep))}
+    for p in (Path.home(), *protected):
+        resolved = real_path(p)
+        if resolved is not None:
+            keep.add(resolved)
+    if any(_within(k, real) for k in keep):
+        return DEST_PROTECTED
+    try:
+        empty = not any(real.iterdir())
+    except OSError:
+        return DEST_NOT_A_DIRECTORY
+    if empty or (real / "system").is_dir() or (real / "constant").is_dir():
+        return None
+    return DEST_NOT_A_CASE
 
 
 def _identity_overlap(src: Path, dest: Path) -> str | None:

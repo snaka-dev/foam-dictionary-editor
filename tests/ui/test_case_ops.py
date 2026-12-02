@@ -42,51 +42,132 @@ def win(main_window, case, monkeypatch):
 
 
 class TestOverwriteGuard:
-    """_confirm_and_remove_existing_dir -- the rmtree behind every copy destination."""
+    """_confirm_and_set_aside_existing_dir -- what stands behind every copy destination.
+
+    An existing destination is deleted whole, so it is replaced only when it is
+    recognisably a case, only after a question that says so, and only once the
+    copy that replaces it has succeeded.
+    """
+
+    def _go(self, win, dest):
+        return win._confirm_and_set_aside_existing_dir(dest, "T", win.state.current_case_dir)
 
     def test_a_free_destination_needs_no_confirmation(self, win, tmp_path, monkeypatch):
         asked: list[str] = []
         monkeypatch.setattr(
             type(win), "_confirm", lambda self, t, m: asked.append(t) or True
         )
-        assert win._confirm_and_remove_existing_dir(tmp_path / "new", "T", win.state.current_case_dir) is True
+        assert self._go(win, tmp_path / "new") == (True, None)
         assert asked == []
 
-    def test_an_existing_directory_is_removed_only_after_a_yes(self, win, tmp_path):
+    def test_an_existing_case_is_set_aside_only_after_a_yes(self, win, tmp_path):
         dest = tmp_path / "existing"
         (dest / "system").mkdir(parents=True)
-        assert win._confirm_and_remove_existing_dir(dest, "T", win.state.current_case_dir) is True
-        assert not dest.exists()
+        ok, aside = self._go(win, dest)
+        assert ok and not dest.exists()
+        assert aside is not None and (aside / "system").is_dir()
 
     def test_declining_leaves_the_directory_alone(self, win, tmp_path, monkeypatch):
         dest = tmp_path / "existing"
         (dest / "system").mkdir(parents=True)
         monkeypatch.setattr(type(win), "_confirm", lambda self, *a, **k: False)
-        assert win._confirm_and_remove_existing_dir(dest, "T", win.state.current_case_dir) is False
+        assert self._go(win, dest) == (False, None)
         assert (dest / "system").is_dir(), "the directory was removed despite a No"
 
-    def test_the_prompt_names_the_directory_at_risk(self, win, tmp_path, monkeypatch):
+    def test_the_prompt_names_the_directory_and_what_is_lost(self, win, tmp_path, monkeypatch):
         dest = tmp_path / "existing"
-        dest.mkdir()
+        (dest / "system").mkdir(parents=True)
+        (dest / "system" / "controlDict").write_text("x", encoding="utf-8")
         seen: list[str] = []
         monkeypatch.setattr(
             type(win), "_confirm", lambda self, t, m: seen.append(m) or False
         )
-        win._confirm_and_remove_existing_dir(dest, "T", win.state.current_case_dir)
+        self._go(win, dest)
         assert str(dest) in seen[0]
+        assert "2 items" in seen[0]
 
-    def test_a_failed_removal_refuses_rather_than_continuing(self, win, tmp_path, monkeypatch):
-        import shutil
+    def test_a_failed_rename_refuses_rather_than_continuing(self, win, tmp_path, monkeypatch):
+        import os
 
         dest = tmp_path / "existing"
         dest.mkdir()
         monkeypatch.setattr(
-            shutil, "rmtree", lambda *a, **k: (_ for _ in ()).throw(OSError("busy"))
+            os, "rename", lambda *a, **k: (_ for _ in ()).throw(OSError("busy"))
         )
         reported: list[str] = []
         monkeypatch.setattr(type(win), "_error", lambda self, t, m: reported.append(m))
-        assert win._confirm_and_remove_existing_dir(dest, "T", win.state.current_case_dir) is False
-        assert reported, "a failed rmtree was not reported"
+        assert self._go(win, dest) == (False, None)
+        assert reported, "a failed rename was not reported"
+
+    def test_a_folder_that_is_not_a_case_is_never_replaced(self, win, tmp_path, monkeypatch):
+        dest = tmp_path / "thesis"
+        dest.mkdir()
+        (dest / "chapter1.tex").write_text("x", encoding="utf-8")
+        asked: list[str] = []
+        monkeypatch.setattr(type(win), "_confirm", lambda self, t, m: asked.append(m) or True)
+        assert self._go(win, dest) == (False, None)
+        assert asked == [] and (dest / "chapter1.tex").is_file()
+
+    def test_the_parent_folder_spelled_as_a_dot_is_never_replaced(self, win, tmp_path):
+        """`<parent>/.` is the parent; here it holds the open case."""
+        assert self._go(win, tmp_path / ".") == (False, None)
+        assert (tmp_path / "src" / "system").is_dir()
+
+    def test_a_failed_copy_puts_the_old_case_back(self, win, tmp_path, monkeypatch):
+        dest = tmp_path / "existing"
+        (dest / "system").mkdir(parents=True)
+        (dest / "system" / "controlDict").write_text("old", encoding="utf-8")
+
+        def half_copy(self, source, dest, copy_all):
+            (dest / "system").mkdir(parents=True)
+            raise OSError(28, "No space left on device")
+
+        monkeypatch.setattr(type(win), "_copy_case", half_copy)
+        win._run_duplicate(str(win.state.current_case_dir), dest, copy_all=False)
+        assert (dest / "system" / "controlDict").read_text(encoding="utf-8") == "old"
+        assert [p.name for p in tmp_path.iterdir() if "fode-replaced" in p.name] == []
+
+    def test_a_successful_copy_leaves_nothing_set_aside(self, win, tmp_path, monkeypatch):
+        dest = tmp_path / "existing"
+        (dest / "system").mkdir(parents=True)
+        (dest / "stale.txt").write_text("old", encoding="utf-8")
+        monkeypatch.setattr(type(win), "_confirm", lambda self, t, m: "Open" not in m)
+        win._run_duplicate(str(win.state.current_case_dir), dest, copy_all=False)
+        assert (dest / "system" / "controlDict").is_file()
+        assert not (dest / "stale.txt").exists()
+        assert [p.name for p in tmp_path.iterdir() if "fode-replaced" in p.name] == []
+
+
+class TestReplaceDestinationProblem:
+    def test_what_may_and_may_not_be_replaced(self, tmp_path, monkeypatch):
+        from services.case_paths import (
+            DEST_NOT_A_CASE,
+            DEST_NOT_A_DIRECTORY,
+            DEST_PROTECTED,
+            replace_destination_problem,
+        )
+
+        home = tmp_path / "home"
+        (home / "run" / "cavity" / "system").mkdir(parents=True)
+        (home / "run" / "empty").mkdir()
+        (home / "run" / "notes").mkdir()
+        (home / "run" / "notes" / "a.txt").write_text("x", encoding="utf-8")
+        (home / "run" / "file").write_text("x", encoding="utf-8")
+        library = tmp_path / "library"
+        (library / "system").mkdir(parents=True)  # looks like a case; still protected
+        monkeypatch.setattr("pathlib.Path.home", classmethod(lambda cls: home))
+
+        check = replace_destination_problem
+        assert check(home / "run" / "absent") is None
+        assert check(home / "run" / "cavity") is None
+        assert check(home / "run" / "empty") is None
+        assert check(home / "run" / "notes") == DEST_NOT_A_CASE
+        assert check(home / "run" / "file") == DEST_NOT_A_DIRECTORY
+        assert check(home) == DEST_PROTECTED
+        assert check(home / "run" / "..") == DEST_PROTECTED
+        assert check(tmp_path) == DEST_PROTECTED  # holds home
+        assert check(library, [library]) == DEST_PROTECTED
+        assert check(home / "run" / "cavity", [home / "run" / "cavity"]) == DEST_PROTECTED
 
 
 class TestDuplicate:

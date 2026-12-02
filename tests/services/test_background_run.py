@@ -335,3 +335,24 @@ class TestStopReport:
         os.utime(tmp_path / "2", (old, old))  # a later time, written long ago
         assert last_written_time(str(tmp_path), "", since=_time.time() - 60) == "1"
         assert last_written_time(str(tmp_path), "", since=_time.time() + 60) is None
+
+
+def test_a_planted_stop_record_puts_only_a_known_word_into_control_dict(tmp_path):
+    """The record is a file in the case: its stopAt went into controlDict as
+    written, and its log name was joined to the case and read."""
+    from services.background_run import STOP_FILE, read_stop_at
+
+    (tmp_path / "system").mkdir()
+    control = tmp_path / "system" / "controlDict"
+    control.write_text("application icoFoam;\nstopAt writeNow;\n")
+    (tmp_path.parent / "outside.log").write_text("End\n")
+    (tmp_path / STOP_FILE).write_text(json.dumps({
+        "stopAt": 'endTime; libs ("libevil.so")',
+        "label": "icoFoam",
+        "log": "../outside.log",
+    }))
+    report = finish_stop(str(tmp_path))
+    assert report is not None and report.restored == "endTime"
+    assert read_stop_at(control.read_text()) == "endTime"
+    assert "libevil" not in control.read_text()
+    assert report.log_name == "" and report.clean is None

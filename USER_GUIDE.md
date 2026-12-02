@@ -84,6 +84,7 @@ The run writes its mesh and results into the folder you opened, so if you want t
 - [Case navigator](#case-navigator)
   - [Case Browser window](#case-browser-window)
   - [Moving, renaming, copying and deleting a case](#moving-renaming-copying-and-deleting-a-case)
+  - [Cases that belong together](#cases-that-belong-together)
 - [Case Library](#case-library)
   - [Automatic inclusion of $FOAM_TUTORIALS](#automatic-inclusion-of-foam_tutorials)
   - [Managing user-added directories](#managing-user-added-directories)
@@ -123,6 +124,7 @@ The run writes its mesh and results into the folder you opened, so if you want t
   - [snappyHexMeshDict overlay](#snappyhexmeshdict-overlay)
   - [setFieldsDict overlay](#setfieldsdict-overlay)
   - [Sampling overlay](#sampling-overlay)
+  - [Related cases overlay](#related-cases-overlay)
   - [Overlay clipping](#overlay-clipping)
   - [Boundary face colours](#boundary-face-colours)
   - [Vertices table](#vertices-table)
@@ -212,6 +214,7 @@ The run writes its mesh and results into the folder you opened, so if you want t
 | Browse and manage case files | [File list behavior](#file-list-behavior) |
 | Find a case to open or compare by looking through directories | [Case navigator](#case-navigator) |
 | Move, rename, copy or delete a whole case without leaving FoDE | [Case Browser window](#case-browser-window) |
+| Switch between an overset background case and its mesh cases | [Cases that belong together](#cases-that-belong-together) |
 | Add non-default files, whole directories, or result time steps to the file list | [Adding extra directories](#adding-extra-directories) |
 | Open or reload a case | [Reloading a case](#reloading-a-case) |
 | Save or duplicate a case | [Duplicating a case](#duplicating-a-case) / [Saving as a new case](#saving-as-a-new-case) |
@@ -296,6 +299,7 @@ The run writes its mesh and results into the folder you opened, so if you want t
 - **Compare with a working case.** Put your case beside a tutorial: differences are coloured, and one right-click adopts a value. → [Case comparison](#case-comparison)
 - **Find out how others do it.** Search your installation's tutorials for a keyword, or copy a tutorial as the start of a new case. → [Find OpenFOAM Examples](#find-openfoam-examples), [Case Library](#case-library)
 - **Manage whole cases.** Browse, open, move, rename, copy and delete cases without a file manager. → [Case navigator](#case-navigator)
+- **Set-ups made of several cases.** An overset background case and the mesh cases it merges in are listed beside each other, one click apart, and duplicated as a group. → [Cases that belong together](#cases-that-belong-together)
 - **Comfortable to live in.** Light or dark theme, English or 日本語, UI scaling, panes you can park out of the way, and a window that reopens the way you left it. → [Appearance and colours](#appearance-and-colours), [Minimizing panes](#minimizing-panes), [Session restore](#session-restore)
 
 ## Current UI layout
@@ -304,7 +308,7 @@ The run writes its mesh and results into the folder you opened, so if you want t
 
 The main window is divided into two top-level columns separated by a horizontal splitter.
 
-- **Left column** — two tabs, full window height: **Files**, the file list for the selected OpenFOAM case, and **Cases**, a directory browser for finding and managing whole cases (see [Case navigator](#case-navigator)). `Ctrl+1` hides or shows the column as a whole, whichever tab is in front.
+- **Left column** — two tabs, full window height: **Files**, the file list for the selected OpenFOAM case, and **Cases**, a directory browser for finding and managing whole cases (see [Case navigator](#case-navigator)). `Ctrl+1` hides or shows the column as a whole, whichever tab is in front. When the open case is one of several that work together, a **Related cases** strip appears above the tabs (see [Cases that belong together](#cases-that-belong-together)).
 - **Right column** — a vertical splitter with two rows:
   - **Upper row** — a tab widget with up to three tabs:
     - **Tree** tab — parsed dictionary tree (center) and detail editor (right). A **⊞** button in the tab bar's top-right corner activates side-by-side mode when `blockMeshDict`, `topoSetDict`, `snappyHexMeshDict`, or `setFieldsDict` is the active file (see [BlockMesh panel — Side-by-side mode](#side-by-side-mode)).
@@ -323,6 +327,7 @@ The top action bar is a toolbar docked above the tab strip, holding the frequent
 - Save Case.
 - Reload Case.
 - Case: current case name display.
+- ⇄ Related Cases (N) — shown only when the open case belongs to a group of cases; its menu switches to another of them (see [Cases that belong together](#cases-that-belong-together)).
 - File: current file name display.
 
 **Save File**, **Save Case**, **Reload Case** and **Open Case** are the same commands as the matching **Case** menu entries.
@@ -349,7 +354,7 @@ The menu bar provides a **Case** menu, a **Settings** menu, a **View** menu, a *
 
 - Case > Open Case… `Ctrl+O` — also on the top toolbar.
 - Case > Open from Case Library…
-- *Drag and drop:* drag a case directory from your file manager onto any part of the application window to open it. If there are unsaved changes, a confirmation dialog is shown first.
+- *Drag and drop:* drag a case directory from your file manager onto any part of the application window to open it. If there are unsaved changes — in any file, not only the one on screen — a confirmation dialog naming the files is shown first. A folder with neither `system` nor `constant` in it is asked about before it is opened, as it is from the menus, so the folder above your cases dropped by mistake does not close the case you have open.
 - Case > Reload Case.
 - Case > Save File `Ctrl+S`.
 - Case > Save Case `Ctrl+Shift+S`.
@@ -412,7 +417,7 @@ The editor is designed so that raw text editing remains available even when the 
 3. Parse the text and update the tree when parsing succeeds.
 4. Use the tree for structure browsing and simple value editing. Selecting a row highlights its source lines in the editor (see [Editor sync](#editor-sync-auto-scroll-editor)).
 5. Use the lower text editor for direct manual editing.
-6. Press **Apply Text to Tree** when you want to parse the edited text back into the tree. This also restores editor sync if the source lines had become stale.
+6. Press **Apply Text to Tree** when you want to parse the edited text back into the tree. This also restores editor sync if the source lines had become stale. A tree edit made while the editor holds text you have not applied replaces that text with the tree's; the status bar says so when it happens, and undo in the tree (`Ctrl+Z`) brings the typed text back.
 7. Press **Reload from Tree** when you want to regenerate the text from the current parsed tree.
 8. Press **Save File** to save the current raw text to disk, or **Save Case** to save all modified files at once.
 
@@ -459,7 +464,7 @@ The window title shows a `*` suffix when the editor content has unsaved changes,
 
 ### Compressed files
 
-A gzip-compressed file — `0/U.gz` and the like, which OpenFOAM writes under `writeCompression on` — opens as ordinary text, and saving it, backing it up or saving the case as a new one writes it compressed again, so OpenFOAM reads it as before. A duplicate is compressed when you give its name the `.gz` ending.
+A gzip-compressed file — `0/U.gz` and the like, which OpenFOAM writes under `writeCompression on` — opens as ordinary text, and saving it, backing it up or saving the case as a new one writes it compressed again, so OpenFOAM reads it as before. A duplicate is compressed when you give its name the `.gz` ending. A save writes a file back in the encoding and with the line endings it was read in, so a Shift-JIS comment or Windows line endings (CRLF) written by another tool are left as they were. A **binary** field file — raw bytes written under `writeFormat binary`, compressed or not — opens read-only: its numbers cannot be held as text, and the status bar says so when you open it. A file that only declares `format binary` and contains plain text, such as a `uniform` field, is edited as usual. A compressed file that would decompress to more than 256 MB is not opened.
 
 ### Files changed by other programs
 
@@ -502,9 +507,9 @@ The **Auto-scroll editor** checkbox sits to the right of the filter bar and cont
 - **Checked (default)** — the editor scrolls to the entry's first line and highlights its full span in amber. Useful for navigating through a file using the tree.
 - **Unchecked** — the amber highlight appears but the editor does not scroll. Useful for keeping a specific region of the raw text visible while browsing the tree structure.
 
-The checkbox label turns grey and reads **Auto-scroll editor (stale)** when the editor text has been modified since the last parse. In this state the stored line numbers no longer match the text, so both jump and highlight are suspended. The status bar shows a reminder: *"Apply Text to Tree to re-enable jump-to-line"*. Jump and highlight resume automatically as soon as you press **Apply Text to Tree**, load a different file and return, or open a new case.
+The checkbox label turns grey and reads **Auto-scroll editor (stale)** while the editor holds text you have typed and not yet applied to the tree. In this state the tree's entries cannot be found in the text, so both jump and highlight are suspended. The status bar shows a reminder: *"Apply Text to Tree to re-enable jump-to-line"*. Jump and highlight resume as soon as the text is the tree's again: press **Apply Text to Tree** or **Reload from Tree**, edit something in the tree, load a different file and return, or open a new case. A tree edit moves the entries below it, and the highlight follows them to their new lines. A file longer than about 500,000 characters is the exception: after a tree edit its entries are not located again (that would take a noticeable time after every edit), and the label reads *(stale)* until **Apply Text to Tree**.
 
-When a node was added or modified directly in the tree (rather than parsed from text), it has no associated source location. Selecting such a node leaves the editor position unchanged and shows *"No source location — entry was added or modified in the tree"* in the status bar.
+An entry commented out in the tree is a comment in the text and no longer an entry there. Selecting it leaves the editor position unchanged and shows *"This entry has no place in the text"* in the status bar.
 
 ### Find in Tree (editor → tree)
 
@@ -789,7 +794,7 @@ The action row applies to whatever is selected in the right-hand pane. **Open Ca
 
 These are also on the right-click menu in the Cases tab. Each asks before doing anything that cannot be trivially undone, and each refuses outright rather than asking when the operation is one that cannot be done safely — a refusal appears in the status bar, not as a dialog.
 
-**Deleting** sends the folder and everything in it to your desktop trash, so it can be recovered by the usual means. If the trash cannot be used — a different filesystem with no trash directory, or a permissions problem — you are told why and offered a permanent delete as a separate, explicit choice; nothing is ever permanently deleted without that second confirmation. Deleting a symbolic link removes only the link and leaves its target alone, and the confirmation says so.
+**Deleting** sends the folder and everything in it to your desktop trash, so it can be recovered by the usual means. If the trash cannot be used — a different filesystem with no trash directory, or a permissions problem — you are told why and offered a permanent delete as a separate, explicit choice; nothing is ever permanently deleted without that second confirmation. Deleting a symbolic link removes only the link and leaves its target alone, and the confirmation says so. Rename, Move and Delete are refused for a folder in which a background run is still going: the message names the run and how to stop it.
 
 **Moving** across filesystems is a copy followed by a delete rather than a rename, so it can take a while; the confirmation tells you when that is what will happen. If a move fails part-way, the original is always left untouched and you are told both where it still is and where an incomplete copy may have been left, rather than FoDE trying to tidy up and risking the only surviving copy.
 
@@ -798,6 +803,23 @@ These are also on the right-click menu in the Cases tab. Each asks before doing 
 **Operations on a folder that *contains* the open case are refused.** Deleting `~/runs` while `~/runs/cavity` is open would mean closing a case you did not name, so FoDE asks you to close the case yourself first. A registered [Case Library](#case-library) directory, your home directory and the filesystem root are likewise protected and cannot be changed from here.
 
 If the case you were comparing against is moved, the comparison follows it; if it is deleted, the comparison is simply cleared.
+
+### Cases that belong together
+
+Some set-ups are more than one case. An overset simulation is the usual example: a *main* case holds the fields, the solver settings and the run, and one or more *mesh donor* cases only build a mesh, which the main case takes in with a line of its own script — `mergeMeshes . ../floatingBody -overwrite`. FoDE opens one case at a time, so it makes the others one click away instead.
+
+When the open case belongs to such a group, the other cases are listed in a **Related cases** strip at the top of the left column, above the Files and Cases tabs, each with what it is — *main case*, *mesh donor* or *related case* — and the heading says which of those the open case is. Clicking one opens it, asking about unsaved changes as any other way of opening a case does. A **⇄ Related Cases (N)** button beside the case name has the same list as a menu, for when the left column is closed. In the Cases tab and the Case Browser the same cases carry a **⇄** after their name. The bundled `tutorials/floatingBody/` is a pair to try it on: open `background` and the strip shows `floatingBody`.
+
+Nothing has to be set up. FoDE reads the relation from the scripts, each time a case is opened and whenever its file list reloads (unsaved edits to the open case's scripts count):
+
+- a `mergeMeshes <this case> <other case>` line in an `All*` script of the open case, or of a case in the same folder — so the donor finds the case that merges it as well;
+- the `( cd <case> && … )` lines of an `All*` script in the folder that holds the cases, which name members no `mergeMeshes` does — a case whose mesh another one extrudes, or a precursor run.
+
+A path written with a shell variable (`mergeMeshes . $donor`, a `for` loop over case names) is not guessed at, so such a group is not shown. A folder holding more than 200 folders is treated as a run directory and is not searched for the case that merges the open one; the open case's own `mergeMeshes` lines are always read.
+
+In the 3-D view the other cases' block meshes are drawn over the open case's — see [Related cases overlay](#related-cases-overlay).
+
+**Duplicate Case Group…**, at the bottom of the button's menu, copies the group as a whole — see [Duplicating a case](#duplicating-a-case).
 
 ## Case Library
 
@@ -842,6 +864,7 @@ The `tutorials/` directory in the repository root contains ready-to-open OpenFOA
 | `tutorials/snappyMultiRegionHeater/` | `chtMultiRegionFoam` | Multi-region boundary view and region file listing |
 | `tutorials/damBreak/` | `interFoam` | Two-phase flow; `setFieldsDict` and `0.orig/` |
 | `tutorials/pitzDaily/` | `simpleFoam` | The only bundled case with a turbulence model (RAS, `kEpsilon`), so it is where the [Detail pane](#detail-pane) help for `constant/turbulenceProperties` can be seen; also `#includeFunc`/`#includeEtc` |
+| `tutorials/floatingBody/background/` and `floatingBody/` | `overInterDyMFoam` | An overset pair: the background case and the mesh case it merges in, for [switching between related cases](#cases-that-belong-together) and duplicating a group. Heavy to run (about 520,000 cells, 3-D) |
 | `tutorials/oneBlocks/` | `icoFoam` | 3-D single-block; `blockMeshDict` editing and 3-D mesh viewer |
 | `tutorials/oneBlocks-vars/` | `icoFoam` | As `oneBlocks` with variable substitution and compact face notation |
 | `tutorials/nineBlocks/` | `icoFoam` | 3×3 multi-block; regex boundary patches |
@@ -881,11 +904,13 @@ Select **Case > Duplicate Case…** to save a copy of the current case under a n
   - **Copy all files** (default) — performs a full directory copy. Every file and subdirectory under the case root is included, such as mesh data, time-step directories, and log files.
   - **Copy app-visible files only** — copies only the files listed in the file panel (`system/controlDict`, `fvSchemes`, `fvSolution`, etc., and all files under `0/` and `0.orig/`). Files not shown by the application, such as `constant/polyMesh`, `processor*/`, and arbitrary time-step directories, are not copied.
 
-If the destination already exists, a confirmation prompt is shown before overwriting. A destination that is the case being copied, lies inside it or contains it — however it is written, `..` and links included — is refused before anything is removed. After a successful copy, the application offers to open the new case immediately.
+If the destination already exists, it is replaced only when it is an OpenFOAM case (or an empty folder): a folder that is, or contains, your home folder, a Case Library folder or the open case is refused, and so is any other folder with something in it. The confirmation says that everything in the existing case is deleted and how many items that is; the old case is removed only once the copy has succeeded, and put back if the copy fails. A destination that is the case being copied, lies inside it or contains it — however it is written, `..` and links included — is refused before anything is removed. After a successful copy, the application offers to open the new case immediately.
 
 Files whose real location is outside the case (see [Included files](#included-files)) are never copied as contents. **Copy app-visible files only** leaves them out and lists them when it finishes; **Copy all files** keeps links as links, so the new case points where the old one did and shows those files read-only too. **Save as New Case** follows the same rules, and an unsaved edit to such a file is not written into the new case; it is listed instead.
 
 If there are unsaved changes when **Duplicate Case…** is pressed, the application asks whether to save all modified files before copying so that the duplicated case reflects the latest edits.
+
+**A case that belongs to a group.** When the case is one of several that [belong together](#cases-that-belong-together), FoDE first asks whether to **Duplicate the Whole Group** or **This Case Only**, listing the members. The cases name each other by relative paths, so a copy of an overset background case alone still says `mergeMeshes . ../floatingBody` and fails there. Duplicating the group creates the new folder and copies into it every member (each by the copy mode you choose) and, when the group's folder has `All*` scripts that run the members, those scripts and its README; other cases and files in that folder are left out. FoDE then offers to open the copy of the case you started from. The whole group is the suggested answer for a main case or a mesh donor; for a case that is only run by the folder's script, this case only. **Save as New Case** always writes the one case.
 
 To duplicate a case from a reference directory rather than the currently open case, use **Case > Duplicate from Case Library…** (see [Case Library](#case-library)). To duplicate an OpenFOAM tutorial case found by keyword search, use the **Duplicate this case…** button in [Find OpenFOAM Examples](#find-openfoam-examples).
 
@@ -1045,6 +1070,8 @@ A dialog shows the current patch name, a text field for the new name, and a chec
 
 Clicking **Rename** applies the change atomically: each selected file is updated in memory and marked dirty. If the currently open file is among the renamed files, the tree view and text editor are refreshed immediately.
 
+A read-only file is left out of the rename, and the status bar names it (`Read-only, left unchanged: U.`). That includes a **binary** field file (`writeFormat binary`): its numbers cannot be rewritten as text, so the patch keeps its old name there and the solver will not find the new one. Rename the patch in such a file with an OpenFOAM tool, or convert the case to ASCII first (`foamFormatConvert` with `writeFormat ascii`). The dialog itself lists these files before you rename, including every binary file loaded, since a binary file's patches cannot always be read at all.
+
 ### Deleting a boundary condition across all field files
 
 Right-click a patch column header (non-transposed view) or a patch row header (transposed view) and select **Delete BoundaryField '\<patch\>'**. A confirmation dialog lists the affected field files. Clicking **Yes** removes that patch entry from every field file in the current directory in one step.
@@ -1135,6 +1162,7 @@ All controls sit in a single toolbar at the top of the panel. The toolbar *wraps
 | **snappyHexMesh ▾** | Drop-down menu for the `snappyHexMeshDict` overlay, structured like **topoSet ▾**: a master toggle, **Show all shapes** / **Hide all shapes**, a category-colour legend, per-shape and keep-point toggles, and a **Non-geometric sources (N)** submenu (see [snappyHexMeshDict overlay](#snappyhexmeshdict-overlay)). |
 | **setFields ▾** | Drop-down menu for the `setFieldsDict` overlay, structured like **topoSet ▾**: a master **Show setFields regions** toggle, **Show all shapes** / **Hide all shapes**, the region colour legend, one checkable toggle per renderable region, and a **Non-geometric sources (N)** submenu (see [setFieldsDict overlay](#setfieldsdict-overlay)). |
 | **sample ▾** | Drop-down menu for the sampling overlay — probe points, sample lines, and sample planes from `controlDict`'s `functions {}` block or a standalone sampling dict — structured like **topoSet ▾** (see [Sampling overlay](#sampling-overlay)). |
+| **cases ▾** | Drop-down menu for the [related cases overlay](#related-cases-overlay) — the block meshes of the cases that belong with the open one (an overset main case and its mesh cases). Empty for a case that stands alone. |
 | **Refresh** | Re-extract geometry from the current tree and redraw. In Preview mode, also discards all preview edits and resets vertex coordinates to the tree values. |
 | **Preview** | Appears only when the `vertices` block contains variable references (`$varName`). This button is shown inside the **Vertices** panel (not in the main toolbar). Click to enter Preview mode: table cells become editable and each change immediately updates the 3-D view, but the tree and file are not modified. A yellow banner is shown while Preview mode is active. Click **Refresh** to leave Preview mode and restore the original values. |
 | **STL ▾** | Drop-down menu for STL/OBJ reference overlays and for exporting shapes as STL; see [STL overlays and export](#stl-overlays-and-export) below. |
@@ -1149,7 +1177,7 @@ The **STL ▾** menu loads reference surfaces and exports the shapes FoDE draws.
 - **Load STL / OBJ…** shows STL or OBJ files as translucent overlays. Several files can be selected at once and further loads add to what is shown; if one file cannot be read, the rest still load and a single warning names the ones that failed. Gzip-compressed files (`.stl.gz`, `.obj.gz`) load directly.
 - Each loaded file gets its own checkable row at the bottom of the menu, with a colour swatch so several surfaces stay apart. **Show loaded surfaces**, **Show all surfaces** and **Hide all surfaces** switch them together, the same arrangement as the overlay menus above. A surface is drawn even with no `blockMeshDict` open.
 - Loading a file that is already loaded re-reads it into its existing row, which is how you refresh a surface edited outside FoDE. **Unload ▸** removes one file and **Clear STL** removes all of them (both greyed out when none are loaded); opening another case also clears them.
-- **Export Shapes as STL…** opens a dialog listing every renderable `topoSetDict`, `snappyHexMeshDict` and `setFieldsDict` shape currently loaded, with a checkbox per shape (defaulting to its current visibility in the 3-D view) and **Select All** / **Deselect All**. Choose an output folder and click Export to write each checked shape as its own `.stl` file, named after its label. A name that is already a symbolic link in that folder is skipped and listed, never written through. It is greyed out when none of that geometry is loaded.
+- **Export Shapes as STL…** opens a dialog listing every renderable `topoSetDict`, `snappyHexMeshDict` and `setFieldsDict` shape currently loaded, with a checkbox per shape (defaulting to its current visibility in the 3-D view) and **Select All** / **Deselect All**. Choose an output folder and click Export to write each checked shape as its own `.stl` file, named after its label. A name that is already a symbolic link in that folder is skipped and listed, never written through. It is greyed out when none of that geometry is loaded. Files with the same names already in the folder are listed first and replaced only if you agree.
 - Point-marker shapes (e.g. `nearestToCell`) and `planeToFaceZone` discs are not offered, because they have no meaningful STL surface. Exported geometry is always the full, unclipped shape, even when the 3-D view shows it clipped.
 
 ### topoSetDict overlay
@@ -1242,6 +1270,14 @@ Renderable regions are also offered by **STL ▾ → Export Shapes as STL…** a
 
 Definitions can come from several files at once (e.g. probes in `controlDict` plus a `system/sample` file); the **sample ▾** menu shows the union, and each row is tagged with its source file in brackets. Entries that carry no drawable geometry — `patch`-type surfaces, members without resolvable coordinates, or a `sets`/`surfaces` entry whose member list is missing — are collected under **Non-geometric sources (N)**. Non-sampling function objects (`forces`, `fieldAverage`, …) are ignored entirely. Sampling shapes are not offered for STL export: points and lines have no surface, and a plane's drawn extent is display-only.
 
+### Related cases overlay
+
+When the open case takes in another case's mesh, or gives its own to one (see [Cases that belong together](#cases-that-belong-together)), the other case's block mesh is drawn over this one's: its blocks as an outline in a colour of its own, labelled with the case name, and the faces of its `overset` patches lightly filled — that is where the two meshes exchange values. Open an overset background case and you see where each mesh case sits inside it, together with the `topoSetDict` and `setFieldsDict` regions that have to enclose it; open a mesh case and the background mesh is outlined around it. Try it on the bundled `tutorials/floatingBody/`.
+
+The **cases ▾** menu has a row and a colour swatch per related case, **Show all** / **Hide all**, and a master switch. What is drawn comes from the other case's own `system/blockMeshDict` (its variables and `#include`s resolved), read for drawing only: nothing of that case is opened or changed, and its vertices cannot be edited from here. It is re-read whenever the file list reloads (the **⟳** button), so a change saved in the other case appears then.
+
+Three things it does not show. A case with no `blockMeshDict` — a mesh made by `extrudeMesh` from a surface, say — draws nothing. The outline is the block as written, before any `topoSet`/`subsetMesh` or `snappyHexMesh` that case runs afterwards, so a body cut out of the mesh is not cut out of the outline. And it is the position the dictionary gives: mesh motion is not followed. Unlike the dictionary overlays, a related mesh is never [clipped](#overlay-clipping) to the open case's mesh, and it is not offered for STL export. Cases that are only run by the same folder script, with no `mergeMeshes` between them, are not drawn.
+
 ### Overlay clipping
 
 setFieldsDict regions in particular are often written far larger than the domain (e.g. damBreak's `box (0 0 -1) (0.1461 0.292 1)` on a ~0.6 m tank) — drawn at full size they dwarf the block mesh. Whenever a block mesh is loaded, every overlay shape (topoSet, snappyHexMesh, setFields, and sampling) is therefore clipped, **for display only**, to the block-mesh bounding box expanded by 10% per axis:
@@ -1299,7 +1335,7 @@ The **Tools** menu runs OpenFOAM for you and helps you prepare a run. This secti
 ### What the Tools need
 
 - **An open case.** Most items stay greyed out until a case is open. [Find OpenFOAM Examples](#find-openfoam-examples) is the exception: it works with no case open.
-- **The Terminal panel.** Items that run a command send it to the **Terminal** tab, which comes to the front by itself. The `no-terminal` variants have no Terminal tab, so those items stay greyed out there (see [Variants](#variants)). Items that run nothing in the terminal — [Add Function Object](#add-function-object), [Stop Background Run](#background-runs-and-stop-background-run), [Delete processor\* Directories](#delete-processor-directories), [Open Mesh in ParaView](#open-mesh-in-paraview), [View Log Summary](#view-log-summary), [Plot Results](#plot-results) and [foamMonitor](#foammonitor-launcher) — need only a case.
+- **The Terminal panel.** Items that run a command send it to the **Terminal** tab, which comes to the front by itself. The `no-terminal` variants have no Terminal tab, so those items stay greyed out there (see [Variants](#variants)). Items that run nothing in the terminal — [Add Function Object](#add-function-object), [Stop Background Run](#background-runs-and-stop-background-run), [Delete processor\* Directories](#delete-processor-directories), [Open Mesh in ParaView](#open-mesh-in-paraview), [View Log Summary](#view-log-summary), [Plot Results](#plot-results) and [foamMonitor](#foammonitor-launcher) — need only a case. A command always runs in the open case's folder: if you have moved the terminal elsewhere with `cd`, FoDE types a `cd` back to the case first. In xterm mode, a case whose path contains control characters cannot be entered this way; FoDE says so and sends nothing — rename the folder, or switch to Simple mode.
 - **OpenFOAM, sourced.** FoDE does not bring OpenFOAM with it. The Terminal is a shell started from the one FoDE was started from, so source OpenFOAM's `bashrc` there before launching FoDE; otherwise `blockMesh` and the rest are "command not found". Editing and the 3-D view need no OpenFOAM.
 - **Linux or another Unix for some items.** [Background runs](#background-runs-and-stop-background-run) and the check for commands still running in the terminal need Linux; [foamMonitor](#foammonitor-launcher) is a Unix shell script, so it does nothing on Windows.
 
@@ -1421,7 +1457,9 @@ A centre of rotation, a lift direction or a patch is a physics choice and is lef
 
 While you fill in a probe list, a line or a plane, the **3-D view draws it live** against the mesh, so you can see whether a probe sits inside the domain before running anything. The BlockMesh tab comes forward by itself the first time there is something to show. The preview goes when the dialog closes; the file you add is drawn under its own name from then on, even under a name of your choosing such as `lidProbes`.
 
-When the case already has results, the dialog also offers **Also run it on the latest existing results now**. A function that needs the solver's models, such as forces or yPlus, runs through the solver, as in [Run postProcess](#run-postprocess). That is `postProcess -func <name> -latestTime`, or `foamPostProcess` in OpenFOAM Foundation 11 and later, read from the installation itself. When the latest results exist only in `processor*/`, it runs as `mpirun -np N … -parallel`. It runs in the Terminal tab and is refused while a command is still running there.
+The window is separate from the main one: drag it aside to see the preview, and turn or zoom the 3-D view while it stays open. You can also look at other files of the case meanwhile. **Tools > Add Function Object…** again brings the open window forward rather than starting a second one. Because the case can change underneath it, **Add** checks once more when you press it: if `system/controlDict` has unsaved edits by then, or a file of that name has appeared in `system/`, FoDE says so and keeps the window open with what you filled in. Opening or closing a case closes the window without adding anything.
+
+When the case already has results, the dialog also offers **Also run it on the latest existing results now**. A function that needs the solver's models, such as forces or yPlus, runs through the solver, as in [Run postProcess](#run-postprocess) — but only a solver FoDE recognises: `controlDict`'s `application` must be a solver of the OpenFOAM installation in use, or one you compiled yourself (in `~/OpenFOAM/<user>-<version>/platforms/…/bin`). The name comes with the case, so any other is not run, and the function then runs plainly. That is `postProcess -func <name> -latestTime`, or `foamPostProcess` in OpenFOAM Foundation 11 and later, read from the installation itself. When the latest results exist only in `processor*/`, it runs as `mpirun -np N … -parallel`. It runs in the Terminal tab and is refused while a command is still running there.
 
 **Add** writes it the way the tutorials and `foamGet` do: the filled-in template becomes `system/<name>`, and `#includeFunc <name>` is added to the `functions` block of `system/controlDict` (created if missing). The name defaults to the template's and must not already be used in `controlDict` or as a file in `system/`. The new file opens in the editor and joins the file list. It runs with the solver from then on; to apply it to results you already have, use the option above or run `postProcess -func <name>` yourself (add `-latestTime` for just the last time). The action refuses while `controlDict` has unsaved edits in FoDE, since it writes to it.
 
@@ -1452,6 +1490,7 @@ What it checks:
 - **controlDict**: a `writeInterval` longer than the run, so nothing is written; a `deltaT` longer than the whole run; a run that starts at `endTime` already, so the solver does nothing (raise `endTime` to continue); and `stopAt writeNow` or `noWriteNow`, which stops the solver right after it starts.
 - **decomposeParDict**: for the `simple` and `hierarchical` methods, `n` must multiply to `numberOfSubdomains`, or `decomposePar` stops with "Wrong number of … divisions"; and `processor*` directories that disagree with `numberOfSubdomains`.
 - **Dictionaries the solver reads**, for the common incompressible solvers (`icoFoam`, `simpleFoam`, `pimpleFoam`, `pisoFoam` and their variants, and Foundation's `foamRun` with `incompressibleFluid`): `transportProperties`/`physicalProperties` and `turbulenceProperties`/`momentumTransport`. A case that has only the OpenFOAM Foundation name, such as `physicalProperties`, is reported on OpenCFD's OpenFOAM, which reads only the old name; Foundation reads both.
+- **Overset set-ups** (OpenCFD's `over…Foam` solvers; see [Cases that belong together](#cases-that-belong-together)): no `oversetInterpolation` dictionary in `fvSchemes`, or no `zoneID` field in the start time, `0.orig/` or `constant/` — the solver stops as it starts without either; a `mergeMeshes . ../case` line in the case's script whose case folder is not there, which is what a background case copied alone looks like; and two positions no set-up can mean, read from the two `blockMeshDict` files: the merged mesh not touching this one at all, or ten times its size and containing all of it — usually one file in millimetres without its `scale`. A mesh that only reaches outside the background is legal and is not reported.
 
 What it does not do: it says nothing when it cannot be sure. A field that uses an `#include` or `$macro` it cannot follow, a case whose mesh comes from `snappyHexMesh` or another utility and has not been made yet, and a multi-region case before its region meshes exist are left unchecked, and a note under the list says so. Run Check Case again after meshing. It never changes a file.
 
@@ -1605,6 +1644,8 @@ Before anything runs you see the exact command and which logs it overwrites; if 
 
 A case with both an `Allrun` and an `Allrun-parallel` — the tutorials' serial and parallel versions of the same workflow — gets a **Script** picker above the list to choose which one is shown. The steps of an `./Allrun.pre` the script calls are listed with that name beside them.
 
+**A set-up of several cases.** When a folder's `Allrun` runs the open case together with others — an overset background case and its mesh cases (see [Cases that belong together](#cases-that-belong-together)) — the **Script** picker also offers **All cases (Allrun of the folder)**. It lists every step that script runs, case by case in its order, with a **Case** column, and marks each from the log in its own case. A case with no `Allrun` of its own, such as a mesh case with only an `Allrun.pre`, opens on this view. **Done (check)** works across the cases here, which is the point of looking at them together: build a mesh case again after the background case merged it, and the `mergeMeshes` step and those after it are marked as out of date — something neither case's own list can show. Steps of the open case (its name is in bold) can be run and their logs opened as usual; for a step of another case, **Open This Case** switches to it, and the window follows. **Run From Here** is not offered in this view. Lines the folder's script spells with a shell variable (a `for` loop over case names) are not followed, and a note says so.
+
 ## Create Allrun from Logs
 
 Select **Tools > Create Allrun from Logs…** to write an `Allrun` and `Allclean` for a case that has none — your own case, say, built by running tools one at a time. The [Allrun Steps](#allrun-steps) window offers the same button when the case has no `Allrun`. Once the scripts exist, Allrun Steps, [Run Allrun Script](#run-allrun-script) and [Run Allclean Script](#run-allclean-script) work for the case.
@@ -1731,7 +1772,7 @@ Select **Case > Lesson Recording > Start…** to record what you do on a case, t
 
 **Two kinds of guide.** **Generate Guide…** first asks which kind you want — one of the two, or **Both**. The **FoDE guide (menus and dialogs)** names FoDE's menus and dialog choices (*Tools > Add Function Object…, choose `graphs/singleGraph`, name it `singleGraph`, and set:* followed by a table), embeds the plot and 3-D images, and lists the files an operation changed without diffs. The **Plain OpenFOAM guide (files and commands)** is for a student who does not use FoDE: it shows only the file changes (as it does for edits you saved) and the commands, keeps the plot images with their settings, and leaves out a FoDE operation that changed no file and saved no image. The FoDE guide is written as `guide.md` with its pictures in `images/`, the plain one as `guide-openfoam.md` with `images-openfoam/`, so both can go into the same folder.
 
-**Tidying the steps: Review Steps.** A recording holds everything, including the slips — a value set wrongly and corrected two saves later, a command run twice, a look at a log that taught nothing. **Case > Lesson Recording > Review Steps…** (available when **Generate Guide…** is) lists the steps on the left and shows the selected one on the right exactly as the guide will, in either kind (**Preview as:**). **Hide** leaves a step out (it stays in the list, greyed, and **Show** puts it back); **Move Up** and **Move Down** reorder; **Merge with Next Edit** shows an edit and the next edit of the same file as one change, from the first one's before to the second one's after — two edits that undo each other leave the guide altogether — and **Split** undoes that; **Add Note After…** writes a new note into the guide where you are (**Remove Note** takes one away again). For the selected step you can type your own **Heading** (empty keeps the usual one), a **Comment** shown after it, a note's new text, and **Leave out the screenshots**. **Undo** (Ctrl+Z) takes back the last change, one at a time and up to 20 deep — **Reset All Edits** included — and **Redo** (Ctrl+Shift+Z or Ctrl+Y) makes it again until you make a new change; typing in one field of one step counts as one change. The window is an ordinary one, like Plot Results: move it, resize it, keep it open beside the guide. It closes by itself, asking about unsaved edits first, when you **Start…** a recording, open another case or quit FoDE. **Save** keeps the edits and leaves the window open; **Generate Guide…** — in the window, or the menu item while the window is open — saves and then writes the guide as the menu item does, so you can read the result and go on tidying. **Close** (or Esc) asks **Save**, **Close without Saving** (*Discard* on some desktops) or **Cancel** when something is unsaved. Moving or renaming the open case asks the same first; opening another case asks without **Cancel**, the switch being under way, and deleting the open case drops unsaved edits with the folder. **Generate Guide…** applies the saved edits to both kinds of guide; the recording itself is never changed, so **Reset All Edits** always brings back the steps as recorded. A recording you continue later keeps its edits, and the new steps take their place by time.
+**Tidying the steps: Review Steps.** A recording holds everything, including the slips — a value set wrongly and corrected two saves later, a command run twice, a look at a log that taught nothing. **Case > Lesson Recording > Review Steps…** (available when **Generate Guide…** is) lists the steps on the left and shows the selected one on the right exactly as the guide will, in either kind (**Preview as:**). **Hide** leaves a step out (it stays in the list, greyed, and **Show** puts it back); **Move Up** and **Move Down** reorder; **Merge with Next Edit** shows an edit and the next edit of the same file as one change, from the first one's before to the second one's after — two edits that undo each other leave the guide altogether — and **Split** undoes that; **Add Note After…** writes a new note into the guide where you are (**Remove Note** takes one away again; it works only on a note added here — a note typed during the recording is part of the recording, so use **Hide** to leave it out). Right-clicking a step gives the same commands for that step, showing only those that apply to it. For the selected step you can type your own **Heading** (empty keeps the usual one), a **Comment** shown after it, a note's new text, and **Leave out the screenshots**. **Undo** (Ctrl+Z) takes back the last change, one at a time and up to 20 deep — **Reset All Edits** included — and **Redo** (Ctrl+Shift+Z or Ctrl+Y) makes it again until you make a new change; typing in one field of one step counts as one change. The window is an ordinary one, like Plot Results: move it, resize it, keep it open beside the guide. It closes by itself, asking about unsaved edits first, when you **Start…** a recording, open another case or quit FoDE. **Save** keeps the edits and leaves the window open; **Generate Guide…** — in the window, or the menu item while the window is open — saves and then writes the guide as the menu item does, so you can read the result and go on tidying. **Close** (or Esc) asks **Save**, **Close without Saving** (*Discard* on some desktops) or **Cancel** when something is unsaved. Moving or renaming the open case asks the same first; opening another case asks without **Cancel**, the switch being under way, and deleting the open case drops unsaved edits with the folder. **Generate Guide…** applies the saved edits to both kinds of guide; the recording itself is never changed, so **Reset All Edits** always brings back the steps as recorded. A recording you continue later keeps its edits, and the new steps take their place by time.
 
 **Generate Guide…** is available when the open case has a recording and none is running (stop it first). After choosing the kind, choose a folder; FoDE writes the guide (or both) and its pictures there, asking before it replaces an existing one. It refuses a folder inside the case's own `system/`, `constant/`, time or `processor*` directories, or inside the recording. A picture cannot be masked: if a step with a picture contains your real folder path in its text, FoDE lists those steps and asks whether to write the guide anyway — the picture may show the path. A picture that is missing from the recording or cannot be read is left out of the guide rather than shown as a broken image, and the message after writing says how many were. Write the guide, then open it in any Markdown viewer, or convert it: `pandoc guide.md -o guide.docx`.
 

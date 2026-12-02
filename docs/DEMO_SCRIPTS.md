@@ -23,6 +23,7 @@ Every movie below is **scripted in full and runs**: `tools/demo_driver.py` drive
 | 15 — Serial and parallel Allruns | `cavity-create-allrun-parallel` | bundled `tutorials/cavity/cavity` | ~95 s | https://vimeo.com/1247139405?texttrack=en |
 | 16 — Plotting what a run wrote | `pitzDaily-plot-results` | two `pitzDaily` runs from `tools/stage_plot_cases.sh` — **not** bundled | ~122 s | https://vimeo.com/1249931669?texttrack=en |
 | 17 — Teaching from your own work | `damBreak-lesson-recording` | bundled `tutorials/damBreak` | ~168 s | https://vimeo.com/1251160973?texttrack=en |
+| 18 — Two cases, one set-up | `floatingBody-related-cases` | bundled `tutorials/floatingBody` | ~86 s | https://vimeo.com/1251689632?texttrack=en |
 
 ## Choosing what to show
 
@@ -401,6 +402,26 @@ Layout: the file list, the tree and the Terminal tab; the 3-D view comes forward
 | 2:38 | The files | Review Steps closed; `ls ../guide` in the Terminal tab: `guide.md`, `guide-openfoam.md`, `images`, `images-openfoam` | guide.md and guide-openfoam.md, ready for your students. |
 
 Shooting this movie found three faults, all fixed before the take: the light theme drew disabled buttons in the same black as enabled ones, so Review Steps' Undo, Redo, Split and Save looked usable when they were not (the theme now sets disabled colours, as the dark one always did); a setFields run behind *Restore 0/ from 0.orig/ first* was headed *Run rm* in the guide, after the first word of `rm -rf 0 && cp -r 0.orig 0 && setFields`, and is now headed by the tool the menu ran; and — the driver's fault, not the app's — a closed non-modal window's pixels stayed over the main window, because the driver scrubbed only after a menu or a modal dialog closed.
+
+## Movie 18 — Two cases, one set-up (`floatingBody`, ~86 s)
+
+**Scene:** `floatingBody-related-cases`. **Cases:** bundled `tutorials/floatingBody` — `background` and the `floatingBody` mesh case — copied as one folder into scratch. **What it argues:** an overset set-up is two cases, and FoDE treats them as belonging together without being told: it names the other case, crosses to it in a click, and copies both.
+
+Layout: the file list wide enough to read the strip above it, the tree over the editor; the 3-D view comes forward for the donor's mesh and stays for the rest.
+
+| At | Beat | On screen | Narration |
+|---|---|---|---|
+| 0:00 | Two cases, one set-up | `background` open on `controlDict`; above the Files tab the strip reads `floatingBody (mesh donor)` | An overset simulation is rarely one case. This is the background case: it holds the fields, the solver settings and the run. And above the file list, FoDE already names the case that goes with it. |
+| 0:10 | Where the relation comes from | `Allrun.pre` in the editor, scrolled to `mergeMeshes . ../floatingBody -overwrite` | Nothing was set up for that. The relation is a line of the case's own script: mergeMeshes takes in the mesh that the other case builds. FoDE reads that line, so there is nothing to declare and nothing to keep in step. |
+| 0:19 | One click across | A click on the strip; `floatingBody` opens and the strip now reads `background (main case)` | So the other case is one click away. It opens like any case, and from here the strip points back, to the main case. |
+| 0:26 | Its mesh | The BlockMesh tab: the donor's block, and around it the outline of the background mesh; `cases ▾` in the toolbar | This one holds no fields at all. It only builds a mesh. And around its block, FoDE outlines the background mesh it will be merged into, so you can see where it sits. |
+| 0:35 | Marked in the list too | The Cases tab: `background ⇄` beside the open `floatingBody` | In the Cases tab the related case carries the same mark, so it is easy to find among its neighbours. |
+| 0:50 | A copy that still works | Back in `background`; **Case > Duplicate Case…** and the question listing both cases, **Duplicate the Whole Group** suggested | Copying is where a set-up like this usually breaks. A copy of the background case alone still looks for the other case beside it, and finds nothing. So FoDE asks, and suggests the whole group. |
+| 0:59 | One new folder | The Duplicate Case Group dialog: source `floatingBody`, destination `floatingBody_copy` | Both cases go into one new folder. |
+| 1:07 | The copy finds its donor | **OK**, **Yes**; the copy's `background` opens, the strip naming `floatingBody` | The copy opens, and its strip names its own mesh case: the copy beside it, not the original. |
+| 1:16 | The same line, still good | The copy's `Allrun.pre`, the same `mergeMeshes` line; the status bar shows the path under `floatingBody_copy` | The script is the copy's own, and the same line still leads to a case that is there. The set-up works where it landed. |
+
+Nothing is run: the case is about 520,000 cells, and the movie is about getting between the cases, not about the solver. The staging copies the whole `tutorials/floatingBody` folder so the two cases sit side by side as they do in the repository, and `clean` removes `floatingBody_copy`, which a step creates — left from the take before, it would turn the copy into a refusal, since a folder that is not a case is never replaced. Both strip clicks name their target as `related_cases_bar._buttons.0` rather than by label: the label is a case name read at run time, and the button-label check accepts only text the UI source spells.
 
 ## Recording
 

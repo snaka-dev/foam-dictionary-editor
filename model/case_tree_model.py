@@ -2,7 +2,7 @@
 # Copyright (C) 2025-2026 Shinji NAKAGAWA
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import cast
 
@@ -17,6 +17,9 @@ from ui.theme import colors
 # the file list already marks rows this way (" ⇢" for symlinks, " ↳" for
 # includes). It also survives selection, which a ForegroundRole colour does not.
 CASE_MARKER = "◆ "
+# After the name of a case that belongs with the open one (services/case_group.py).
+# A glyph for the reason CASE_MARKER is one: it survives selection.
+RELATED_MARKER = " ⇄"
 
 
 class _Node:
@@ -69,6 +72,7 @@ class CaseTreeModel(QAbstractItemModel):
         self._describe = describe
         self._root = _Node(None, None)
         self._open_case: str | None = None
+        self._related: frozenset[Path] = frozenset()
         self._descend_overrides: set[Path] = set()
         self._include_hidden = False
 
@@ -101,6 +105,16 @@ class CaseTreeModel(QAbstractItemModel):
         for path in (previous, case_dir):
             if path:
                 self._emit_changed_for_path(Path(path))
+
+    def set_related_cases(self, case_dirs: Iterable[str]) -> None:
+        """Mark the cases that belong with the open one (a trailing ``⇄``)."""
+        related = frozenset(_safe_resolve(Path(p)) for p in case_dirs)
+        if related == self._related:
+            return
+        changed = related ^ self._related
+        self._related = related
+        for path in changed:
+            self._emit_changed_for_path(path)
 
     def set_descend_override(self, path: Path, descend: bool) -> None:
         """Allow (or stop allowing) descending into the case directory *path*.
@@ -268,7 +282,10 @@ class CaseTreeModel(QAbstractItemModel):
         if role == self.ENTRY_ROLE:
             return entry
         if role == Qt.ItemDataRole.DisplayRole:
-            return f"{CASE_MARKER}{entry.name}" if entry.is_case else entry.name
+            if not entry.is_case:
+                return entry.name
+            related = self._related and _safe_resolve(entry.path) in self._related
+            return f"{CASE_MARKER}{entry.name}{RELATED_MARKER if related else ''}"
         if role == Qt.ItemDataRole.ToolTipRole:
             return self._describe(entry) if self._describe is not None else str(entry.path)
         if role == Qt.ItemDataRole.FontRole:

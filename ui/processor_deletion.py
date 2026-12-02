@@ -8,7 +8,7 @@ the clicks a user made meanwhile queued up and fired afterwards. Here the
 deletion runs on a worker thread behind an application-modal progress dialog:
 the window keeps repainting, nothing can be clicked behind it, and **Stop**
 ends it between two time directories, which is always safe because every
-target was verified before the run began (see services/solver_run.py).
+target was verified before the run began (see services/processor_deletion.py).
 
 Two checks run on the same thread first, because they are the ones whose
 answer can change between the confirmation and the deletion, or that take
@@ -23,19 +23,19 @@ from PySide6.QtCore import QEventLoop, Qt, Signal
 from PySide6.QtWidgets import QProgressDialog, QWidget
 
 from i18n import tr
-from services.solver_run import (
+from services.processor_deletion import (
     DeletionCheck,
     DeletionResult,
     case_activity_problem,
     delete_processor_data,
     verify_compressed,
 )
-from ui.dialogs._worker_thread import _CancellableWorkerThread
+from ui.worker_thread import CancellableWorkerThread
 
 _PERMILLE = 1000
 
 
-class _DeletionThread(_CancellableWorkerThread):
+class _DeletionThread(CancellableWorkerThread):
     step = Signal(int, int, str)  # done, total, case-relative path
     checking = Signal(int, str)  # permille of compressed bytes read, path
 
@@ -57,7 +57,7 @@ class _DeletionThread(_CancellableWorkerThread):
                 self.checking.emit(done * _PERMILLE // max(total, 1), rel)
 
             found = verify_compressed(
-                self._case_dir, self._check, report, lambda: self._cancelled
+                self._case_dir, self._check, report, lambda: self.cancelled
             )
             if found is None:
                 self.result = DeletionResult((), True, 0, targets)
@@ -69,7 +69,7 @@ class _DeletionThread(_CancellableWorkerThread):
             self._case_dir,
             self._check,
             progress=lambda done, total, rel: self.step.emit(done, total, rel),
-            cancelled=lambda: self._cancelled,
+            cancelled=lambda: self.cancelled,
         )
 
 
@@ -92,7 +92,7 @@ def run_deletion_with_progress(
     thread = _DeletionThread(case_dir, check, full_gz)
 
     def on_checking(permille: int, rel: str) -> None:
-        if not thread._cancelled:
+        if not thread.cancelled:
             dialog.setMaximum(_PERMILLE)
             dialog.setValue(permille)
             if rel:

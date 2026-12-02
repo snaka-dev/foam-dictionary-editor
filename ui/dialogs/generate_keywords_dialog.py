@@ -17,11 +17,11 @@ from PySide6.QtWidgets import (
 )
 
 from i18n import tr
-from ui.dialogs._worker_thread import _CancellableWorkerThread
 from ui.widgets.installation_selector import InstallationSelector
+from ui.worker_thread import CancellableWorkerThread
 
 
-class _GeneratorThread(_CancellableWorkerThread):
+class _GeneratorThread(CancellableWorkerThread):
     finished_ok = Signal(int, str)   # count, output_path
 
     def __init__(self, project_dir: Path | None = None) -> None:
@@ -33,7 +33,7 @@ class _GeneratorThread(_CancellableWorkerThread):
             from app_config.keyword_generator import generate
             count, path = generate(
                 progress=lambda msg: self.progress.emit(msg),
-                cancelled=lambda: self._cancelled,
+                cancelled=lambda: self.cancelled,
                 project_dir=self._project_dir,
             )
             self.finished_ok.emit(count, str(path))
@@ -154,7 +154,6 @@ class GenerateKeywordsDialog(QDialog):
     # ── cleanup ───────────────────────────────────────────────────────────────
 
     def closeEvent(self, event) -> None:
-        if self._thread and self._thread.isRunning():
-            self._thread.cancel()
-            self._thread.wait(2000)
+        if self._thread:
+            self._thread.stop_and_wait()
         super().closeEvent(event)

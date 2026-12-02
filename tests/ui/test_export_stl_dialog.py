@@ -207,3 +207,29 @@ def test_export_never_writes_through_a_link_at_a_shape_name(qapp, tmp_path):
     assert not dangling_target.exists()
     assert (out / f"{first}.stl").is_symlink()
     assert len([f for f in out.glob("*.stl") if not f.is_symlink()]) == len(topo) - 2
+
+
+def test_export_asks_before_replacing_and_no_keeps_the_files(qapp, tmp_path, monkeypatch):
+    """An existing <name>.stl was written over with nothing said."""
+    topo = _topo_shapes()
+    dlg = ExportStlDialog(topo, set(), [], set(), None)
+    dlg._select_all()
+    dlg._folder_edit.setText(str(tmp_path))
+    first = next(iter(dlg._file_names().values()))
+    (tmp_path / first).write_text("mine")
+
+    asked = []
+    monkeypatch.setattr(
+        QMessageBox, "question",
+        staticmethod(lambda *a, **k: asked.append(a[2]) or QMessageBox.StandardButton.No),
+    )
+    dlg._export()
+    assert len(asked) == 1 and first in asked[0]
+    assert (tmp_path / first).read_text() == "mine"
+    assert sorted(p.name for p in tmp_path.iterdir()) == [first]
+
+    monkeypatch.setattr(
+        QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes)
+    )
+    dlg._export()
+    assert (tmp_path / first).read_bytes() != b"mine"

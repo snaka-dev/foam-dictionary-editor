@@ -107,3 +107,42 @@ inlet { type someType; }
     root = _parse(text)
     targets = find_rename_targets("inlet", {"/case/system/fvSolution": root})
     assert targets == {}
+
+
+# ── changing a field file's patches ─────────────────────────────────────────
+
+def _field():
+    from foam.parser import OpenFoamParser
+
+    return OpenFoamParser(
+        "boundaryField\n{\n    inlet { type fixedValue; value uniform 1; }\n"
+        "    walls { type noSlip; }\n}\n"
+    ).parse()
+
+
+def test_a_patch_is_found_appended_filled_and_removed():
+    from foam import boundary_patch as bp
+    from foam.writer import write_root
+
+    root = _field()
+    field = bp.find_boundary_field(root)
+    assert field is not None and bp.find_patch(root, "walls").name == "walls"
+    assert bp.find_patch(root, "outlet") is None
+
+    patch = bp.append_new_patch(field, "outlet")
+    bp.set_patch_children(patch, bp.parse_patch_content("type zeroGradient;"))
+    assert patch.parent is field and patch.children[0].parent is patch
+    assert "outlet" in write_root(root) and "zeroGradient" in write_root(root)
+
+    assert bp.remove_patch(root, "inlet") and not bp.remove_patch(root, "inlet")
+    text = write_root(root)
+    assert "inlet" not in text and "walls" in text and "outlet" in text
+
+
+def test_a_file_without_boundary_field_has_no_patches():
+    from foam import boundary_patch as bp
+    from foam.parser import OpenFoamParser
+
+    root = OpenFoamParser("application icoFoam;\n").parse()
+    assert bp.find_boundary_field(root) is None
+    assert bp.find_patch(root, "inlet") is None and not bp.remove_patch(root, "inlet")

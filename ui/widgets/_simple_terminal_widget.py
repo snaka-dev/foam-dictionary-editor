@@ -88,7 +88,7 @@ class SimpleTerminalWidget(QWidget):
             if not self._process.waitForFinished(3000):
                 self._process.kill()
 
-    def set_working_directory(self, path: str) -> None:
+    def set_working_directory(self, path: str) -> bool:
         self._cwd = path
         if sys.platform == "win32":
             # Never type the path into cmd.exe: shlex quoting means nothing to
@@ -102,19 +102,24 @@ class SimpleTerminalWidget(QWidget):
                 self._process.waitForFinished(3000)
                 self._restarting = False
                 self._start_shell()
-            return
+            return True
         # QProcess buffers writes made while still Starting and flushes them
         # once the shell is up, so only skip when the process is not running.
         if self._process.state() != QProcess.ProcessState.NotRunning:
             self._execute(f"cd {shlex.quote(path)}")
+        return True
 
     def shell_pid(self) -> int | None:
         """The shell's process id, for TerminalPanel.running_commands."""
         pid = self._process.processId()
         return int(pid) if pid else None
 
-    def run_command(self, cmd: str) -> None:
+    def run_command(self, cmd: str) -> bool:
+        # The shell reads a pipe, with no line editor in between: a quoted
+        # control character is only a character here (compare the xterm
+        # widget's `typable`).
         self._execute(cmd)
+        return True
 
     def _apply_dark_theme(self) -> None:
         palette = self._output.palette()

@@ -81,62 +81,6 @@ def test_source_line_zero_never_negative():
     assert all(n.source_line >= 0 for n in root.children)
 
 
-# ── _find_deepest ─────────────────────────────────────────────────────────────
-
-class _FakeWindow:
-    """Minimal stand-in for MainWindow to call _find_deepest without Qt."""
-
-    from ui.mixins._tree_sync_ops import _TreeSyncOpsMixin
-
-    _find_deepest = _TreeSyncOpsMixin._find_deepest
-
-
-_finder = _FakeWindow()
-
-
-def _node(name, start, end, children=None, node_type="word"):
-    from foam.nodes import FoamNode
-    n = FoamNode(name=name, node_type=node_type)
-    n.source_line = start
-    n.source_end_line = end
-    n.children = children or []
-    return n
-
-
-def test_find_deepest_single_match():
-    child = _node("a", 2, 2)
-    root = _node("root", 0, 0, [child], node_type="dictionary")
-    assert _finder._find_deepest(root, 2) is child
-
-
-def test_find_deepest_no_match_returns_none():
-    child = _node("a", 3, 3)
-    root = _node("root", 0, 0, [child], node_type="dictionary")
-    assert _finder._find_deepest(root, 10) is None
-
-
-def test_find_deepest_prefers_innermost():
-    inner = _node("inner", 3, 4)
-    outer = _node("outer", 1, 6, [inner], node_type="dictionary")
-    root = _node("root", 0, 0, [outer], node_type="dictionary")
-    assert _finder._find_deepest(root, 3) is inner
-
-
-def test_find_deepest_falls_back_to_outer_when_line_between_children():
-    child_a = _node("a", 2, 2)
-    child_b = _node("b", 5, 5)
-    outer = _node("outer", 1, 6, [child_a, child_b], node_type="dictionary")
-    root = _node("root", 0, 0, [outer], node_type="dictionary")
-    # Line 4 is inside outer but between a and b — should return outer.
-    assert _finder._find_deepest(root, 4) is outer
-
-
-def test_find_deepest_zero_source_line_skipped():
-    no_src = _node("nosrc", 0, 0)  # unset source lines
-    root = _node("root", 0, 0, [no_src], node_type="dictionary")
-    assert _finder._find_deepest(root, 1) is None
-
-
 # ── boundary_block / region_block source lines ────────────────────────────────
 
 _BOUNDARY_TEXT = "boundary\n(\n    inlet\n    {\n        type patch;\n    }\n);\n"
@@ -222,14 +166,3 @@ def test_block_entry_source_end_line_lands_on_last_content_line_not_blank_separa
     # entry's leading_trivia instead.
     assert first.source_end_line == 5
     assert second.source_line == 7
-
-
-def test_find_deepest_descends_into_boundary_block():
-    # Regression: boundary_block/region_block nodes with source_line==0 were
-    # silently skipped, so Find in Tree never reached their children.
-    root = parse(_BOUNDARY_TEXT)
-    boundary = root.children[0]
-    patch = boundary.children[0]
-    result = _finder._find_deepest(root, patch.source_line)
-    assert result is not None
-    assert result.source_line > 0

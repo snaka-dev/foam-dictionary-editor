@@ -312,7 +312,7 @@ mypy
 
 ### `ui/mixins/` 分割の型付け
 
-`ui/main_window.py` の `MainWindow` は 21 個の mixin と `QMainWindow` から構成されています(下記「プロジェクト構成」の `ui/mixins/` の項目を参照)。各 mixin はランタイム上は共通の基底クラスを持たないただのクラスであり、実際の合成は `MainWindow` がそれらすべてを継承した時点で初めて成立します。これは `mypy` にとって問題です。`mypy` は各 mixin モジュールを単独で型チェックするため、素の `class _FileOpsMixin:` では `self` がいずれ `.tree` や `.state`、`._load_tree()` を持つことを知る術がありません。
+`ui/main_window.py` の `MainWindow` は 22 個の mixin と `QMainWindow` から構成されています(下記「プロジェクト構成」の `ui/mixins/` の項目を参照)。各 mixin はランタイム上は共通の基底クラスを持たないただのクラスであり、実際の合成は `MainWindow` がそれらすべてを継承した時点で初めて成立します。これは `mypy` にとって問題です。`mypy` は各 mixin モジュールを単独で型チェックするため、素の `class _FileOpsMixin:` では `self` がいずれ `.tree` や `.state`、`._load_tree()` を持つことを知る術がありません。
 
 `ui/mixins/_protocol.py` の `MainWindowProtocol`(`QMainWindow` を継承する通常のクラスであり、`typing.Protocol` ではありません — mypy は非 protocol を基底に持つ protocol を拒否します)が、その結合済みの全体像を宣言しています。`MainWindow.__init__`/`_build_ui()` が設定するすべてのウィジェット/状態属性、そしてどの mixin が定義するメソッドも、実物と一致するシグネチャで宣言されています。各 mixin は次のようにします:
 
@@ -405,6 +405,7 @@ foam-dictionary-editor/
 │   ├── block_mesh_extractor.py       # blockMeshDict から頂点・hex ブロック・境界面を抽出
 │   ├── var_resolver.py               # $var と #eval{} の共通解決: build_var_map()
 │   ├── shapes.py                     # SourceShape: 各抽出器の形状クラスの共通基底
+│   ├── related_mesh.py               # 別のケースの blockMeshDict を 3D ビュー用の輪郭として読む（重合格子の提供ケース）
 │   ├── topo_set_extractor.py         # topoSetDict の action_entry から描画用ジオメトリを抽出
 │   ├── set_fields_extractor.py       # setFieldsDict の regions ( … ) から領域ジオメトリを抽出
 │   ├── sampling_extractor.py         # controlDict／サンプリング辞書からプローブ・線・平面を抽出
@@ -419,6 +420,10 @@ foam-dictionary-editor/
 │   ├── parser.py
 │   ├── utils.py
 │   ├── value_parse.py                # FoamTreeModel.setData を支える Qt 非依存の値検証
+│   ├── variants.py                   # variant_base(): 既知の辞書のサフィックス付きバリアント（decomposeParDict.4）
+│   ├── source_spans.py               # 各ノードがエディタのテキストのどの行にあるか（ツリー編集後も）
+│   ├── adopt.py                      # 別のツリーのエントリをこのツリーのどこに入れるか（計画のみ）
+│   ├── comment_toggle.py             # エントリのコメントアウトと復元（テキスト側）
 │   └── writer.py
 ├── model/
 │   ├── __init__.py
@@ -460,6 +465,16 @@ foam-dictionary-editor/
 ├── services/
 │   ├── __init__.py
 │   ├── background_run.py             # FoDE より長く続く実行: 切り離し起動・pid 記録・停止手順
+│   ├── allrun.py                     # Allrun Steps: ケースの Allrun をステップとして読み、各ステップの状態をログから判定
+│   ├── allrun_create.py              # Create Allrun from Logs: ログのヘッダーからステップを提案し、スクリプトを生成
+│   ├── case_check.py                 # Check Case: 実行前の静的チェック。Finding/Skip コードを返す
+│   ├── case_paths.py                 # ケースへの書き込みすべてに対する、操作ごとの包含チェック
+│   ├── disk_stamp.py                 # DiskStamp/changed_since: FoDE が読んだ後にディスク上で変更されたか
+│   ├── installation.py               # Installation/installation_info: etc/bashrc から読むフォークとバージョン
+│   ├── log_advice.py                 # advise(): ログの FATAL ERROR ブロックの意味と開くべきファイル
+│   ├── processor_deletion.py         # Delete processor* Directories: 安全確認と削除
+│   ├── run_log.py                    # ディスク上のログからわかること: ヘッダー、失敗、終了、log_state()
+│   ├── time_dirs.py                  # time_value()/list_time_dirs(): どの名前が時刻ディレクトリか
 │   ├── case_copier.py
 │   ├── domain_bounds.py              # blockMeshDict から求めるケースの範囲（polyMesh/points は使わない）
 │   ├── field_integrity.py            # OpenFOAM 出力ファイルが完全か（先頭と末尾を読む）
@@ -468,6 +483,7 @@ foam-dictionary-editor/
 │   ├── backup_files.py               # find_backup_files(case_dir): <name>.bak_YYYYMMDD_HHMMSS を列挙
 │   ├── case_files_config.py
 │   ├── case_fs_ops.py                # ケースの move/rename/copy/delete/新規フォルダ（安全規則付き）
+│   ├── case_group.py                 # 組になっているケース（重合格子のメインケースとメッシュ提供ケース）をスクリプトから読み取る
 │   ├── case_loader.py                # list_case_files(): 固定の対象リスト・0/ のファイル・variant・ルートスクリプト
 │   ├── case_scan.py                  # ケースナビゲータ用のディレクトリ一覧: list_subdirectories()
 │   ├── include_scan.py               # include 対応のディスク側: etc 検索パスと 1 段スキャン
@@ -483,11 +499,21 @@ foam-dictionary-editor/
 │   ├── plot_data/                    # パッケージ: Plot Results のデータ — find_sources()/load_source()
 │   │   ├── __init__.py               # 再エクスポート
 │   │   ├── _reader.py                # 自己完結した表・ログ読み込み。エクスポートしたスクリプトに埋め込む
+│   │   ├── _axes.py                  # default_x_column(): データセットを既定でどの列に対して描くか
 │   │   └── _discover.py              # postProcessing/ の走査、リスタートの区間、ソルバーログ、キャッシュ
 │   ├── plot_animation.py             # Plot Results のアニメーション: コマ、固定した範囲、GIF/MP4/PNG の書き出し
 │   ├── plot_export.py                # データを見出し付き CSV と .source.txt に
 │   ├── plot_output.py                # Plot Results が書き込んでよい場所、アトミックな書き込み
 │   ├── lesson/                       # パッケージ: Lesson Recording — イベントの記録、ステップの構築、手順書の書き出し（Qt 非依存）
+│   │   ├── __init__.py               # パッケージの公開名と契約
+│   │   ├── _layout.py                # 記録がケース内のどこにあるか: レイアウトを書く唯一の場所
+│   │   ├── _events.py                # 記録するイベントと、その 1 行 JSON 形式（events.jsonl）
+│   │   ├── _record.py                # LessonRecorder: イベントの追記、保存とコマンドの追跡、check_outside()
+│   │   ├── _steps.py                 # build_steps(): イベントを FileEditStep/CommandStep/… のデータへ
+│   │   ├── _edits.py                 # LessonEdits: Review Steps の編集。ログの横の edits.json に保持
+│   │   ├── _paths.py                 # PathMasker: 教員のフォルダーを $VARIABLE と ~ で表記
+│   │   ├── _render.py                # render_markdown(): LessonWording を通してステップを文章化
+│   │   └── _guide.py                 # generate_guide(): guide.md と images/、編集を適用
 │   ├── plot_render.py                # draw(): PlotSpec を matplotlib の Figure に描く
 │   ├── plot_script.py                # python_script()/gnuplot_script(): プロットをスクリプトとして書き出す
 │   ├── plot_spec.py                  # PlotSpec/Series/Axis + resolve(): プロットが何を示すか
@@ -511,13 +537,21 @@ foam-dictionary-editor/
 │   ├── theme.py                      # テーマモード・全 UI 色・QPalette に触れる唯一のモジュール
 │   ├── pane_minimize.py              # PaneMinimizer: QSplitter の 1 ペインをワンクリックで畳む/戻す
 │   ├── menu_builder.py               # MenuBuilder/exec_menu: コンテキストメニューをデータとして構築
+│   ├── allrun_text.py                # services/allrun のコード（状態、疑い、注記）の文言
+│   ├── allrun_create_text.py         # services/allrun_create のマーク、スキップ、注記の文言
+│   ├── case_check_text.py            # services/case_check の Finding/Skip コードの文
+│   ├── lesson_text.py                # LessonText: Lesson Recording のガイドの tr() 文すべて
+│   ├── log_advice_text.py            # services/log_advice の Advice コードの文
 │   ├── processor_deletion.py         # processor* 削除をワーカースレッド＋進捗ダイアログで実行
 │   ├── window_state.py               # WindowState とレイアウトの選択の取得・適用
+│   ├── worker_thread.py              # CancellableWorkerThread: 進捗・完了シグナル、cancel()、stop_and_wait()
 │   ├── session_restore.py            # window_state.py を使い実行間でレイアウトを保存・復元
 │   ├── main_window.py                # コア: __init__・_build_ui と各ビルダ・ドラッグ＆ドロップ
 │   ├── mixins/
 │   │   ├── __init__.py
 │   │   ├── _background_run_ops.py    # mixin: バックグラウンド実行・停止・ポーリング・ツールバーのバッジ
+│   │   ├── _allrun_ops.py            # mixin: Tools > Allrun Steps… と Create Allrun from Logs…
+│   │   ├── _case_check_ops.py        # mixin: Tools > Check Case…
 │   │   ├── _boundary_ops.py          # Mixin: バウンダリビューのパッチ操作
 │   │   ├── _case_ops.py              # Mixin: ケースの開く・再読み込み・複製・名前を付けて保存・設定
 │   │   ├── _case_nav_ops.py          # mixin: Case Browser／Cases タブのハンドラ、_close_case()
@@ -543,11 +577,14 @@ foam-dictionary-editor/
 │   │   ├── __init__.py
 │   │   ├── about_dialog.py
 │   │   ├── add_files_dialog.py
+│   │   ├── allrun_steps_dialog.py    # AllrunStepsDialog: Allrun のステップと状態の非モーダル一覧
 │   │   ├── boundary_edit_dialog.py
 │   │   ├── _case_dest_dialog.py      # _CaseDestDialogBase: ケース複製と新規ケース保存の共通 UI
 │   │   ├── case_browser_dialog.py    # CaseBrowserDialog: 非モーダルの 2 ペイン Case Browser
+│   │   ├── case_check_dialog.py      # CaseCheckDialog: Check Case の結果の非モーダル一覧
 │   │   ├── case_library_dialog.py
 │   │   ├── clean_backups_dialog.py
+│   │   ├── create_allrun_dialog.py   # CreateAllrunDialog: 提案されたステップのチェックリストとスクリプトのプレビュー
 │   │   ├── data_file_viewer.py       # DataFileViewer: Plot Results のデータファイルを読み取り専用で表示
 │   │   ├── duplicate_case_dialog.py  # DuplicateCaseDialog: 「_copy」接尾辞、既定で全ファイルをコピー
 │   │   ├── export_stl_dialog.py      # ExportStlDialog: 選択した形状を .stl に書き出す
@@ -556,6 +593,9 @@ foam-dictionary-editor/
 │   │   ├── function_object_dialog.py  # FunctionObjectDialog: テンプレート木・生成フォーム・ライブプレビュー
 │   │   ├── generate_keywords_dialog.py  # GenerateKeywordsDialog: keyword_generator を QThread で実行
 │   │   ├── keyboard_shortcuts_dialog.py
+│   │   ├── lesson_note_dialog.py     # LessonNoteDialog: Lesson Recording > Add Note…
+│   │   ├── lesson_review_dialog.py   # LessonReviewDialog: 非モーダルの Review Steps（非表示、移動、結合、コメント）
+│   │   ├── lesson_start_dialog.py    # LessonStartDialog: 変数名とフォルダー、パスのライブプレビュー
 │   │   ├── line_settings_dialog.py   # LineSettingsDialog: プロットした線 1 本の凡例・X の列・スタイル
 │   │   ├── log_summary_dialog.py     # LogSummaryDialog: 非モーダルの Summary／Raw Log ビューア
 │   │   ├── manage_extra_files_dialog.py
@@ -568,8 +608,7 @@ foam-dictionary-editor/
 │   │   ├── run_post_process_dialog.py  # RunPostProcessDialog: 関数リスト・ソルバ経由の実行
 │   │   ├── run_solver_dialog.py      # RunSolverDialog(RunToolDialog) と ExecutableChoice
 │   │   ├── save_as_new_case_dialog.py  # SaveAsNewCaseDialog: 「_new」接尾辞、既定でアプリが扱うファイルのみ
-│   │   ├── schema_manager_dialog.py
-│   │   └── _worker_thread.py         # _CancellableWorkerThread: 進捗・完了シグナルと cancel()
+│   │   └── schema_manager_dialog.py
 │   ├── panels/
 │   │   ├── __init__.py
 │   │   ├── _shape_overlay_menu.py    # _ShapeOverlayMenu: 形状ごとのチェック式オーバーレイメニュー
@@ -586,10 +625,12 @@ foam-dictionary-editor/
 │   │   └── terminal_panel.py         # TerminalPanel ラッパー: mode_changed シグナル、xterm/simple 切替ロジック
 │   └── widgets/
 │       ├── __init__.py
+│       ├── elided_label.py           # ElidedLabel: 幅に合わせて省略表示する 1 行ラベル。長いパスでウィンドウが広がらない
 │       ├── code_editor.py
 │       ├── _checkable_list.py        # チェック式リスト用の checked_items()/set_all_check_states()
 │       ├── flow_layout.py            # FlowLayout: 折り返すツールバーレイアウト
 │       ├── installation_selector.py  # InstallationSelector: インストール選択コンボと Browse…
+│       ├── related_cases_bar.py      # RelatedCasesBar: 開いているケースと組になっているケースを示す帯
 │       ├── _foam_highlighter.py      # FoamHighlighter: OpenFOAM のトークン着色
 │       ├── _simple_terminal_widget.py  # SimpleTerminalWidget: QProcess ベースターミナル（WebEngine 不要）
 │       └── _xterm_widget.py          # PtyBackend・TerminalBridge・XtermTerminalWidget（Unix + WebEngine）
@@ -625,6 +666,7 @@ foam-dictionary-editor/
 - `foam/boundary_patch.py` — 境界パッチに対する Qt 非依存の `FoamNode` 操作: `value_complexity`/`get_patch_type`/`patch_inner_text`/`parse_patch_content`（境界編集ダイアログ用のパッチ内容の読み取り/パース）と `find_rename_targets`（パース済みルート群から名前が一致する `boundary_entry` / `boundaryField` 辞書ノードを走査）。`ui/dialogs/boundary_edit_dialog.py` と `ui/dialogs/rename_boundary_dialog.py` から分離 — `QDialog` モジュールに置かれていた Qt 非依存ロジックが、パッケージ間でアンダースコア付きプライベートとしてインポートされていたため。`ui/panels/boundary_view_panel.py` と `ui/mixins/_boundary_ops.py` でも共有される。
 - `foam/lexer.py` — `OpenFoamLexer`。`_read_directive` は '{' で読み取りを停止するため、`#eval{...}` の波括弧が `LBRACE/RBRACE` トークンになり深さ追跡が正しく機能する。
 - `foam/value_parse.py` — `FoamTreeModel.setData` を支える Qt 非依存のテキスト→型付き値の検証。
+- `foam/source_spans.py` — Qt 非依存: 各ノードがエディタのテキストのどこにあるか。`parsed_spans(root)` はノードのパース時の行を読み、`written_spans(root, text)` はライタが作ったテキストをパースし直して 2 つのツリーを対応づけます（`MAX_TEXT_CHARS` を超えると None）。`deepest_at(root, line, spans)` は Find in Tree の検索です。[ツリーとエディタの同期](#ツリーとエディタの同期) を参照。
   - `parse_text_for_node_type(node_type, text)` は文字列を `node_type` に対して再パース（int は浮動小数点風の文字列で scalar に昇格、`vector`/`int_list`/`scalar_list` は `parse_parenthesized_numbers` 経由、`box_pair` は `foam/utils.parse_box_pair` 経由、bool は単語一致、文字列系タイプはそのまま通過）。
   - `set_node_value(node, value)` が全体の契約 — `node.value`/`node_type`/`modified` をその場で書き換え、編集が受理されたかを返す。
   - `model/tree_model.py` の `setData` はこの戻り値をそのまま使って `dataChanged` と `edit_rejected` を切り替える。
@@ -703,7 +745,7 @@ foam-dictionary-editor/
 - **ファイルオープン** — ファイル一覧でファイルが選択されたとき、またはプログラムから読み込まれたとき。
 - **Apply Text to Tree** — 下段タブバー右上の手動ボタン。
 
-キーストロークやファイル保存では自動再パースは行われません。テキストエディタを手動編集すると、ツリーとソース行番号は古い状態になります。この状態は、次のパースまで「Auto-scroll editor (stale)」というラベルで示されます。
+キーストロークやファイル保存では自動再パースは行われません。テキストエディタを手動編集すると、ツリーはテキストの内容を表さなくなります。この状態は、テキストからツリーをパースし直すか、ツリーをテキストへ書き出すまで「Auto-scroll editor (stale)」というラベルで示されます。
 
 ### エラーリカバリ
 
@@ -719,8 +761,9 @@ foam-dictionary-editor/
 | `raw_text` | `str` | `_finalize_node` と `_parse_dictionary_entry` がキャプチャするノードの元のソーステキスト。変更されていないノードに対してライタが逐語的に出力する。 |
 | `leading_trivia` | `list[str]` | ソース内でノードの前に現れる空白とコメント。**直前のエントリの行を終わらせる改行も含む**。ライタの `_with_leading_trivia` がエントリ間の空行を保持するために復元する。下記「トリビアの所有権」を参照。 |
 | `trailing_trivia` | `list[str]` | ルートノード専用。最後のエントリより後ろのトリビア、すなわち閉じの `// ****` フッタバナーとその前の空行。`write_root` が最後に再出力する。 |
+| `closing_trivia` | `list[str]` | ブロック（辞書、または括弧で囲んだエントリのリスト）専用。最後のエントリと閉じ括弧の間のトリビア。どの子ノードのものでもない（子の `leading_trivia` はその子の*前*にあるもの）ため、ライタがブロックを再生成するとき、コメントを含んでいれば `_closing_comments` を通して再出力する。リーフでは空。 |
 | `inline_comment` | `str` | 同一行の値の直後にある `// …` または `/* … */` コメント。`_collect_inline_comment` が収集し、ライタが再現する。 |
-| `source_line` / `source_end_line` | `int` | `_token_line` が設定する 1 ベースの行番号。エディタ同期ハイライトに使われる。`0` はツリーで追加されたノードでソース位置情報がないことを意味する。 |
+| `source_line` / `source_end_line` | `int` | `_token_line` が設定する、パース元テキストでの 1 ベースの行番号。`0` はツリーで追加されたノードを意味し、ライタもそう読みます（`_continues_previous_line`）。したがってツリー編集後に書き換えてはいけません。エディタに今あるテキストでの行は、ツリーの横に別に保持します。[ツリーとエディタの同期](#ツリーとエディタの同期) を参照。 |
 
 ### ライタの raw_text パススルー
 
@@ -746,6 +789,7 @@ if not node.modified and node.raw_text and not _has_modified_descendant(node):
 ここから 2 つの要素が導かれます。
 
 - **`root.trailing_trivia`**（`foam/nodes.py`）は最後のエントリより後ろに残ったトリビア — 通常の OpenFOAM 辞書では空行と閉じの `// ****` フッタバナー — を保持します。どのノードにも属さないため、`parse()` がルートに預け、`write_root` が最後に再出力します。このフィールドを使うのはここだけで、他のノードの後続空白はすべて次のノードの `leading_trivia` です。
+- **`closing_trivia`**（`foam/nodes.py`）は同じ考え方を 1 段下に適用したもので、ブロックの最後のエントリと閉じ括弧の間にあるものです。未変更のブロックには不要ですが（`raw_text` が括弧まで含む）、中の何かが変わって再生成されるブロックは、そこにあったコメント — 多くはコメントアウトしたエントリの並び — を失っていました。編集した辞書だけでなく、それを囲むすべての辞書からです。`_write_block` はこれをそのまま出力します（閉じ括弧の行のインデントは自分で生成するので除く）。空白だけの場合は保持しません。リストのエントリ名と `{` の間のコメント（`bottom  // face 2`）は、通常の辞書と同じくそのエントリの `inline_comment` です。`tests/foam/test_writer_closing_comments.py` が両方を固定しています。
 - **`_join`**（`foam/writer.py`）はレンダリングされたパートを連結し、自分自身では間隔を確保できないパート — ツリーで追加されたノードと、ライタ自身が生成する括弧やヘッダ — に対してのみ改行を挿入します。この判断を文字列の検査で行ってはいけません。2 つのエントリの区切りは半角スペース 1 個であることが正当にあり得る（`x1 14; x2 6;`）ため、生成されたインデントと区別できないからです。そこで `_part` がフラグを明示的に渡します。
 
   `leading_trivia` を持たないノードが自動的に「改行が必要なノード」になるわけでは**ありません**。ソース上で直前のエントリに何も挟まずに接していた解析済みノードであることも同様にあり得ます — 一部の辞書が末尾に付ける `;`（`divSchemes { … };`）がそれで、独立したエントリでありながら `}` と同じ行に留まらなければなりません。`_continues_previous_line` は、解析済みノードだけが持つ `source_line` によってこの 2 つを区別します。`_write_inline_entry` も同じ判定を参照し、そのままでは前置してしまうインデント（`}    ;`）を抑止します。
@@ -753,6 +797,8 @@ if not node.modified and node.raw_text and not _has_modified_descendant(node):
 - **`_own_indent`**（`foam/writer.py`）はノード*自身の最初の行*のインデントを決めるもので、上のルールと対になります。`_with_leading_trivia` がソースのインデントをそのまま再出力するため、レンダラ側でさらに `_indent(indent)` を前置すると行が二重にインデントされます。ネストしたエントリを再生成したときに実際にそうなっていました — `PIMPLE { … }` の中の `nCorrectors` を編集すると 4 スペースから 8 スペースに動いていました。行を開始するヘルパーはすべて `_own_indent` を経由します（`_write_block` の名前/開き括弧、`_write_field_value_block`、`_write_simple_entry`、`_write_inline_entry`、`_write_block_entry`）。その最初の行の*下*にライタが生成する開き括弧・閉じ括弧は、自身のトリビアを持たないため従来どおり `_indent(indent)` のままです。
 
   ルールは次のとおりです: トリビアが空白かタブで終わっている場合、または直前の行に続くノードの場合はインデントなし。それ以外は生成インデント — ツリーで追加されたノードに必要なもので、ソースが桁 0 に書いたエントリにも適用されます。
+
+- **`_key_gap`**（`foam/writer.py`）は単純なエントリのキーと値の間の空白です。再生成されたエントリは以前は空白 1 つになり、値の桁をそろえた辞書で `endTime` を編集すると `endTime 0.7;` と他からずれて書かれました。現在は `raw_text` にあった間隔を保ちます。キー名を変えた場合は、キーが増減した分だけ間隔を変え（空白 1 つ未満にはしません）、タブや改行を含む間隔は書かれたとおりに保ちます。`tests/foam/test_writer_key_gap.py` が固定しています。
 
 `write_root` は独自の文字を一切追加しません。最終改行なしで終わるソースファイルは、最終改行なしのままラウンドトリップします。**ライタに「保存時にファイルを整形する」ポリシーは存在せず、今後も持たせてはいけません。** 未編集のチュートリアルケースを保存したらバイト単位で同一でなければならず、編集済みのケースを保存したら編集したエントリだけを書き換えなければなりません。
 
@@ -1078,6 +1124,7 @@ FoDE がケースとその中のファイルを見つけ、一覧にし、開き
 - `model/case_tree_model.py` — `CaseTreeModel`（`QAbstractItemModel`）: ルート配下のディレクトリを保持し、ケースには ◆ の記号を付けて*降りていかない*。`QFileSystemModel` をあえて使っていない理由は後述の「ケースナビゲーション」参照。翻訳対象の文言は持たず、ツールチップのフォーマッタは注入される。
 - `services/backup_files.py` — `find_backup_files(case_dir)`: ケース配下の `<name>.bak_YYYYMMDD_HHMMSS` ファイルすべてについて [(`abs_path`, `rel_path`, `size_bytes`)] を返す。`ui/dialogs/clean_backups_dialog.py` の削除チェックリストに使われ、`ui/mixins/_file_mgmt_ops.py` から呼び出される。
 - `services/case_fs_ops.py` — ケースディレクトリに対する Qt 非依存の移動・リネーム・コピー・削除・新規フォルダ作成と、その手前にある安全確認ロジック: `check_*()` は Refusal *コード*を返し、`perform_*()` が実処理を行う。`perform_delete` は削除処理を注入で受け取る作りで、実体は Qt の `QFile.moveToTrash()`。
+- `services/case_group.py` — Qt 非依存の `find_case_group(case_dir, read_text)` -> `CaseGroup(members, root, scripts)`: あるケースと組になっているケース（重合格子のメインケースとメッシュ提供ケース）を、`mergeMeshes` の行とグループのフォルダの `cd` の行から読み取る。設定はしない。役割はコード（`ROLE_MAIN`/`ROLE_DONOR`/`ROLE_MEMBER`）で返し、文言は UI が付ける。下記「ケースグループ」を参照。
 - `services/case_paths.py` — FoDE がケースに書き込むすべての操作に使う、ただ一つの包含判定: 操作ごとの `editable`/`writable`/`creatable`/`removable`/`removable_tree` と、Duplicate Case / Save As 用の `copy_destination_problem`。ディスク上で解決して判定します（[書き込みはケースの中に留める](#書き込みはケースの中に留める)を参照）。
 - `services/case_loader.py` — `VARIANT_FILE_BASES` と `_list_variant_files` により `system/<viewerDict>*` を自動で一覧に載せるため、`topoSetDict-slices` と `topoSetDict-background` を持つケースでも手動の Add files は不要。それ以外の一覧済み辞書については `system/` と `constant/` で `_list_suffixed_variants` が同じことを、より厳しい条件で行います（[サフィックス付きの派生ファイル](#サフィックス付きの派生ファイル)を参照）。`detect_poly_mesh()` も含む -- `constant/polyMesh/owner` の `FoamFile` note フィールドから `PolyMeshInfo(n_points, n_cells, n_faces, stale)` を生成。
 - `services/case_scan.py` — ケースナビゲーター向けの Qt 非依存ディレクトリ一覧: `list_subdirectories()` -> `DirEntry(path, name, is_case, is_symlink, readable, has_subdirs)`。ディレクトリのみを対象とし隠しエントリは除外、OSError に対して安全。`case_summary()` は行のツールチップ用に `case_loader` のタイムディレクトリ・`polyMesh` 探索をラップする。
@@ -1188,6 +1235,22 @@ FoDE がケースとその中のファイルを見つけ、一覧にし、開き
 
 最後に閲覧していた場所は `WindowState` のフィールドではなく `app_config.json` の `case_browser_dir` キーです。これはレイアウトではなく `default_case_dir` と同じ並びの好み設定です。`WindowState` を使うのは 2 重の意味で誤りだったはずです — `session_key()` によって*フィーチャーセットごと*にキー分けされるため `--variant no-terminal` では別のディレクトリを記憶してしまいますし、セッション復元がオンのときしか書き込まれませんが、ブラウザはそれに関わらず場所を覚えているべきだからです。開始位置の連鎖は `case_browser_dir` → `default_case_dir` → 開いているケースの親ディレクトリ → `Path.home()`（`CaseNavigator.initial_location`）です。
 
+#### ケースグループ
+
+重合格子（overset）の設定は、たいてい 2 つ以上のケースです。場・ソルバ設定・実行を持つ*メイン*ケースと、メッシュを作るだけの*提供*ケースです。FoDE が開くケースは一度にひとつで、これは変えません。`AppState`、固定したケースルート、ウォッチャ、アンドゥ、レッスン記録はどれも 1 ケースのものです。したがってこの機能はケース間の移動であり、2 つ目のケースを開くことではありません。
+
+**設定せず、見つける。** 関係はメインケースのスクリプトの 1 行 `mergeMeshes . ../floatingBody -overwrite` としてすでに存在し、`services/case_group.find_case_group` がそれを読みます。対象は、そのケースの `All*` スクリプト、隣のケースのもの（提供ケースの側から、自分を取り込むケースが見つかるように）、そしてそれらを収めるフォルダのものです。フォルダのスクリプトの `( cd X && ./Allrun.pre )` の行は、`mergeMeshes` に現れないメンバー（aeroFoil の `aeroFoil_snappyHexMesh`。別のケースがそのメッシュを押し出す）を教えてくれます。書き出すグループファイルはないので、古くなることも、移動で壊れることもありません。
+
+**迷ったら何も言わない。** 変数で書かれたパスは推測しません。フォルダが存在しない `mergeMeshes` は関係とみなしません。`MAX_SIBLINGS` を超えるエントリを持つフォルダは実行用ディレクトリとみなし、開いているケースを取り込む側は探しません。フォルダスクリプトの規則が行き過ぎる既知の箇所がひとつあります。`Allrun` が独立したケースを順に回るチュートリアルの*カテゴリ*（v2606 の `mesh/snappyHexMesh`、15 ケース）がグループに見えます。代償は隣のケースが並ぶメニューだけで、複製の既定の答えが役割で変わるのはこのためです。メインケースと提供ケースではグループ全体、`ROLE_MEMBER` ではこのケースのみです。v2606 のチュートリアル 599 ケースを走査すると、1.7 秒で 20 グループが見つかります。`mergeMeshes` を使う重合格子チュートリアルのすべて、前段/本計算や定常/非定常の連鎖、そして上記の 2 カテゴリです。
+
+**どこに現れるか。** `_case_nav_ops._update_case_group` は、`_load_case_dir` の末尾、`_close_case`、`_reload_file_list` で実行されます（Allrun の保存や新規作成で答えが変わるため。開いているケースの未保存のスクリプトは `_current_text` を通して読みます）。`related_cases_bar`（Files/Cases タブの上の帯。関連ケースをそれぞれリンクとして並べ、クリックしなくても見えるようにする。この帯を載せた列は引き続き `main_splitter` のインデックス 0 で、最小幅を持たない）と、ツールバーの `related_cases_btn` のメニューを埋め（ほかのツールバーウィジェットと同じく `_related_cases_action` で隠します）、パスを `CaseTreeModel.set_related_cases` に渡します。こちらは `DisplayRole` に `RELATED_MARKER` を付け足します。ケースのマーカーと同じ理由で記号にしています。メニューの項目は `_on_case_nav_open_requested` を通してケースを開くので、未保存の変更の確認とレッスン記録の切り替えは、ほかの開き方と同じものを通ります。
+
+**グループの複製。** `_case_ops._duplicate_with_dialog` が、Duplicate Case、ケースライブラリ、Cases タブ、Find Examples の背後にある唯一の経路です。共通の `root` を持つグループのケースでは、グループ全体かこのケースのみかを尋ねます。`_run_duplicate_group` は**メンバーだけ**を、1 ケースずつ `_copy_case` でコピーします（そのため、2 つのコピーモードもケース外ファイルの規則もメンバーごとに適用されます）。ルートのスクリプトがメンバーを実行している場合は、ルートの `All*` と `README*` もコピーします。ルートをツリーごとコピーすることはしません。ほかに 50 ケースを抱える実行用ディレクトリかもしれないからです。コピー先は、ルートをソースとして `_confirm_and_set_aside_existing_dir` を通るので、グループのフォルダ自身、その中、ケースでないフォルダは、1 ケースの場合と同じく拒否されます。Save as New Case は変えていません。1 ケースのバッファを書き出す操作です。
+
+**3D ビューでは。** `_case_nav_ops._draw_related_meshes` が、ほかのケースごとに 1 つの `foam/related_mesh.RelatedMesh` を `BlockMeshPanel.set_related_meshes` に渡します。中身は `read_related_mesh` が読んだ相手の `system/blockMeshDict` で、バッファにはしません。`BlockMeshRenderer._render_related_mesh` がブロックを輪郭で描き、`overset` パッチの面を塗ります。知っておくべき判断が 3 つあります。*メッシュ*の関係がある場合（双方が `ROLE_MAIN`/`ROLE_DONOR`）だけ描きます。チュートリアルのカテゴリの Allrun が回る 14 の隣人もグループなので、それらの背景メッシュを重ねても雑音にしかなりません。辞書のオーバーレイと違い、クリップしません。提供ケースから見たメインケースは、もともと提供ケースより大きいからです。キャッシュもしません。呼ばれるたびに小さな辞書を読み直すので、相手のケースでの編集は次のファイルリスト再読み込みで反映されます。一方、パネルは渡されたリストを手元のものと比べ、変わったときだけ描き直します。`_update_case_group` は再読み込みのたびに走るからです。cases ▾ メニューは 6 つ目の `_ShapeOverlayMenu` で、ファイル別のストアと `forget_file` の外にあり（*この*ケースのファイルは関係しません）、`clear()` で消え、`VIEW_OVERLAYS` では `related_cases`、STL エクスポートには出ません。
+
+**まだやっていないこと。** `blockMeshDict` のない提供ケース（`extrudeMesh` やサーフェスから作るもの）は何も描きません。作成済みの `polyMesh/points` の境界ボックスなら対応できますが、メッシュファイルを読むことになり、FoDE はこれまでそれをしていません。（グループのフォルダの `Allrun` は Allrun Steps に出るようになり、Check Case にも重合格子向けの規則が入りました。それぞれの節を参照。）
+
 ### 追加ディレクトリ
 
 `case_files_config.py` は、ケースごとの追加ディレクトリ一覧を `list[DirEntry]` として保存します。`DirEntry = tuple[str, bool]` は `(rel_path, recursive)` を表します。このフラグにより、ディレクトリをフラットスキャン（`Path.iterdir()`）するか再帰スキャン（`Path.rglob("*")`）するかが決まります。
@@ -1260,7 +1323,7 @@ Tools メニューは `ui/mixins/_menu_bar_ops.py` が構築し、ハンドラ�
 
 #### processor* ディレクトリの削除
 
-**Delete processor\* Directories…** は、`processor*/` にあるすべてがケースルートにも存在し、ケースで他に作業しているものがないことを `services/solver_run.check_processor_deletion` が示した後でのみ削除します。これを厳格にしているのは、`reconstructPar` の正常終了があまり何も保証しないからです。`-latestTime` や `-fields` の実行も成功し、それでもデータがどこにも残らないことがあります。
+**Delete processor\* Directories…** は、`processor*/` にあるすべてがケースルートにも存在し、ケースで他に作業しているものがないことを `services/processor_deletion.check_processor_deletion` が示した後でのみ削除します。これを厳格にしているのは、`reconstructPar` の正常終了があまり何も保証しないからです。`-latestTime` や `-fields` の実行も成功し、それでもデータがどこにも残らないことがあります。
 
 - **存在確認。** すべての時刻ディレクトリとその中のすべてのファイル（フィールド、`uniform/`、`lagrangian/`）、`constant/polyMesh/sets/` の集合（`reconstructPar` の no-sets オプションでスキップされる）、そしてメッシュです。ケースルートには総セル数が同じメッシュが必要で、`snappyHexMesh -parallel` で作ったメッシュがまだ `reconstructParMesh` を通っていない状況を検出します。
 - **健全性。** ルートのファイルは存在するだけでなく完全でなければならず、`services/field_integrity.py` はサイズを信用せず各ファイルの両端を読みます。再構築されたファイルは processor 側の部分の和にはならないためです。書き込み途中で kill された `reconstructPar` は、閉じの `// *** //` 行を残しません（OpenFOAM が最後に書くので、どこで切れても欠けます）。`FoamFile` ヘッダはそのファイルの名前を指していなければならず、`internalField` の要素数はメッシュと一致しなければなりません（vol フィールドはセル数、surface フィールドは内部面数、point フィールドは点数。`<t>/polyMesh` とリージョンのメッシュも辿ります）。これにより、`reconstructPar -newTimes` がスキップした、完全だが古いファイルを検出します。ルートのファイルは processor 側の写しが満たす条件のみを課されるため、閉じの行なしで書く OpenFOAM のファイルが誤検出されることはなく、`.gz` と平文の名前は同一視されます（`writeCompression on` では `decomposePar` が `0/U` から `processor*/0/U.gz` を書きます）。
@@ -1289,6 +1352,8 @@ Qt 非依存の `services/allrun.py` がスクリプトを `Step` の行に読�
 
 実測: v2606（494 件、直線的 359、2001 ステップ、アプリケーションを特定できないもの 5）と Foundation 12（213、178、893、8）のすべてのチュートリアルの Allrun が読め、`tests/services/test_allrun_corpus.py` に固定しています。damBreak、`extrudeMesh/polyline`（`-s` のサフィックス、環境変数の接頭辞）、`IO/systemCall`（`runParallel`）の実際の v2606 の Allrun は予測どおりのログをちょうど書き、すべてのステップが完了と読めました。`setFieldsDict` を壊した damBreak では setFields が `FAILED` と読め、修正後に `run_from_command` の文字列を bash で実行すると setFields と interFoam が完了に戻りました。
 
+**グループ表示。** `read_group_allrun(root)` は、*フォルダの* Allrun を `GroupRow(case_dir, step)` の並びである `GroupPlan` に読みます。`( cd X && ./Allrun.pre )` は、ケース自身の表示と同じ `_walk`（`_read_script`）で X のスクリプトに展開します。`cd X` の後の `runApplication` は、X 自身の controlDict で解釈した X のステップです。フォルダ自身のスクリプトはたどり、変数で書かれた `cd` はたどりません（NOTE_SUBDIRECTORY）。`group_states` は複数ケースの行に対する `step_states` で（どちらも `_statuses` を通ります）、2 つの疑いは意図してケースの境界を越えます。メインケースの mergeMeshes の後で提供ケースの blockMesh をやり直すと、merge が古いと表示されます。1 つのケースの一覧では分からないことです。ダイアログは同じ選択欄で表示します（キーは `GROUP_PREFIX` + スクリプト名。Case 列はインデックスでは最後で、表示上 2 番目に移してあるので、ほかの列の番号は変わりません）。どちらを出すかは `_allrun_ops._refresh_allrun_steps` が決めます。ケース自身のスクリプトがあればそれを、なければグループのものを出します。**実行できるのは開いているケースの行だけ**で、1 つずつです（ハンドラはその行のステップを 1 ステップの計画に包みます）。ほかのケースの行には、代わりに Open This Case が出ます。ターミナルは開いているケースにあり、Check Case もログの検査もそのケースについてのもの、というのがすべてのコマンドの前提で、グループ表示はそれを破る理由になりません。ログもケースをまたいでは開きません。View Log Summary の助言は、指しているケースのファイルを開くからです。
+
 #### ログから Allrun を作成
 
 **Tools > Create Allrun from Logs…** は、`Allrun` も `Allclean` もないケースにそれらを書きます — [Allrun のステップ](#allrun-のステップ)の相方で、これがあればユーザー自身のケースでもステップ表示が使えます。ケースに `Allrun` がないとき、Allrun Steps のウィンドウは同じ操作をボタンとして出します。既存の `Allrun` は決して置き換えず、既存の `Allclean` は残します（`write_script` はモード `x` で開きます）。
@@ -1299,7 +1364,7 @@ Qt 非依存の `services/allrun_create.py` がステップを提案します。
 
 **次に辞書から**、ケースに明らかに必要なのにログを残さなかったステップを提案します（`MARK_NO_LOG`、辞書の名前付き）: `blockMeshDict` → blockMesh。`snappyHexMeshDict` → surfaceFeatureExtract（あるいは Foundation の surfaceFeatures。どちらの辞書があるかによる）と `snappyHexMesh -overwrite`。`topoSetDict` → topoSet（`MARK_GUESSED`: snappyHexMesh の前か後かは分からない）。`setFieldsDict` → setFields。controlDict の `application` → ソルバー。並列（`decomposePar -force` の後）にするのは、`decomposeParDict` が 2 つ以上の領域を指定し、*かつ* `processor*` ディレクトリがあるときだけです — decomposeParDict だけならほとんどのチュートリアルにあり、何の証拠にもなりません。並列実行の後には `reconstructPar` も加えます（v2606 の `Allrun-parallel` 61 本のうち 41 本がそれで終わる）。一覧に並列実行があるときだけ合わせます。提案したステップは、チュートリアルの順序で前に来るステップのうち最後のものの後に入れます。`decomposePar` のログがない並列実行にはそれを加えます。ログがまったくなければ一覧全体がそうした提案で（`NOTE_FROM_DICTIONARIES`）、スクリプトはそのことを各行ではなく先頭で 1 回だけ述べます。
 
-**0.orig**: あれば、メッシュ用ツールでない最初のステップの前に復元の行を加えます — チュートリアルと同じくメッシュ生成の後で、snappyHexMesh や createBaffles がパッチを `0/` に書き込まないように — OpenCFD では `restore0Dir`、それ以外では `rm -rf 0 && cp -r 0.orig 0` として（Foundation 12 には `restore0Dir` も `cleanCase0` もありません。フォークは `case_check.installation_info` によります）。`NOTE_RESTORES_ZERO` は、編集は `0.orig/` で行うよう警告します。`0.orig/` がなく、`0/` とそれを書き換えるステップがあれば `NOTE_NO_ZERO_ORIG` です。
+**0.orig**: あれば、メッシュ用ツールでない最初のステップの前に復元の行を加えます — チュートリアルと同じくメッシュ生成の後で、snappyHexMesh や createBaffles がパッチを `0/` に書き込まないように — OpenCFD では `restore0Dir`、それ以外では `rm -rf 0 && cp -r 0.orig 0` として（Foundation 12 には `restore0Dir` も `cleanCase0` もありません。フォークは `installation.installation_info` によります）。`NOTE_RESTORES_ZERO` は、編集は `0.orig/` で行うよう警告します。`0.orig/` がなく、`0/` とそれを書き換えるステップがあれば `NOTE_NO_ZERO_ORIG` です。
 
 **不注意なスクリプトがデータを失うのは Allclean です。** `cleanCase` は両フォークとも `constant/polyMesh` を削除するため、チェックの入ったステップのどれもメッシュを作らないとき（`makes_mesh`: blockMesh、extrudeMesh、foamyHexMesh、cfMesh のツールなど）、Allclean はメッシュを残し、代わりに `foamListTimes -rm` と `rm -rf processor* postProcessing dynamicCode log.*` を使います。そうでなければ `cleanCase0`（`0.orig/` のある OpenCFD）、`cleanCase` + `rm -rf 0`（それ以外で `0.orig/` あり）、または `cleanCase` です。Foundation の `cleanCase` は、ケース内のすべての `*.orig` ファイルの片割れも削除します（手で作った `controlDict.orig` があると `controlDict` が消える）。そのため Foundation ではその片割れを一覧にします（`NOTE_ORIG_FILES`）。
 
@@ -1355,6 +1420,7 @@ Qt 非依存の `services/allrun_create.py` がステップを提案します。
 - どのパッチにも一致しない項目は、パッチの抜けと並ぶときだけ綴り間違いの候補として報告します。単独では OpenFOAM が無視するので、チェックも無視します。
 - `no_start_dir` は `0.orig/` があるときだけ（chemFoam は `0/` を読まず、メッシュのデモには存在しません）。`already_at_end` は結果から続ける場合（開始時刻 > 0）だけです: 0 から始まる `endTime 0` のケースはユーティリティのデモです。`stopAt nextWrite` は最初の書き出しまでは走るので、数えるのは `writeNow`/`noWriteNow` だけです。計算の 10 倍を超える `writeInterval` は意図的な「書き出さない」設定（IO/systemCall、pitzDaily_fused）とみなし、計算と等しい `deltaT` は普通の 1 ステップです。
 - 辞書のチェックは `SOLVER_DICTIONARIES` にあるソルバーだけを対象とし、`constant/` がないかファイルを 1 つも含まないとき（メッシュのデモ）や、`<name>.template` のような兄弟ファイルがスクリプトによる生成を示すとき（NACA4412）は黙ります。Foundation は旧名をフォールバックとして読み（`physicalProperties.C`、`momentumTransportModel.C`）、OpenCFD は新しい名前をどちらも読まないため、新しい名前は OpenCFD と、その名前を導入する前の Foundation（`momentumTransport` は 8、`physicalProperties` は 10）でエラーになります。
+- 重合格子の規則（`_check_overset`）は、チュートリアルの走査とソースの確認で残ったものだけです。`oversetInterpolation` は fvSchemes の必須の `subDict`（`cellCellStencilObject.H`）、`zoneID` は `findInstance` で探す `MUST_READ` の volScalarField（`cellCellStencil::zoneID`。時刻ディレクトリか `constant/`。`0.orig/` も、`restore0Dir` が置くものなので数えます）。ただし対象は*解く準備のある*ケースだけです。メッシュ専用の提供ケースの controlDict にもソルバー名は書かれているからです（aeroFoil_overset）。候補のうち 3 つは落としました。controlDict の `libs (overset)`（20 のチュートリアルのうち 3 つはこれなしで動く）、dynamicMeshDict の `*OversetFvMesh`、`overset` パッチ（どちらも必須とは確認できず）です。`mergeMeshes` の行が指すケースのフォルダがない場合は報告しますが、スクリプトの別の行にもそのフォルダ名があれば（それを作る `cp -r` など）報告しません。ボックスの規則は、2 つの `blockMeshDict` の範囲を `foam/related_mesh.py` で比べ、あり得ないものだけを報告します。まったく重ならない場合と、提供ケースが背景の `_ENCLOSING_RATIO` 倍以上あって背景を含む場合です。提供ケースが*外にはみ出す*だけなら正しい設定で（`overInterDyMFoam/twoSquaresOutDomain`）、スクリプトが `transformPoints` などを実行するなら、ボックスからは何も言えません。v2212 から v2606 までの OpenCFD の各ツリーで重合格子ケース 20 件（v2106/v2206 は 16 件）: 指摘なし。コーパステストのビューは、ケースの隣のケースへのリンクも置くようにしたので、`../cylinderMesh` が通じます。
 
 検証は関数オブジェクトのときと同じ方法です: 各指摘を v2606 の cavity のコピーで起こし、実際の `icoFoam`/`decomposePar` を走らせてエラー文を確かめました（writeInterval や deltaT が終了時刻を越えると何も書かずに終了コード 0 で終わり、`endTime` に達していると即座に `End` を出します）。`tests/services/test_case_check.py` にはそれぞれのケースがあります。誤検出の防波堤は `tests/services/test_case_check_corpus.py` です: v2606 と Foundation-12 のツリーのすべてのチュートリアルを `restore0Dir` 後の状態として見て、レビュー済みの 5 件 — 意図的な `stopAt writeNow` の設定 4 件と、本物の潜在バグ 1 件（v2606 の interIsoFoam/standingWave は `n (2 1 2)` で 1 分割を求めており、`decomposePar` は停止します）— 以外に何も出してはなりません。ローカルの 13 ツリーすべて（v2212–v2606、Foundation 7–12 と dev）でも一度計測して同じ結果を得ました。また、メッシュが blockMeshDict だけで決まる v2606 の 199 チュートリアルで実際の `blockMesh` を走らせても、追加の指摘はなく、推定したパッチは書き出された `boundary` と 198 件で一致しました（残る 1 件は `empty` パッチを見落としていましたが、これは指摘を生みません）。
 
@@ -1436,20 +1502,21 @@ Qt 非依存の `services/allrun_create.py` がステップを提案します。
 - `services/log_summary/_types.py` — `LogSummary/LogWarning/PhaseSummary` データクラス + すべての文法が共有するヘッダー・FOAM `Warning/FATAL` ERROR の汎用パース。
 - `services/post_process.py` — Qt 非依存: 既存の結果への関数オブジェクトの実行 — `post_process_tool()`（インストールの `applications/` から `postProcess` か Foundation 11 以降の `foamPostProcess` を判断）、`needs_solver()`（関数の型で判断: `system/<name>` 自身の型、取り込むテンプレートの型、または名前）、`invocation()`（そのまま、`<application>` `-postProcess`、`foamPostProcess` `-solver` `<module>`）。
 - `services/process_tree.py` — Qt 非依存、Linux の `/proc`: `child_processes(pid)` と `running_command_names(shell_pid, job_control=…)` — Terminal タブのシェルがまだ実行中のもの。閉じる・モード切替時の警告に使う。`processes_in_directory(dir, exclude_tree_of=…)` — FoDE 以外でケース内で動作しているもの（cwd、または OpenFOAM の `-case` 引数）。Delete `processor*` 用。`files_written_in(dir)` — ケースで動作しているプロセスが書き込み用に開いているケースのファイル（`fdinfo` のアクセスモード）。未完了の Allrun ステップを Running にする。FOLLOWERS（tail）は実行中に数えず、`follower_pids()` がそれを示して、Terminal タブがコマンドを送る前に止められるようにする。
-- `services/solver_run.py` — Run Solver と Run decomposePar の背後にある Qt 非依存の読み取り（`controlDict`、`decomposeParDict`、`processor*` の状態、名前とサフィックスの検証）と、`processor*` ディレクトリ削除の安全確認（`check_processor_deletion`、`verify_compressed()`、`case_activity_problem()`）。[processor* ディレクトリの削除](#processor-ディレクトリの削除)を参照。
+- `services/solver_run.py` — Run Solver と Run decomposePar の背後にある Qt 非依存の読み取り（`controlDict`、`decomposeParDict`、`processor*` の状態、名前とサフィックスの検証）。
+- `services/processor_deletion.py` — Delete processor* Directories の Qt 非依存のエンジン: 安全確認の `check_processor_deletion`、`verify_compressed()`、`case_activity_problem()` と、`delete_processor_data`。[processor* ディレクトリの削除](#processor-ディレクトリの削除)を参照。`solver_run.py` から分離。
 - `services/tool_options.py` — Tools メニュー「Run *」オプションダイアログ用の `ToolSpec/ToolOption` 仕様（`TOOL_SPECS`、`SOLVER_SPEC`）+ `build_args()/build_command()`。常に `log.<`ツール名> へ tee し、必要なら mpirun `-np` N … `-parallel` で包む。background=True のときは `| tee` の代わりに `services/background_run.py` の切り離した形を組み立てる。
 - `ui/processor_deletion.py` — `run_deletion_with_progress()`: 確認済みの `processor*` 削除を、停止ボタン付きのアプリケーションモーダルな `QProgressDialog` の裏でワーカースレッド実行。同じスレッドでまずケース内のプロセスを確認し直し、指定があれば圧縮されたルートのファイルをすべて最後まで読む。どちらかで問題が見つかれば何も削除しない。
 - `ui/mixins/_background_run_ops.py` — Mixin: FoDE を閉じても続く実行 — Run `Solver/Allrun` のバックグラウンド実行チェックボックス、Stop Background Run、ポーリング、ツールバーのバッジ、停止レポート、終了時のリマインダー（Qt に依存しない部分は `services/background_run.py`）。`_tools_ops.py` から分割。
-- `ui/mixins/_function_object_ops.py` — Mixin: Tools > Add Function Object… — インストールのテンプレートを探し、`FunctionObjectDialog` を表示し、`system/<name>` と `#includeFunc` `<name>` を書く（`controlDict` に未保存の編集があれば拒否）。新しいファイルを一覧に加えて開く。
+- `ui/mixins/_function_object_ops.py` — Mixin: Tools > Add Function Object… — インストールのテンプレートを探し、`FunctionObjectDialog` を**非モーダル**で表示し（`_function_object_dialog` に保持。もう一度選ぶと前面に出す）、その `finished` シグナルから `system/<name>` と `#includeFunc` `<name>` を書き、新しいファイルを一覧に加えて開く。非モーダルにしたのは、GNOME がモーダルダイアログを親に固定し（`attach-modal-dialogs`）、プレビューを描く 3D ビューの上から動かせなかったため。そのため開いている間にケースが変わりうる: ダイアログの accept ガードである `_function_object_can_add` が Add を押した時点で再確認し（`controlDict` の未保存、その間に使われた名前）、拒否した場合はダイアログと入力内容を残す。`_load_case_dir` と `_close_case` は `_close_function_object_dialog` で閉じる。
 - `ui/mixins/_allrun_ops.py` — Mixin: Tools > Allrun Steps… — 未保存のバッファを渡して計画を読み、ステップや「ここから実行」を確認のうえターミナルに送り（ソルバーのステップの前に Check Case）、ログを View Log Summary で開きます。`_allrun_steps_dialog` はほかの非モーダルなウィンドウと同様に保持します。Tools > Create Allrun from Logs… も担当します: 提案し、`CreateAllrunDialog` を表示し、スクリプトを書きます（`_write_new_scripts`）。`Allrun` があれば断ります。
 - `ui/mixins/_case_check_ops.py` — Mixin: Tools > Check Case… — 未保存のバッファとインストールを渡して `services/case_check` を実行し、`CaseCheckDialog` を表示（`self._case_check_dialog` として保持。表示中にケースが切り替わると再実行し、ケースを閉じると隠す）、指摘のファイルを `_file_ops._open_file_at_line`（View Log Summary の助言と共用）で該当行に開き、Run Solver の警告用に最大 4 件を文にします。[Check Case](#check-case) を参照。
-- `ui/mixins/_processor_ops.py` — Mixin: Tools > Delete `processor*` Directories… — 確認ダイアログ、問題の説明、削除しなかった場合の報告。健全性チェックは Qt に依存しない（`services/solver_run.py`、`services/field_integrity.py`）、削除は `ui/processor_deletion.py` のワーカーで実行。`_tools_ops.py` から分割。
+- `ui/mixins/_processor_ops.py` — Mixin: Tools > Delete `processor*` Directories… — 確認ダイアログ、問題の説明、削除しなかった場合の報告。健全性チェックは Qt に依存しない（`services/processor_deletion.py`、`services/field_integrity.py`）、削除は `ui/processor_deletion.py` のワーカーで実行。`_tools_ops.py` から分割。
 - `ui/mixins/_tools_ops.py` — Mixin: ターミナルで何かを実行する Tools メニューのアクション。[Run ダイアログの仕組み](#run-ダイアログの仕組み)と [postProcess とソルバ](#postprocess-とソルバ)を参照。
   - `blockMesh`・`snappyHexMesh`・`topoSet`・`setFields`・`checkMesh` は `_run_tool_with_options` 経由で、ツールごとに 1 つの `RunToolDialog` を使って実行します。プレフライト警告はダイアログ内にあります。時間ディレクトリの結果には `_rerun_over_results_warning`、`setFields` には、`0/` を直接書き換えるため再実行が重ねて適用されることから、デフォルトでチェックされた「先に `0/` を `0.orig/` から復元する」プレフィックスチェックボックスがあります。`checkMesh` は読み取り専用なので警告はありません。最後に使ったオプションの値は `state.run_tool_options` に記憶されます。
   - `decomposePar` は `processor*` ディレクトリがあれば `-force` をチェック済みにします。ソルバー（`_on_run_solver_clicked`）は、編集可能な `ExecutableChoice` を `services/solver_run.read_solver_info` で `controlDict` から事前入力した `RunSolverDialog` を開きます（メモリ上のテキストを読むので未保存の編集も反映されます）。`numberOfSubdomains` による並列チェックボックスと、未保存ファイルがあれば「先にすべて保存」チェックボックスもあります。ソルバー名は記憶せず、オプションだけを記憶します。
   - `Allrun` と `Allclean` はケースのスクリプトを実行し、クリーンのアクションは `foamCleanTutorials` を実行します。`runApplication` はログ済みのステップをスキップするため、`log.*` があると Allrun は「クリーンしてから実行」を提案します。
   - ParaView、ログ要約（非モーダルの `LogSummaryDialog`、`self._log_summary_dialog` で参照を保持）、OpenFOAM の例の検索（非モーダルの `FindExamplesDialog`、`self._find_examples_dialog` で参照を保持）もここから始まります。例のダイアログの `compare_requested` は `_diff_ops._start_comparison_with` に、`duplicate_requested` はホームディレクトリをフォールバックのコピー先として `_case_ops._duplicate_case_from` に接続されます。
-- `ui/dialogs/find_examples_dialog.py` — `FindExamplesDialog`: 非モーダルのキーワード検索。インストールの `tutorials/` + `etc/caseDicts/` を対象（`services/example_search.py` をバックグラウンド `QThread`、`_SearchThread(_worker_thread._CancellableWorkerThread)` で実行)、シンタックスハイライト付きプレビュー、コピー、「このケースと比較」（`compare_requested` を発行）、「このケースを複製…」（`duplicate_requested` を発行）。インストール選択は共有ウィジェット `widgets/installation_selector.InstallationSelector`。
+- `ui/dialogs/find_examples_dialog.py` — `FindExamplesDialog`: 非モーダルのキーワード検索。インストールの `tutorials/` + `etc/caseDicts/` を対象（`services/example_search.py` をバックグラウンド `QThread`、`_SearchThread(ui.worker_thread.CancellableWorkerThread)` で実行)、シンタックスハイライト付きプレビュー、コピー、「このケースと比較」（`compare_requested` を発行）、「このケースを複製…」（`duplicate_requested` を発行）。インストール選択は共有ウィジェット `widgets/installation_selector.InstallationSelector`。
 - `ui/dialogs/foam_monitor_dialog.py` — `FoamMonitorDialog`: ファイル選択 + `foamMonitor` オプション（対数スケール、グリッド、リフレッシュ間隔、アイドルタイムアウト、追加フラグ）。
 - `ui/dialogs/function_object_dialog.py` — `FunctionObjectDialog`: 検索付きのテンプレート一覧、選んだテンプレートから作る入力欄（名前の選択、点、数値、制御の選択肢）、書き出すファイルのプレビュー、Add を止める問題とメッシュにないパッチの警告。
 - `ui/dialogs/allrun_steps_dialog.py` — `AllrunStepsDialog`: ステップ（状態、ステップ、ログ）の非モーダルな一覧。選択行の説明を下に表示し、Run This Step / Run From Here / Open Log を備えます。表示中は 2 秒ごとに状態を読み直します。`run_requested(index, onwards)`、`log_requested(path)`。Allrun がなければ Create Allrun from Logs… のボタン（`create_requested`）。Allrun と Allrun-parallel があれば Script の選択欄（`script_changed`）。
@@ -1471,7 +1538,7 @@ Qt 非依存の `services/allrun_create.py` がステップを提案します。
 - `ui/dialogs/run_tool_dialog.py` — `RunToolDialog`: `services/tool_options.TOOL_SPECS` から構築される Tools メニュー「Run *」の汎用オプションダイアログ — 主要フラグのウィジェット、自由記述の追加オプション、ライブコマンドプレビュー、任意のプレフライト警告とシェルプレフィックスチェックボックス。サブクラス用フック `_build_extra_sections/_resolved_spec/_run_prefix/_parallel_np`。
 - `ui/dialogs/run_post_process_dialog.py` — `RunPostProcessDialog(RunToolDialog)`: 編集可能な関数一覧（`controlDict` の `#includeFunc` 名、続いてテンプレートの単発のもの）、手で変えるまで関数に追従する「ソルバーを通して実行」、並列。ログは `log.<tool>` でソルバーのログには書かない。
 - `ui/dialogs/run_solver_dialog.py` — `RunSolverDialog(RunToolDialog)` + `ExecutableChoice`: 編集可能なソルバー欄、先にすべて保存・mpirun `-parallel` のチェックボックス、既存 `log.<`ソルバー名> を残すか上書きするかの選択（不正または既存名と重なるサフィックスでは Run を無効化）。
-- `ui/dialogs/_worker_thread.py` — `_CancellableWorkerThread`（`QThread`）: `find_examples_dialog` の `_SearchThread` と `generate_keywords_dialog` の `_GeneratorThread` が共有する `progress/finished_err` シグナルと `cancel()` フラグ。各サブクラスは自身の `finished_ok` シグナルと `run()` を追加する。
+- `ui/worker_thread.py` — `CancellableWorkerThread`（`QThread`）: `find_examples_dialog` の `_SearchThread`、`generate_keywords_dialog` の `_GeneratorThread`、`ui/processor_deletion.py` の `_DeletionThread` が共有する `progress/finished_err` シグナル、`cancel()` フラグ（`cancelled` で読む）、閉じるウィンドウ用の `stop_and_wait()`。各サブクラスは自身の `finished_ok` シグナルと `run()` を追加する。
 
 ## メインウィンドウの挙動
 
@@ -1485,13 +1552,13 @@ Qt 非依存の `services/allrun_create.py` がステップを提案します。
 
 **UI 側** — `CodeEditor` は `_span_start_line` / `_span_end_line` を保持します。`set_span_highlight(start, end)` でこの範囲を保存し `highlight_current_line` をトリガーします。`highlight_current_line` は `setExtraSelections` で琥珀色のスパン（背景）と青い現在行ハイライト（前面）を重ねて描画します。`EditorPanel` は `jump_to_node(start, end, scroll=True)`（ハイライト＋オプショナルスクロール）と `clear_node_highlight()` を公開します。
 
-**状態ガード** — `state.source_lines_valid` は `_load_tree` 呼び出し後（ファイル読み込みまたは Apply Text to Tree）に `True` になり、ユーザーがエディタテキストを編集した瞬間（`_on_user_text_changed`）に `False` になります。`on_tree_selection` はこのフラグが `False` の場合にジャンプとハイライトをスキップし、古い行番号への誤ジャンプを防ぎます。`_update_sync_checkbox` はこの有効/古いの状態をチェックボックスのラベル・スタイル・ツールチップに反映します。
+**どの行か** — `state.source_spans` は `id(node)` から、*エディタが今持っているテキストでの* ノードの先頭行と最終行への対応で、そのテキストがツリーのものでない間は `None` です（`foam/source_spans.py`、Qt 非依存）。`_load_tree` はノード自身のパース時の行から作ります（`parsed_spans`）: ツリーはそのテキストからパースされたばかりだからです。ツリーをエディタへ書き出す経路はすべて `_show_tree_in_editor` を通るか（ツリー編集、頂点ドラッグ、Reload from Tree）、自分で `_locate_tree_entries` を呼びます（バウンダリ編集）。これは書き出したテキストをもう一度パースし、2 つのツリーを並べてたどります（`written_spans`）。編集するとその下のエントリは移動しますが、ノード上の行は書き換えられません。ライタが `source_line` で、パースされたノードと追加されたノードを見分けているからです。エントリは名前で対応づけます（名前がない場合のみ型で）。ツリーでコメントアウトしたエントリのように対応する相手がないものには行がつきません。`_on_user_text_changed` は `None` にします。書き出したテキストが `MAX_TEXT_CHARS` を超える場合も同じです（編集のたびにパースするには重すぎるため）。`on_tree_selection` は `None` のときジャンプとハイライトをスキップし、`_update_sync_checkbox` はそれをチェックボックスのラベル・スタイル・ツールチップに反映します。
 
-**エディタ → ツリー方向** — `_sync_tree_to_editor_line` は現在のエディタカーソル行を読み取り、`_find_deepest(root, line)` を呼び出して `source_line ≤ line ≤ source_end_line` を満たす最も内側のノードを探します。結果が見つかればツリーをそのノードまでスクロールして選択します。一致したノードがプロキシモデルでフィルタリングされている場合は、表示中の最も近い祖先まで遡ります。このメソッドは Editor ツールバーの **Find in Tree** ボタンと `Ctrl+Shift+T` ショートカットで呼び出されます。
+**エディタ → ツリー方向** — `_sync_tree_to_editor_line` は現在のエディタカーソル行を読み取り、`source_spans.deepest_at(root, line, spans)` を呼び出して、その行を含む最も内側のノードを探します。結果が見つかればツリーをそのノードまでスクロールして選択します。一致したノードがプロキシモデルでフィルタリングされている場合は、表示中の最も近い祖先まで遡ります。このメソッドは Editor ツールバーの **Find in Tree** ボタンと `Ctrl+Shift+T` ショートカットで呼び出されます。
 
 ### バウンダリパネルとエディタのナビゲーション
 
-Boundary パネルのセルをクリックするとそのパッチがテキストエディタ上で選択され、パネルはテーブルをクリップボードへコピーすることもできます。クリックすると `patch_selected(path, patch_name)` シグナルが発行され、`_BoundaryOpsMixin` の `_on_patch_selected` が処理します。ツリーのナビゲーション（`source_line` を使用）と異なり、バウンダリのナビゲーションはテキスト検索を使います。これは `write_root()` がバウンダリ編集後にテキストを再生成するため、ソース行番号がすぐに古くなるからです。
+Boundary パネルのセルをクリックするとそのパッチがテキストエディタ上で選択され、パネルはテーブルをクリップボードへコピーすることもできます。クリックすると `patch_selected(path, patch_name)` シグナルが発行され、`_BoundaryOpsMixin` の `_on_patch_selected` が処理します。ツリーのナビゲーション（行の範囲を使用）と異なり、バウンダリのナビゲーションはテキスト検索を使います。パネルは開いていないファイルのパッチも表示し、それらには行の範囲がないからです。
 
 `EditorPanel.jump_to_text(text)` はドキュメント先頭から `QTextDocument.find(text, 0, FindWholeWords)` を呼び出します。一致が見つかった場合、マッチしたブロック番号に対して `set_span_highlight(line, line)` と `goto_line(line)` を呼び出します。`boundaryField` 内のパッチ名はファイル内で一意のため、最初のヒットが常に正しい位置です。
 
@@ -1524,12 +1591,14 @@ Boundary パネルツールバーの **Auto-scroll editor** チェックボッ�
 
 **圧縮ファイル。** `foam/utils.read_foam_file` は gzip ファイルを透過的に展開します。名前ではなくマジックバイトで判定するので、名前が合っていないファイルも正しく読めます。平文ファイルに対して `read_text` が行うのと同じ改行の変換も行い、壊れたアーカイブは `OSError` を送出します（呼び出し側はすべて処理済み）。対になる書き込みが `write_foam_file` です: 名前が `.gz` で終わるとき（OpenFOAM 自身の規則）か `compress=` で指示したときは gzip で、それ以外は平文の `write_text` で書くので、平文ファイルの扱いは何も変わりません。バッファを書くすべての経路がこれを通ります: `save_file`、`save_all_files`、Save as New Case、そして `_file_mgmt_ops.py` の New File、Duplicate（保存先の名前で判定）、Create Backup。Create Backup は*元の*ファイルから `compress=` を渡すので、`U.gz.bak_…` を元の名前に戻せば本物の `U.gz` になります。以前は `0/U.gz`（`writeCompression on`）が latin-1 で解釈した圧縮バイト列として開かれ、習慣的な Ctrl+S 一回で — `save_file` は編集の有無にかかわらず書きます — それが UTF-8 に再符号化され、ファイルが壊れていました。`is_large_non_foam_file` は圧縮ファイルの展開後の先頭を調べ、`services/include_scan.included_files` は、読めないとして飛ばしていた `.gz` のインクルード先を一覧に載せるようになりました。エンドツーエンドで確認済み: cavity の `0/U` と `0/p` を編集を加えて `write_foam_file` で `.gz` として書き、v2606 の `icoFoam` が `End` まで走って結果に編集が反映されました。
 
+**保存が変えてはならないもの。** `write_foam_file` は、ディスク上のファイルの形式のまま書き戻します。`disk_text_format` が対象（バックアップや複製のように別のファイルから作る場合は `like=`）を読み、文字コード — UTF-8、または `read_foam_file` のフォールバックである `latin-1`（各バイトを 1 文字に対応させるので、同じ文字コードで書けば元のバイト列に戻る）— と、すべての行が CRLF で終わるかどうかを返します。元の文字コードで表せないテキストは UTF-8 で書きます。書き込み自体（`_replace_bytes`）は、まず新しいバイト列を対象の隣の一時ファイルにすべて書き、次に対象を**その場で**書き換え、コピーを削除します。その場で書くのは、`fileModificationChecking inotify` で動いているソルバーが inode を監視しており、リネームで置き換えたファイルを検知できないためです。コピーを作るのは、ディスクがいっぱいのときに対象へ触れる前に失敗させ、書き換えに失敗したときはコピーをリネームして完了させるためです。**バイナリファイルはテキストではありません。** `is_binary_foam_file` は、`FoamFile` ヘッダーが `format binary` で、*かつ*データがきれいなテキストでないファイルに対して真になります（ヘッダーだけでは不十分です。`writeFormat binary` でも `uniform` のフィールドはすべてテキストです）。生のバイト列をテキストとして読むと、改行変換・latin-1 フォールバック・エディタウィジェット自身の置換と三重に変換されるため、`_case_file_paths` がそのようなファイルを `state.binary_files` に集め、`_is_read_only` がそれらに True を返して、すべての書き込み経路を止めます。拒否の文言は `_read_only_refused` が出します。`tests/foam/test_utils_file_format.py` がこれらを確認します。
+
 **FoDE の外で変更されたファイル。** `_case_dir_watcher` が見るのはディレクトリのエントリの増減だけで、その場で書き換えられたファイルは見えないため、バッファは古くなり得ます。FoDE はファイルを監視せず、代わりに書き込みを守ります。`state.disk_stamps` は `services/disk_stamp.DiskStamp`（`(st_mtime_ns, st_size)` とテキストの SHA-1）を保持し、`_record_disk_stamp` が、バッファをディスクから読んだとき（`load_selected_file`、および `_cache_parsed_root`。境界の編集や差分表示は、未オープンのファイルをこれで読んでから構文木からバッファを書きます）と書いたとき（`save_file`、`save_all_files`）に記録します。`_purge_file_caches` とケースの切り替え・クローズで捨てます。書き込みの前に `_changed_outside` が `changed_since` に尋ねます: まず stat の組を、異なるときだけテキストを比べるので、`touch` や同一内容での書き直しは変更とみなさず、消えたファイルは `DELETED` です。そのうえで `save_file` は確認し（`_confirm_overwrite`）、`save_all_files` は該当ファイルすべてについて一度だけ尋ねます（`_ask_overwrite_many`: それでも保存 / ほかだけ保存 / キャンセル）。FoDE がディスクから読んだことのないバッファにはスタンプがなく、確認なしで保存します。**Reload File from Disk**（`reload_file_from_disk`。Case メニューの `F5` とファイル一覧の行メニュー）は、未保存の編集があれば確認し、Undo のチェックポイントを取り、キャッシュを捨ててから `load_selected_file` でファイルを開き直します — 初回オープンと同じ経路なので、エディタ・ツリー・3-D ビューがそろって更新されます。さらに `_refresh_include_dependents` とファイル一覧の再読み込みで、それを `#include` するファイルも描き直します。FoDE 自身の直接の書き込み（Stop Background Run の `stopAt`、Add Function Object の `#includeFunc`）は、もともと `_reload_clean_file_from_disk` を通り、クリーンなバッファとそのスタンプを更新します。*ダーティ*なバッファの上に書いた場合は、次の保存で黙って上書きされる代わりに、このガードが捕まえるようになりました。自動の再読み込み（バッファごとの `QFileSystemWatcher.fileChanged` とウィンドウのアクティブ化時のチェック）は引き続き見送りです: コードは数倍（アトミックな書き込みと改名で外れたパスの再登録、Undo との相互作用）になるうえ、再読み込みはツリーの展開状態をリセットし、ユーザーがウィンドウに戻った瞬間にダイアログを出しかねません。
 
 **このセクションに関わるモジュール。**
 
 - `services/disk_stamp.py` — Qt 非依存: 保存時のガードの背後にある `take_stamp()`/`changed_since()`。上記を参照。
-- `ui/app_state.py` — `AppState` データクラス: 共有可変フィールドすべて（`current_case_dir`、`current_file`、`current_root`、`current_model`、`file_buffers`、`file_dirty`、`text_dirty`、`source_lines_valid`、`syncing`、`case_files_config`、`parsed_roots`、`diff`、`foam_monitor`、`run_tool_options`、`undo`、`bm_side_by_side`）。
+- `ui/app_state.py` — `AppState` データクラス: 共有可変フィールドすべて（`current_case_dir`、`current_file`、`current_root`、`current_model`、`file_buffers`、`file_dirty`、`text_dirty`、`source_spans`、`syncing`、`case_files_config`、`parsed_roots`、`diff`、`foam_monitor`、`run_tool_options`、`undo`、`bm_side_by_side`）。
   - `diff` は `DiffState` サブデータクラス（`case_dir`、`parsed_roots`）。
   - `foam_monitor` は `FoamMonitorState` サブデータクラス（`proc`、`script_tmp`、`last_file`、`last_options`）。
   - `undo` は `UndoState` サブデータクラス（ファイルごとの `UndoSnapshot` スタックと `op_active`/`restoring` ガード）。
@@ -1623,6 +1692,7 @@ BlockMesh 3-D パネルは `blockMeshDict` を描画し、他の *viewer diction
 - `foam/block_mesh_extractor.py` — `blockMeshDict` の `FoamNode` ツリーから頂点・ブロック・境界を抽出。`_HEX_FACE_VERTICES` + `_expand_compact_faces` がコンパクト (`blockIdx`, `faceIdx`) 境界エントリを 4 頂点リストに展開。`_compute_default_faces` は、どのパッチにも割り当てられていない外部ブロック面（`blockMesh` の暗黙の `defaultFaces` — 擬似 2D ケースが boundary に列挙しない面）を `BlockMeshData.default_faces` に収集。`parse_vertices()` はパブリック API。変数解決は `var_resolver` に委譲。
 - `foam/var_resolver.py` — 共有の変数解決ロジック: `build_var_map(root, skip_keys)` が任意の深さの $変数（`-$xMax` のような否定マクロ word ノードを含む）と `#eval{}` チェーンを反復的に解決。`substitute_vars()` と `eval_foam_expr()` は両エクストラクタが使うパブリックヘルパー。`eval_foam_expr()` は文字クラスの正規表現ではなく AST 走査（`_EVAL_NODES`）で `#eval` の*文法*を、固定の名前表（`_EVAL_NAMES`: `round`/`floor`/`ceil`/`sqrt`/`min`/`max`/`mag`/`pow`/`abs`、三角関数一式、`exp`/`log`/`log10`、`degToRad`/`radToDeg`、pi）で許可する。これにより `round($x/$y)` を通しつつ、属性アクセスや添字を構造的に拒否できる。
 - `foam/shapes.py` — `SourceShape`: すべてのエクストラクタ形状クラス（`TopoShape`、`SnappyShape`、`SetFieldsShape`、`SamplingShape`）が共有する `label/kind/geometry` の基底データクラス — 表示名 + ジオメトリ/ソースのキーワード + 解析済みジオメトリ dict。`BlockMesh` パネル/レンダラーと Export-STL コードが利用する。各サブクラスは独自の追加フィールド（action、`category/level/mode`、`source_file`）のみを宣言する。
+- `foam/related_mesh.py` — `read_related_mesh(case_dir, label, kind, etc_dirs)` -> `RelatedMesh | None`: 別のケースの `system/blockMeshDict`（include 解決済み、上限 1 MB）を、ブロックと `overset` パッチの面として読む。ビューアの cases ▾ オーバーレイ用。`LoadedSurface` と同じく、`SourceShape` の `label`/`kind`/`source_file` をサブクラス化せずになぞる。`source_file` は空のままで、オーバーレイのメニューがパスを出すことはない。失敗はすべて None。「ケースグループ」を参照。
 - `foam/topo_set_extractor.py` — `topoSetDict` の `action_entry` ノードから描画可能なジオメトリ（box〈`min/max`・複数ボックス boxes 形式を含む〉、rotated box、sphere〈origin エイリアスと `innerRadius` を含む〉、cylinder、cone、点セット〈`nearestTo*/insidePoints/nearPoint`〉、`planeToFaceZone` の平面）を抽出。
   - `raw_list` / マクロ形式のジオメトリ値内の `$var` と `#eval` を `var_resolver` 経由で解決し、`TopoSetData(shapes=[TopoShape(...)])` を返す。
   - `TopoShape` は `shapes.SourceShape` のサブクラス（追加フィールド: action）。
@@ -1822,7 +1892,7 @@ VTK パネルを目視確認のためにレンダリングするには実際の 
 
 関連する落とし穴で、About / Resources ダイアログでテキストが切れていた原因でもあります。折り返し表示の `QLabel` の `sizeHint()` は、実際に与えられる幅ではなく Qt が推定した幅で測られます。幅固定のダイアログではこの推定は常に楽観的で、About ダイアログの謝辞ラベルは実際の幅 458 px では 176 px 必要なのに 102 px と申告していました。レイアウトは小さい方の値を割り当て、残りの行は描画されませんでした。11 pt という一般的なデスクトップフォントでも発生し、フォントが大きいほど悪化します。
 
-`ui/label_fit.py` の `fit_wrapped_labels(root)` は、各折り返しラベルの*最小*高さを `heightForWidth(width())` まで引き上げます。呼び出し方について重要な点が 3 つあります。
+`ui/label_fit.py` の `fit_wrapped_labels(root)` は、各折り返しラベルの*最小*高さを `heightForWidth(width())` まで引き上げます。呼び出し方について重要な点が 3 つあり、同じモジュールの `fit_dialog_once(dialog)` がその 3 つすべてを行うので、ダイアログの `showEvent` は 1 行で済みます。7 つのダイアログがこれを呼びます（表示中にテキストが変わる `ProcessorDeleteDialog` は、そのつど `fit_dialog` を呼びます）。
 
 - **最初のレイアウト完了後に**、`showEvent` から呼ぶこと。それ以前にラベルは自分の幅を知らず、既定の幅から求めた最小高さを固定してしまうと、以後ずっと誤った値のままになります。
 - **リサイズの前に `layout().activate()`** を呼ぶこと。新しい最小高さがレイアウトを遡って伝わってから、ダイアログ自身のサイズヒントを読む必要があります。
@@ -1897,6 +1967,7 @@ Linux 上では、次の 2 つのサブシステムが GPU に同時アクセス
 - `ui/widgets/_checkable_list.py` — `checked_items()` と `set_all_check_states()`: `clean_backups_dialog.py` と `manage_extra_files_dialog.py` が使うチェック可能 `QListWidget` パターン向けの共有の Select All / Deselect All と「N selected」ヘルパー。
 - `ui/widgets/flow_layout.py` — `FlowLayout`（`QLayout`）: 折り返し式ツールバーレイアウト — 最小幅は最も幅の広い 1 項目分。`BlockMesh` パネルのツールバーで使い、Plot Results の折り返す行がサブクラス（`_OneLineFlowLayout`）にしています。
 - `ui/widgets/installation_selector.py` — `InstallationSelector`（`QWidget`）: `services/example_search.discover_installations()` と永続化 `openfoam_dir` キーに基づくコンボ + Browse… 行。`installations_available/error` シグナル。`find_examples_dialog` と `generate_keywords_dialog` で共用。
+- `ui/widgets/related_cases_bar.py` — `RelatedCasesBar`（`QFrame`）: Files/Cases タブの上に置く帯で、関連ケースごとにリンクを 1 行出す（`set_cases(header, rows)`、`case_requested(path)`）。行がなければ隠れ、最小幅を持たないので列は完全に閉じられる。「ケースグループ」を参照。
 - `ui/widgets/_foam_highlighter.py` — `FoamHighlighter`（`QSyntaxHighlighter`）: OpenFOAM トークンの色付け。`app_config/foam_keywords.json`（ユーザー生成）、無ければ `app_config/foam_keywords.default.json`（同梱ベースライン）を 1,000 キーワード単位の `QRegularExpression` チャンクで読み込む。数値ルール（`_NUMBER_RE`）とすべてのキーワードルールは前後判定（lookaround）で守られており、識別子に付いた数字（"wall0"）やドット付き名前のキーワード接頭辞（"`y0.1`" の "y0"）が部分的に色付けされることはない。
 
 ## ドキュメント用ツール
@@ -2063,7 +2134,7 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 
 **`tests/`（トップレベル）**
 - `test_config_isolation.py` — autouse の `temp_config` フィクスチャが、どのテストにもリポジトリの `app_config.json` を触らせないこと。設定シングルトンと `$FODE_CONFIG` が使い捨てファイルを指し、保存もそこに書かれます。
-- `test_docs.py` — マニュアルの機械的な整合性: すべての節が目次にあること、すべての `#アンカー` リンクが解決すること、`_ja` ミラーが同じ見出しを保つこと、すべてのテストファイルがこの注記に載っていること、README の動画の本数が `docs/DEMO_SCRIPTS.md` と一致すること、空行が続かないこと。
+- `test_docs.py` — マニュアルの機械的な整合性: すべての節が目次にあること、すべての `#アンカー` リンクが解決すること、`_ja` ミラーが同じ見出しを保つこと、すべてのテストファイルがこの注記に載っていること、すべてのソースモジュールがプロジェクト構成のツリーに載っていること（なくなったファイルが残っていないこと）、README の動画の本数が `docs/DEMO_SCRIPTS.md` と一致すること、空行が続かないこと。リリースノートにもミラーと空行のチェックを適用します。
 - `test_i18n.py` — `i18n/ja.py` の `TRANSLATIONS` に重複キーがないこと、`ui/` 配下のすべての `tr()` 呼び出しが `ja.py` に項目を持つか実測済みの縮小専用の未翻訳許可リストにあること、そして許可リストに古い項目がないこと。
 - `test_lint.py` — ruff と mypy をテストとして実行し、テスト衛生の 2 つのガードも含みます。[Lint と型チェック](#lint-と型チェック)を参照。
 - `test_main_ui_scale.py` — `main._apply_ui_scale`: UI Scale 設定が `QApplication` の生成前に `QT_SCALE_FACTOR` として書かれること。設定ファイルの値は環境変数に譲り、`--ui-scale` はそれを上書きし、100% は何も設定しません。
@@ -2087,19 +2158,26 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 - `test_parser_topo_set_dict.py` — `action_list`/`action_entry` の構造的パース: ノード型、エントリ数、名前付き子ノードの値、`box_pair` 座標、ソースなしエントリ、round-trip 書き込み、`_diff_action_list` による位置ベースの差分検出。
 - `test_snappy_hex_mesh_extractor.py` — `extract_snappy_hex_mesh_data`: `geometry` の box/sphere（スカラーおよびベクトル/だ円体 radius）/cylinder/cone の抽出、`name` による上書き解決（`geom.stl { name geom; }`）など。
 - `test_source_lines.py` — すべてのノード型に対する `source_line` および `source_end_line` の設定。
+- `test_source_spans.py` — `foam/source_spans.py`: パース時の行をそのまま範囲とすること、削除・追加の後に範囲が書き出したテキストに追従しノード自身の行は変わらないこと、コメントアウトしたエントリには範囲がつかず他をずらさないこと、値の型が変わっても対応づくこと、長すぎる・パースできないテキストでは None、`deepest_at`（最も内側のエントリ、エントリの間では外側、どのエントリにもない行は None、バウンダリのリストの中）。
+- `test_adopt.py` — `foam/adopt.plan_adoption`: 上書きする既存エントリ、不足している外側の辞書を外側から順に挙げること、経路上の辞書でないエントリによる拒否、名前のないエントリを内容で照合すること、計画だけでは何も変えないこと。
+- `test_comment_toggle.py` — `foam/comment_toggle.py`: 空でない行すべてをコメント化すること、`uncomment` がその逆でインデントを保つこと、コメント化したノードをパーサが何もないものとして読むこと、コメントだけの raw エントリのみがコメントアウト済みと判定されること。
 - `test_topo_set_extractor.py` — `extract_topo_set_data`: box・sphere・cylinder の 3 種類すべてに対するプレーンな型付き値、ベクトルとスカラーでの `$var` 解決、`raw_list` 内の `#eval{...}`、連鎖した変数/eval 解決、解決不能な変数のスキップ、すべての face/point ソースバリアント。
 - `test_include_resolver.py` — `parse_include_directive`/`resolve_include`: 5 つのディレクティブ種別、オプション扱い（`#sinclude`/`#includeIfPresent`）の判定、末尾 `;`・コメント・引用符の除去、`#includeFunc mag(U)` のベース名への還元、拡張子とトークン全体の山括弧による C++ ヘッダー除外（`<constant>/…` は意図的に残ること）など。
 - `test_sampling_extractor.py` — `extract_sampling_data`: `functions {}` ブロック内の probes、辞書形式 `sets {}` の line/cloud メンバーと、丸括弧リスト形式（`functions {}` ブロック内とファイルルートの sampleDict スタイルの両方）、`plane`/`cuttingPlane`/`patch` サーフェスメンバー、トップレベルの `singleGraph` スタイル `start`/`end`、スタンドアロンの `sample`/`probes` ファイルなど。
+- `test_related_mesh.py` — `foam/related_mesh.py`: ブロックと `overset` パッチの面だけを取ること、スケール済みの頂点、存在しない頂点を指すブロックを除くこと、描くものがない場合、空の `source_file`。ケースの `blockMeshDict` を変数と `#include` を解決して読むこと、辞書のないケース、解析できないファイルや大きすぎるファイル、同梱の floatingBody の 2 ケース。
 - `test_set_fields_extractor.py` — `extract_set_fields_data`: box/sphere/cylinder 領域の抽出（エントリ名がソースタイプ）、`fieldValues` のラベル要約（スカラー値とベクトル値）、ジオメトリを持たないソースの分類（`zoneToCell`）、`$var` の解決、解決不能なジオメトリックソースのケース。
 - `test_topo_set_shapes_tutorial.py` — 同梱の `tutorials/topoSetShapes` ケースに対する `extract_topo_set_data`: すべてのジオメトリソースが抽出され、すべての形状がドメイン内に収まっていること。
 - `test_sampling_shapes_tutorial.py` — `tutorials/samplingShapes` と `extract_sampling_data` について同じことを行うテスト: `controlDict` の `functions {}` ブロックから読み取る probes と、その隣に置いたサンプリングでない function object が完全に無視されること、メンバーリストの 2 通りの記法（`sets { … }` と `surfaces ( … );`）、始点・終点ではなく点列を持つ cloud、平面の 2 通りの記法など。
 - `test_tree_utils.py` — `tree_utils` の各リゾルバの直接契約テスト（エクストラクタのテストは間接的にしか通らない）: `find_child`/`find_child_any` のエイリアス優先順、`expand_evals`、`resolve_scalar`（scalar/int/macro/`${…}`/`#eval`）、`resolve_vector` の要素数・数値ガード、`resolve_point_list`、オプトインフラグ付きの sphere/cylinder/cone リゾルバなど。
 - `test_utils.py` — `is_large_non_foam_file`: 小さいファイルはヘッダーの有無にかかわらずフラグが立たないこと、最初の 512 バイト内に `FoamFile` トークンを含む大きいファイルはフラグが立たないこと、含まない大きいファイルはフラグが立つこと、存在しないファイルは `(False, 0)` を返すこと、コメントの後にヘッダーがある場合も正しく検出されること。
+- `test_utils_file_format.py` — `write_foam_file`/`disk_text_format`/`is_binary_foam_file`: 未編集の Shift-JIS・Latin-1・CRLF・UTF-8 ファイルがバイト単位で同じに書き戻されること（gzip の中も）、CRLF ファイルへの編集が CRLF を保つこと、元の文字コードで表せないテキストは UTF-8 になること、新規ファイルが `like=` の形式を引き継ぐこと。保存が inode とモードを保ち一時ファイルを残さないこと、開始できない書き込みがファイルに触れないこと、失敗した書き換えが一時コピーから完了すること、シンボリックリンクはリンク先に書くこと。バイナリ判定は `format binary` ヘッダーの下に生のバイトがあること（gzip の中も）が必要で、ヘッダーだけでは判定しないこと。
 - `test_value_parse.py` — `parse_parenthesized_numbers`/`parse_text_for_node_type`/`set_node_value` を Qt なしで直接検証: int の受理・拒否と浮動小数点風文字列での scalar への昇格、scalar の受理・拒否、vector/int_list/scalar_list/box_pair の受理・拒否、raw_list の括弧除去、bool の大文字小文字を区別しない受理・拒否、word/string/macro/compound のそのまま通過など。
 - `test_include_expand.py` — `expand_includes`: トップレベルの差し込みと記述順（後の定義が先の定義を隠すこと）、インクルード先の `FoamFile` ヘッダーの除去、元のツリーが変更されないこと、インクルードの無いファイルが*ルートオブジェクトそのもの*を返すこと、辞書の内側のインクルード、再帰的展開と深さ上限、解決できないインクルードがその場に残り報告される一方で `#sinclude` は報告されないこと、自己参照と相互参照の循環が断ち切られること、`#includeFunc` が対象外であることなど。
 - `test_var_resolver.py` — `build_var_map`、`substitute_vars`、`eval_foam_expr`: スカラー/整数のシード、マクロチェーン、`#eval` 式、否定マクロ word ノード、解決不能な変数が値を持たないままになること、`skip_keys` による除外など。
 - `test_variants.py` — `foam/variants.py`: `variant_base` が区切りと一致する `FoamFile` の `object` を要すること（最長の基本名が優先、兄弟ファイルに include される断片は除外）、ヘッダのメモがファイル自身の stat に従うこと。
 - `test_writer_roundtrip.py` — `write_root`/`write_node` 全般: 未変更ノードが `raw_text` で再現されること、変更された word/int/scalar/vector ノードが再生成されること、directive/unknown_raw/macro エントリが保持されること、ネストした辞書、空行の連続がそのまま保持されること、`field_value_block`/`region_block` の round-trip（リージョン内のフィールド値編集を含む）など。
+- `test_writer_closing_comments.py` — 再生成されたブロックが、どのエントリにも属さないコメントを保持すること: 閉じ括弧の前のコメント（編集した辞書とそれを囲む各辞書、および括弧で囲んだ辞書のリスト）、パッチ名と括弧の間のコメント、エントリが追加された空の辞書のコメント。括弧の前が空白だけの場合は保持しないこと。
+- `test_writer_key_gap.py` — 再生成された単純なエントリが値の桁を保つこと: 値の編集、キー名の変更（短い場合と桁より長い場合）、括弧や空白を含むキー、タブや改行はそのまま、ツリーで追加したエントリは空白 1 つ。
 - `_parser_helpers.py` — テストではなく、`test_parser_*.py` の文法テストが共用する `find_child`。65 回呼ばれるため、フィクスチャにするとそのすべてのテストに引数が増えるので、モジュールにしています。
 
 **`tests/model/`**
@@ -2148,16 +2226,19 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 - `test_duplicate_case.py` — ケース複製: 「全ファイル」モードと「アプリ表示ファイルのみ」モードでコピーされる内容、コピー先の作成、ケースに登録された追加ファイルもコピーされること。
 - `test_editor_panel.py` — `EditorPanel` の `user_text_changed` の抑制: プログラム的なパス（`set_text()`、`reload_highlighting()` — `QSyntaxHighlighter.rehighlight()` は書式しか変わらなくても `textChanged` を発火させ、以前は Generate OpenFOAM Keywords の後にファイルが編集済みになっていた）では発火せず、ドキュメントへの直接編集では発火すること。
 - `test_export_stl_action_state.py` — `STL ▾` メニューの「Export Shapes as STL…」アクション（`_export_stl_act`）: 初期状態は無効、`update_topo_set`/`update_snappy_hex_mesh` で描画可能なシェイプを読み込むと有効化、`clear()` や空の辞書の再読み込み後は再び無効化されること。
+- `test_elided_label.py` — `ui/widgets/elided_label.py`: 最小幅がほぼゼロで全文はツールチップにあること、与えられた幅に合わせて中央を省略すること、深いフォルダーの参照ケースでも比較バナーがウィンドウを広げないこと。
 - `test_export_stl_dialog.py` — `ExportStlDialog`: topoSet と snappyHexMesh を合わせたシェイプの行数とラベル付け、渡された可視状態セットが初期チェック状態に反映されること、Select All/Deselect All、チェックした各シェイプが 1 つの `.stl` として書き出され `pyvista.read()` でラウンドトリップ確認できること、ラベル衝突時のファイル名重複排除、縮退ジオメトリを例外を投げずにスキップすること、`_safe_filename` のサニタイズ処理。
 - `test_case_browser_dialog.py` — `CaseBrowserDialog`: 非モーダルなウィンドウモダリティ、2 つのペインが 1 つのモデルを共有すること、ツリークリックによるナビゲーションとリストのダブルクリック（ケースは開き、フォルダは降りる）、選択項目の種類ごとのアクション行の有効/無効、同じナビゲーターに対するもう 1 つのビューが追従すること。
 - `test_case_browser_state.py` — 結合まわりの規則: 開いているケースの祖先に対する操作はモーダルを一切出さずに拒否されること、開いているケースをリネームすると新しいパスで再読み込みされウォッチャーも付け替えられること、削除するとケースを閉じてパスをキーとする状態がクリアされること、foamMonitor が削除より*前*に停止されること、`.foam-editor-files.json` はパスがケース相対のため移動後も残ること、`_close_case()` が自身の持つ各フィールドをクリアすること。
 - `test_allrun_ui.py` — Allrun Steps: すべての状態・疑い・注記の文言、ウィンドウの行・選択・ボタン・シグナル、メインウィンドウがステップを（`-o` 付きで）送ること、ソルバーのステップの確認に出る Check Case のエラー、Open Log、ケースに追従するメニュー項目。
+- `test_allrun_group_ui.py` — Allrun Steps のグループ表示: 行がケース名と自分の状態を持つこと、要約、開いているケースのステップだけが実行でき、ログを開けること、Open This Case がその行のケースを伝えること、選択欄が両方のスクリプトを出し、選択を伝えること、再読み込みで選択が保たれること。ウィンドウでは、自分の Allrun を持つケースはそれで開いてグループも選べること、Allrun のないメッシュ用ケースはグループで開くこと、単独のケースにはグループが出ないこと、開いているケースのステップはターミナルに送られ、ほかのケースのものは決して送られないこと、Open This Case で切り替わり、ウィンドウが追従すること。
 - `test_allrun_create_ui.py` — Create Allrun from Logs: すべての印・含めなかったログ・注記の文言、チェックと順序に追従するダイアログのプレビュー（とメッシュを残す Allclean）、既存の Allclean の尊重、何もチェックがないときに無効になる Create、ステップ表示のボタン、メインウィンドウがスクリプトを書いて開くこと、Allrun を決して置き換えないこと、ケースに追従するメニュー項目。Allrun-parallel のチェックボックス（行の追加と削除、タブ、並列実行の後はチェック済み、スクリプトがあれば選べない、チェックの入ったソルバーがなければ Create は押せない）、Add Command… と Remove、メインウィンドウが 4 つのスクリプトを書くこと、更新されても保たれるステップのウィンドウの Script 選択、両方のスクリプトがあるときだけ尋ねる Run Allrun Script。
 - `test_case_check_ui.py` — Check Case: すべての指摘・スキップのコードに文があること、ダイアログの一覧・詳細行・`open_requested`、ケースに追従するメニュー項目、未保存の編集が数えられること、指摘からファイルを該当行で開くこと、Run Solver が指摘を（上限付きで）表示すること。
 - `test_case_nav_panel.py` — `CaseNavPanel`: ルートの付け替えとパスラベル、ダブルクリックで降りずにケースを開くこと、ナビゲーターの各シグナルとそのペイロードごとのテスト、記憶された場所とそのフォールバック連鎖、長い名前が水平スクロールバーを伸ばすのではなく省略されること。
+- `test_case_group_ops.py` — ウィンドウでの関連ケース: 単独のケースではツールバーのボタンが隠れ、グループではほかのケースが役割つきで並ぶこと、タブの上の帯がそれらを示し、クリックで開き、列の幅を広げないこと、項目でそのケースが開くこと（未保存の編集を残すと答えたときは開かない）、スクリプトの変更に追従すること、ケースを閉じると再び隠れること、Cases タブの印。Duplicate Case Group がメンバーとフォルダのスクリプトをコピーし、無関係なケースやフォルダのほかのファイルはコピーしないこと、可視ファイルのみのモードがメンバーごとに効くこと、このケースのみ、キャンセル、単独のケースでは尋ねないこと、役割による既定の答え、メニュー項目は尋ねずにグループを取ること、拒否される 2 つのコピー先。
 - `test_file_list_panel.py` — `_build_context_menu` 経由で構築したコンテキストメニュー（ファイル行の各アクションが対応するシグナルを出すこと、追加ファイルのみの Remove、Show in 3-D view as のチェック状態、読み取り専用行は Copy into case のみ、ヘッダーの New/Add、0/ ↔ 0.orig の複製・削除の条件、ケースがなければメニューなし）。差分フィルター: `set_diff_filter_enabled` でチェックボックスの表示・非表示・チェック解除など。
 - `test_find_examples_dialog.py` — `FindExamplesDialog`: 非モーダルなウィンドウモダリティ、インストールコンボの初期化（`discover_installations` を偽インストールにモンキーパッチ）、スレッド検索後の Tutorials/caseDicts グループ化結果、チュートリアル一致と caseDicts 一致でのプレビュー表示と比較/複製ボタンの有効/無効、クリップボードへのコピー、チュートリアルケースルートを渡す `compare_requested`/`duplicate_requested` の発行など。
-- `test_function_object_dialog.py` — 偽のインストールでの `FunctionObjectDialog`: 選ぶ前は追加できないこと。例があらかじめ入り、使用中の名前は空いている名前に置き換わり、変更しなければプレビューがテンプレートと一致すること。
+- `test_function_object_dialog.py` — 偽のインストールでの `FunctionObjectDialog`: 選ぶ前は追加できないこと。例があらかじめ入り、使用中の名前は空いている名前に置き換わり、変更しなければプレビューがテンプレートと一致すること。アクションのダイアログが非モーダルで 1 つだけ開くこと、`controlDict` が未保存のときやその間に名前が使われたときは Add を保留して入力内容を残すこと、ケースの切り替えや終了で閉じること。
 - `test_run_post_process.py` — Tools > Run postProcess…: 既定ですべての関数。ケースの関数が先に並ぶこと。
 - `test_include_expansion_viewer.py` — 展開済みツリーを 3-D ビューアへ渡す MainWindow 側の結線。`BlockMeshPanel` の記録用スタブを使う（`main_window` フィクスチャは blockmesh を無効化しており、検証対象は VTK の挙動ではなくパネルに渡されるツリーそのもの）。
 - `test_included_files.py` — `MainWindow` における `#include` 対応のエンドツーエンド。`tmp_path` 上に偽の OpenFOAM `etc` ツリーを作るため実インストールに依存しない: ケース外のインクルードが `<included>` グループに入り、ケース内のものは本来のグループに入ること、既に一覧にある対象にマークが付かないことなど。
@@ -2166,7 +2247,7 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 - `test_log_advice_ui.py` — すべての助言コードにタイトルと説明があること、その分岐、ダイアログの欄と `open:N` リンク、メインウィンドウがリンク先のファイルを該当行で開くこと。
 - `test_plot_results_ui.py` — Plot Results: データの一覧、チェックで列がプロットされること、残差で対数軸になること、ケースの比較（「すべてのケース」、ケースを外す）、Line Settings で選ぶ線のサンプル時刻（Open File もそれに従うこと）、設定がプロットに届くこと、Use Current View、画像サイズでのコピー、保存とエクスポートがファイルを書くこと、補正した名前で上書き前に確認すること、Reload、自動更新（変化があったときだけ描き直し、オフや非表示では動かず、ズームを保ち、新しい時刻やデータを拾うこと）、凡例の位置（選んだ位置と、ドラッグした位置にそのまま描き直されること）、データのツールチップと Open File / Show in Folder（ファイルごとに 1 つのウィンドウ、リスタートの区間ごとのメニュー項目）、Time の行がコマをプレビューし（軸の固定、時刻表示）、すべての出力 — 画像、スクリプト、Export Data、Open File — が表示中のコマに従うことPlay が最後で止まること、Save Animation が時刻ごとに 1 コマを書くこと、ビューが保存する画像と同じ配置になること（と Fit to window）、文字の大きさがプロットに届き、本当の既定値から増減すること、Line Settings…（チェックした列にだけ表示。凡例、色、マーカーのみ、線幅が線に届くこと）、設定を保存して新しいウィンドウにそのまま読み込めること、なくなったケースの報告、メニューの配線と matplotlib がないときのメッセージ、Clear Plot（線の設定は残り、なくなったデータの線は外れる）、Reset Plot Settings（プロットする内容と残差の対数軸は残る）、ウィンドウを狭くすると行が折り返し、互いの下に描かれないこと。
 - `test_lesson_ops.py` — メインウィンドウでの Lesson Recording（ケース切り替えでの続ける/止める/取り消し、移動したフォルダ、拒否された移動、開いているケースの削除、閉じるときの通知、メモの画像の選択、ログ要約と Check Case の view ステップを含む）: 記録に追従するメニュー項目とバッジ、保存・`_run_in_terminal` 経由のコマンド・メモが期待どおりのイベントとツリー画像を生むこと、`save_all_files` も記録すること、ケースの切り替えでは記録を止めるか移すか先に尋ね、閉じると止まること（再読み込みでは止まらない）、記録側が失敗しても保存が無事なこと、Continue / Start Over、Generate Guide が伏せ字済みの `guide.md` を書きケース内のフォルダを拒否すること、手順書のキーパスがツリーの行に解決されること、`LessonText` が `LessonWording` の全メソッドと全アクション種別（未知の種別も）を両スタイルで実装していること、`_write_function_object` が外部編集なしの 1 つのアクションを記録すること、Plot Results の `file_saved` と 3D の `image_saved` がアーティファクトを作ること、コマンドがメニューキーを持ち 3D 画像を付けないこと、ファイルリスト操作、両スタイルでの Generate Guide、Review Steps: 1 つだけのモードレスなウィンドウ（再度選ぶと前面に出る）、Start（その Cancel は両方をそのまま残す）とケースを閉じる操作が先に閉じること、メニューの Generate Guide… がそれを通じて保存し、その上で尋ねること。
-- `test_lesson_review_dialog.py` — Review Steps ウィンドウ: 一覧と選んだステップのプレビュー、Hide による番号の振り直しと行の表示、Move/Merge/Split、見出し（ステップ番号のないプレースホルダー）・コメント・メモの本文（記録された本文を打ち直しても編集にならない）、メモの追加と削除、Save がガイドに使われる編集を書きウィンドウを開いたままにすること、1 つずつの Undo（1 つの欄への入力は 1 段、Reset All Edits も含む）と新しい変更までの Redo、保存していない編集があるときだけ Save / Close without Saving / Cancel を尋ねる Close、先に保存する Generate Guide…、OpenFOAM のみのスタイルが省くアクションの表示。
+- `test_lesson_review_dialog.py` — Review Steps ウィンドウ: 一覧と選んだステップのプレビュー、Hide による番号の振り直しと行の表示、Move/Merge/Split、見出し（ステップ番号のないプレースホルダー）・コメント・メモの本文（記録された本文を打ち直しても編集にならない）、メモの追加と削除、Save がガイドに使われる編集を書きウィンドウを開いたままにすること、1 つずつの Undo（1 つの欄への入力は 1 段、Reset All Edits も含む）と新しい変更までの Redo、保存していない編集があるときだけ Save / Close without Saving / Cancel を尋ねる Close、先に保存する Generate Guide…、OpenFOAM のみのスタイルが省くアクションの表示。 ステップ一覧の右クリックメニュー（`_build_step_context_menu`）: その行に使える操作だけを出し、記録中のメモには Hide があって Remove Note はないこと。
 - `test_data_file_viewer.py` — Plot Results のデータファイル表示ウィンドウ: 小さいファイルは全体、大きいファイルは先頭と行単位の末尾、gzip の展開、一部だけ表示しているときの注記、Reload、読めないファイル。
 - `test_log_summary_dialog.py` — `LogSummaryDialog`: 非モーダルなウィンドウモダリティ、ケースディレクトリ内で最も新しく更新された `log.*` ファイルをデフォルト選択してその要約を表示すること、ファイルフィールド変更時の再パース、空のケースディレクトリでのフォールバックメッセージ。
 - `test_main_window_save_refresh.py` — `test_main_window_split.py` の構造チェックのみとは異なる、初めての振る舞いレベルの `MainWindow` テスト: 保存せずに編集しても `constant/polyMesh` メッシュインジケーターが変化しないこと、`save_file()`/`save_all_files()` のどちらも即座にファイル一覧を更新してなど。
@@ -2195,6 +2276,7 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 - `test_action_toolbar.py` — 上部アクションツールバー: `addToolBar` で配置される実体としての `QToolBar` であり `centralWidget()` の子ではないこと、アイコンサイズが `icon_pixel_size()` に追従すること、`createPopupMenu()` が `None` を返すこと（Qt 標準の「このツールバーを隠す」メニューには元に戻す手段がないため）、ツールバーへ移動した後も現在ケース/現在ファイルのラベルが更新され続けることなど。
 - `test_session_restore.py` — `ui/session_restore.py`: 終了時に正しいキーでレイアウトが保存されること、設定オフでは何も保存しないこと、適用対象がないときに restore が正直に報告すること、壊れた blob（改名されたフィールド、形の変わったフィールド、切り詰められたカメラ、移動したケース、別言語のタブラベル）で例外を出さないこと、そして実際の `MainWindow` から別の `MainWindow` へケース・開いているファイル・選択ツリー行が往復すること。
 - `test_multi_dict_overlays.py` — 1 つのオーバーレイに複数のファイルが入る場合（`topoSetDict-slices` と `topoSetDict-background`）: 最後に読んだものが前のものを置き換えるのではなく両方が描かれること、複数のファイルが寄与するときだけ行にファイル名が付くこと、別ファイルの編集後も形状ごとの表示切替が保たれること。
+- `test_related_mesh_overlay.py` — cases ▾ オーバーレイ: ケースごとに 1 行と 1 色、変わらないリストではメニューを作り直さないこと、隠した行はメッシュが変わっても隠れたままであること、マスタースイッチと `VIEW_OVERLAYS`、`clear()`、STL エクスポートに出ないこと。記録用プロッタを通したレンダラの輪郭・overset 面・ラベルと、開いているケースより大きい関連メッシュがクリップされないこと。ウィンドウでは、メインケースに提供ケースが、提供ケースにメインケースが出ること、単独のケースと、スクリプトだけのグループでは出ないこと、ディスク上で編集した提供ケースが次の再読み込みで反映されること。
 - `test_supported_in_caveat.py` — 測定が止まったところで終わる `supported_in` の範囲に対する Detail パネルの注記。すべての範囲が測定済みになったため `OPEN_ENDED_SERIES` は空で、現在この注記が付くラベルはありません。
 - `test_viewer_dicts.py` — `ui/viewer_dicts.viewer_dict_kind`: まず既定の名前、次に手で名付けた派生（`topoSetDict-slices`、`topoSetDict.1`）に対する `FoamFile` の `object` ヘッダ。`blockMeshDict.resolvedBlocks` のようなヘッダのない `#include` 断片はどのオーバーレイにも送らないこと。
 - `test_viewer_priming.py` — `MainWindow._prime_viewer`（3D パネルは記録用の代役）: ケースを開くと blockMeshDict、topoSetDict、サンプリングファイル、controlDict がどれも開かずに描画されること（バッファなし、編集済みなし、現在のファイルなし）。controlDict の `#sinclude` で取り込まれるファイルは単独では描画されず、取り込みをやめると描画されること。
@@ -2205,21 +2287,26 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 - `test_backup.py` — バックアップファイルの命名（`.bak_<タイムスタンプ>`）と内容（ファイルが開いている場合はインメモリバッファ、それ以外はディスク上の内容をキャプチャ）。
 - `test_case_scan.py` — `case_scan`: ケース判定（`system/` または `constant/`、およびケースでないものの判定）、既定で隠しエントリを除外したディレクトリのみの一覧、大文字小文字を区別しない順序、`has_subdirs`、シンボリックリンクされたディレクトリ、読み取り不可な子でも `readable=False` として一覧に残ること、存在しないディレクトリで例外ではなく `[]` を返すこと、実ケースに対する `case_summary`、`ancestors_to` の連鎖。
 - `test_allrun.py` — `allrun`: チュートリアルの形、すべてのオプションと変数の形、継続行、配管、分岐、別ディレクトリ（cd とサブシェル）、Allrun.pre、未保存のバッファ。各状態、長いログとランク接頭辞付きのログ、2 種類の疑い。`-o` 付きのコマンドと「ここから実行」。
+- `test_allrun_group.py` — `read_group_allrun`/`group_states`: 同梱の floatingBody の 2 ケースがフォルダのスクリプトの順に並び、各ステップが自分のケースのスクリプトとログを持つこと。素の `cd` 行と複数行のサブシェル。変数を回すループはたどらないこと。ほかのコマンドはログなしの行になること。スクリプトがない場合、ケースに届かない場合。Allrun-parallel。各行が自分のケースのログを読むこと。merge の後で作り直した提供ケースが merge を古いと表示させること（1 ケースの中だけでは何も問題に見えない）。提供ケースの失敗したステップが相手のケースに及ぶこと。Running がケースごとに判定されること。v2606 の重合格子グループ 3 件。
 - `test_allrun_corpus.py` — v2606 と Foundation-12 のすべてのチュートリアルの Allrun が読めること（計測値を固定）。damBreak のステップとログ。
 - `test_allrun_create.py` — `allrun_create`: ヘッダー（除くオプション、括弧のつなぎ直し、フルパス）、開始時刻と終了時刻による順序、`runParallel` と `-np`、サフィックスと FoDE の part ログ、失敗と読むだけの行のチェック外し、reconstructPar の移動、ログの一覧へ合流する辞書からの提案と骨組み（並列は processor ディレクトリがあるときだけ）、フォークごとの復元の行、メッシュを残す場合を含む Allclean の形、引用、`sh -n`、ファイルを決して置き換えないこと、書いた Allrun が同じログとして読み戻せること。並列実行の後だけの reconstructPar、cavity 型とログのある並列ケースの分割（各スクリプトに `sh -n`）、チェックの入ったソルバーやサブドメインがなければ分割しないこと、ソルバーより前に何もなければ Allrun.pre を作らないこと、入力したコマンド。
 - `test_case_check.py` — `case_check`: 各指摘を起こすケースと、起こしてはならないケース — 正規表現・グループ・`setConstraintTypes` によるカバー、項目のない `empty` パッチ、たどる／飛ばす include、point 場、`patchType`、メッシュ生成前の `blockMeshDict` からの推定とそれを止める条件、マルチリージョン、controlDict と decomposeParDict のしきい値、フォークを考慮した辞書の規則。
 - `test_case_check_corpus.py` — 誤検出の防波堤: v2606 と Foundation-12 のすべてのチュートリアルが `restore0Dir` 後にレビュー済みの指摘しか出さないこと。ツリーがなければスキップ。
+- `test_case_check_overset.py` — 重合格子の規則を、同梱の floatingBody の 2 ケースのコピーで、テストごとに 1 か所だけ壊して確かめる: `oversetInterpolation` なし（未保存のテキストでも。たどれない include の先にあるなら黙る）、`zoneID` なし（`0.orig/` や `constant/` にあれば可）、ほかのソルバーは対象外、メッシュ専用ケースには何も求めない。取り込むケースのフォルダがない場合と、スクリプトが作るなら欠けていない場合。背景から遠く離れた提供ケース、背景を飲み込む提供ケース、そして黙る 3 つ（外にはみ出す、少しだけ大きい、メッシュを動かすスクリプト）、未保存の背景 `blockMeshDict`、`blockMeshDict` のない提供ケース。
 - `test_case_paths.py` — `services/case_paths.py` の操作ごとの判定: シンボリックリンクされたファイルとディレクトリ、`..`、リンク経由で開いたケース、ループと存在しないパス。どんな書き方でもコピー先の重なりを検出し、文字列が異なる場合は同一性で検出すること。`conflicting_writes`。include の行が実ファイルごとに 1 つであること。固定されたルート（置き換えられたフォルダーと向け先を変えられたリンクはすべての判定を拒否し、開き直すと固定し直し、ほかのディレクトリには影響せず、特定できないフォルダーは拒否し、ケースの設定は書き込みも削除もされない）。1 つのファイルの 2 つの名前に対する `file_identity`。include スキャンの読み取り専用集合。`copy_visible_files` が外のエントリ（ケースの設定ファイルを含む）を飛ばして報告すること。設定の一時ファイル書き込み（仕込まれた `.tmp` リンク、最終名にあるリンク、既存と新規のモード、後始末）。壊れたリンクに対する排他的作成。リンクされた `controlDict` をバックグラウンド停止が拒むこと。
 - `test_case_copier.py` — `copy_visible_files`: 可視ファイルがレイアウトを保ってコピーされること、非表示エントリ（ルートの `log.*`、時刻ディレクトリ、未登録ファイル）はスキップされること、登録済み追加ファイルと `.foam-editor-files.json` 自体が引き継がれること、設定ファイルなしでも動作すること、ネストしたコピー先の作成、細工した設定の `../` や絶対パスの項目がコピー先の外に何も書かないこと。
 - `test_disk_stamp.py` — `services/disk_stamp.py`: 別のプログラムによる書き換えは同じサイズでも変更、touch や同一内容の書き直しは変更ではない、削除は変更、存在しないファイルにはスタンプがないこと。
 - `test_include_scan.py` — `scan_includes`/`included_files`/`copy_destination_for`/`foam_etc_dirs`: パーサーが保存するのと同じ生ディレクティブテキストを hit が持つこと（ツールチップ検索のキー）、`#codeStream` の C++ ヘッダーのスキップ、非再帰性、サイズ・ログ・スクリプトのガード、mtime メモが未変更ファイルを読み直さず変更時には読み直すこと、ケース内／外の振り分け、既に一覧にあるファイルに対するシンボリックリンク考慮の重複排除など。
 - `test_case_files_config.py` — `TestCaseFilesConfigDirs`: `DirEntry` の追加・削除・インプレース更新、プレーン文字列 JSON の後方互換ロード、設定リセット。`TestEntriesOutsideTheCase`: 絶対パス、`..`、Windows のドライブ指定の項目は読み込み時に捨てられ（次の保存からも消え）、`add_file`/`add_dir` も拒むこと。点を含むだけの名前は通ること。
 - `test_case_fs_ops.py` — 安全確認の中核を、主にその拒否を通じて検証する: ソース自身のサブツリーへの移動・コピー（直接の場合とシンボリックリンク経由の場合の両方 — これにより `normpath` ではなく `resolve()` が使われていることが証明される）、既存の宛先の*中へ*移動しないこと、新しい名前へのパストラバーサルとセパレータ、保護対象パス、シンボリックリンクをリンクとして削除しリンク先はそのまま残ること、コピーがシンボリックリンクを辿らないこと、ケースに限ったリネームの例外、注入された削除処理の順序とエラー伝播など。
+- `test_case_group.py` — `find_case_group`: メインケースが提供ケースを、提供ケースが自分を取り込むケースを見つけること、提供ケースが 2 つのときスクリプトの順を保つこと、オプションの値をケースと取り違えないこと、フォルダ外の提供ケース（共通のルートなし）、何も言わない行（変数、存在しないフォルダ、コメント、自分自身）、`cd` の先で実行される merge をその場所のものとして読むこと、未保存のスクリプト、混み合ったフォルダの上限。フォルダスクリプトのメンバー（merge グループの有無それぞれ）、素の `cd` 行、何も名指さないループ変数。v2606 があれば、重合格子チュートリアル 4 件のグループと、単独のケース 3 件。
 - `test_case_loader.py` — `detect_time_dirs` と `TestExtraDirs`: フラット・再帰スキャン、存在しないディレクトリの許容、重複排除。
 - `test_example_search.py` — `example_search`: インストールルート／素の tutorials ディレクトリ／非インストールディレクトリに対する `installation_from_dir`、環境変数マッピングの注入・`extra_roots` の優先・重複排除を含む `discover_installations`、`stop` 境界付きで祖先を遡る `case_root_for`など。
 - `test_log_advice.py` — `log_advice`: 本物の v2606 のログ（`tests/fixtures/logs/v2606/`）それぞれが、正しいコード・値・ファイル・行に対応すること。セミコロン抜けで飲み込まれた項目、0.orig からの復元、クーラン数による分岐、並列のランク接頭辞と重複除去、認識できないエラーを扱わないこと、ソースから組み立てた Foundation の文言。
 - `test_log_summary.py` — `parse_log`/`format_summary`: `blockMesh` の Mesh Information/Patches 抽出と致命的エラー検出、`snappyHexMesh` の `Wrote mesh in` マーカーによるフェーズ分割・カテゴリごとの細分化反復回数・最終的なパッチ別レイヤーテーブル・件数付きの警告重複排除、`topoSet` のマルチソースセットの集約（`Read set` チェックポイントは新規セットではなく同一セットの継続として扱われること）など。
+- `test_time_dirs.py` — `services/time_dirs.py`: OpenFOAM が書く名前は時刻であり、`float()` だけが受け付けるもの（`nan`、`inf`、`1_0`、前後の空白）は時刻でないこと、一覧が時刻の昇順でディレクトリのみであること（`0` を含む場合と含まない場合）、`detect_time_dirs` が `0` を返さないこと。
 - `test_tool_options.py` — `tool_options`: 期待される `TOOL_SPECS` の集合とデフォルトコマンド（snappyHexMesh のデフォルトでオンの `-overwrite`）、`build_args` の bool/value/file の仕様順処理、空値の省略、追加テキストの shlex 分割（閉じていない引用符 → `ValueError`）、古い未知フラグの無視など。
+- `test_run_log.py` — `services/run_log.py`: ログ末尾から判定する状態（`End`、並列の `[0] End`、2 種類の fatal error、クラッシュのトレース、後の `End` よりエラーが優先、未完了、未実行）、末尾だけを読むこと、`log_names`、ヘッダー。
 - `test_solver_run.py` — リンクされた `processor*`（またはその中のリンクされた時刻ディレクトリ）を、チェックと削除そのものの両方が拒否して手を付けないこと。`solver_run`: controlDict の `application`（通常・引用符付き・欠落・解析不能）、foamRun の `solver` モジュール（foamRun のときのみ）、foamMultiRun の `regionSolvers`、`numberOfSubdomains`（0 以下や `$var` は不明扱い）、ソルバー名の検証（シェルのメタ文字・パス・先頭の `-` を拒否）など。
 - `test_plot_animation.py` — コマが出力時刻の数値順の和集合であること。コマが各線を最新の時刻で持ち、まだない線を除くこと。色の固定。固定した範囲が全コマを覆い、設定した Min を保つこと。GIF、PNG、（ffmpeg があれば）MP4 の書き出しがすべてのコマを通常の権限で置くこと。取り消した保存が何も残さず、既存のコマのフォルダーを置き換えないこと。
 - `test_plot_data.py` — `plot_data`: 調べたすべての形式（OpenCFD と Foundation の forces、probes、solverInfo、途中で繰り返されるヘッダー、パッチごとの組み替え、ビンごとの列、ヘッダーのないサンプリングセットとあるもの、CSV、gzip）、リスタートの連結、ログの残差、探索とキャッシュ、書きかけの最後の行を書き込み中のファイルからだけ捨てること、リーダーが FoDE のものを何も import しないこと。
@@ -2276,7 +2363,7 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 
 ### 価値はあるが設計が要る
 
-- **ケースのフォークとリリースを判定して活用する**（旧「インクルード解決におけるバージョン対応の `etc` 選択」を統合）。入力は 2 つそろいました: 辞書の先頭バナー（`Version: v2606` / `www.openfoam.com`）と、Check Case が用意した、インストールの `etc/bashrc` からフォークとバージョンを読む `services/case_check.installation_info` です。`docs/OPENFOAM_VERSIONS.md` にはリリース間で何が変わるかを記録しています。使い道を効果の大きい順に: `#includeEtc` を最新ではなくケースに合うインストールに対して解決する（今の `include_scan.foam_etc_dirs()` は対象を知り得ないため、古いリリース向けに書かれたケースでも、ユーザーがインストールを選ばない限り最新の `etc` が黙って使われます）。Detail ペインで、ケース自身のリリースを含まない `supported_in` をグレーアウトし、ユーザーが文字列を突き合わせなくて済むようにする。そして FoDE が OpenFOAM を読み込まずに起動されたとき、Check Case のフォーク対応の辞書チェックに推定値を与える。バナーがない・古い場合の代替は、ケースごとに記憶した選択です。
+- **ケースのフォークとリリースを判定して活用する**（旧「インクルード解決におけるバージョン対応の `etc` 選択」を統合）。入力は 2 つそろいました: 辞書の先頭バナー（`Version: v2606` / `www.openfoam.com`）と、Check Case が用意した、インストールの `etc/bashrc` からフォークとバージョンを読む `services/installation.installation_info` です。`docs/OPENFOAM_VERSIONS.md` にはリリース間で何が変わるかを記録しています。使い道を効果の大きい順に: `#includeEtc` を最新ではなくケースに合うインストールに対して解決する（今の `include_scan.foam_etc_dirs()` は対象を知り得ないため、古いリリース向けに書かれたケースでも、ユーザーがインストールを選ばない限り最新の `etc` が黙って使われます）。Detail ペインで、ケース自身のリリースを含まない `supported_in` をグレーアウトし、ユーザーが文字列を突き合わせなくて済むようにする。そして FoDE が OpenFOAM を読み込まずに起動されたとき、Check Case のフォーク対応の辞書チェックに推定値を与える。バナーがない・古い場合の代替は、ケースごとに記憶した選択です。
 
 - **初心者が触れるキーへの注記**（`nNonOrthogonalCorrectors`、緩和係数、`nOuterCorrectors`、`maxCo`）: 典型的な値と変えるべき場合を、スキーマの説明に加えます。少しずつ、出典を示せるものからだけ行います。誤った助言は何もないより悪いためです。 プロジェクトとしてではなく、継続的な作業として扱うのがよいでしょう — リリースごとに数個のキーを、それぞれ出典付きで。
 

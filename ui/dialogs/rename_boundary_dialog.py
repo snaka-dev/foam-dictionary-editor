@@ -32,6 +32,7 @@ class RenameBoundaryDialog(QDialog):
         targets: dict[str, list[FoamNode]],
         case_dir: str,
         parent: QWidget | None = None,
+        left_note: str = "",
     ):
         super().__init__(parent)
         self.setWindowTitle(tr("Rename Boundary"))
@@ -49,6 +50,13 @@ class RenameBoundaryDialog(QDialog):
         self._name_edit.selectAll()
         name_row.addWidget(self._name_edit)
         layout.addLayout(name_row)
+
+        if left_note:
+            # The files the rename will not reach, said before it is run: the
+            # patch keeps its old name there, which the solver then rejects.
+            note = QLabel(left_note)
+            note.setWordWrap(True)
+            layout.addWidget(note)
 
         if not targets:
             layout.addWidget(QLabel(tr("No matching boundary entries found in loaded files.")))

@@ -2,7 +2,7 @@
 # Copyright (C) 2025-2026 Shinji NAKAGAWA
 """Tools > Delete processor* Directories…: the checks, the confirmation and the report.
 
-The soundness checks themselves are Qt-free (services/solver_run.py,
+The soundness checks themselves are Qt-free (services/processor_deletion.py,
 services/field_integrity.py); the deletion runs in ui/processor_deletion.py's
 worker thread. Split out of _tools_ops.py.
 """
@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QDialog, QMessageBox
 
 from foam.utils import format_size
 from i18n import tr
-from services.solver_run import (
+from services.processor_deletion import (
     DeletionCheck,
     DeletionProblem,
     case_activity_problem,

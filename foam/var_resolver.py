@@ -20,6 +20,30 @@ _EVAL_VALUE_RE = re.compile(r'^#eval\s*\{\s*([^}]+)\}')
 # expression grammar is far larger, but these are the ones that appear in
 # dictionaries defining geometry; anything else is rejected rather than
 # guessed at, which keeps a typo a silent miss instead of a wrong number.
+def _float_pow(base: float, exponent: float) -> float:
+    """``base ** exponent`` in floating point, as OpenFOAM's own ``pow`` is.
+
+    Python's integer power is exact and unbounded: ``9**9**9`` asks for a
+    number of 370 million digits, and a dictionary holding one froze FoDE the
+    moment the case was opened -- on every start, with the session restored. A
+    float either has the answer at once or overflows, which the caller treats
+    like any other expression it cannot evaluate.
+    """
+    return float(base) ** float(exponent)
+
+
+class _PowAsCall(ast.NodeTransformer):
+    """Rewrite ``a ** b`` as ``pow(a, b)`` so both spellings share one rule."""
+
+    def visit_BinOp(self, node: ast.BinOp) -> ast.AST:
+        self.generic_visit(node)
+        if isinstance(node.op, ast.Pow):
+            return ast.Call(
+                func=ast.Name(id="pow", ctx=ast.Load()), args=[node.left, node.right], keywords=[]
+            )
+        return node
+
+
 _EVAL_NAMES: dict[str, object] = {
     "pi": math.pi,
     "round": round,
@@ -30,7 +54,7 @@ _EVAL_NAMES: dict[str, object] = {
     "max": max,
     "mag": abs,
     "abs": abs,
-    "pow": pow,
+    "pow": _float_pow,
     "sin": math.sin,
     "cos": math.cos,
     "tan": math.tan,
@@ -79,6 +103,7 @@ def eval_foam_expr(expr: str) -> str | None:
             return None
         if isinstance(node, ast.Call) and not isinstance(node.func, ast.Name):
             return None
+    tree = ast.fix_missing_locations(_PowAsCall().visit(tree))
     try:
         result = eval(  # noqa: S307
             compile(tree, "<foam-eval>", "eval"), {"__builtins__": {}}, dict(_EVAL_NAMES)

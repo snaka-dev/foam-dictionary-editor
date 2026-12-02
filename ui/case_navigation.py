@@ -15,6 +15,7 @@ into a sentence.
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
@@ -145,6 +146,10 @@ class CaseNavigator(QObject):
     def set_current_case(self, case_dir: str | None) -> None:
         """Bold the case the window has open. Does not move the view."""
         self.model.set_open_case(case_dir)
+
+    def set_related_cases(self, case_dirs: Iterable[str]) -> None:
+        """Mark the cases that belong with the open one. Does not move the view."""
+        self.model.set_related_cases(case_dirs)
 
     def notify_added(self, path: Path) -> None:
         self._refresh_parent_of(path)

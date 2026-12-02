@@ -12,7 +12,7 @@ from pathlib import Path
 from services.plot_output import refusal, write_atomically
 
 from ._edits import apply_edits, load_edits
-from ._layout import LESSON_DIR
+from ._layout import ARTIFACTS_DIR, LESSON_DIR, SHOTS_DIR
 from ._paths import PathMasker, default_variable
 from ._render import STYLES, LessonWording, render_markdown
 from ._steps import build_steps, read_lesson_log
@@ -79,6 +79,25 @@ def lesson_masker(
     return PathMasker(variable, root, home if home is not None else str(Path.home()))
 
 
+def _is_recording_picture(path: str, case_dir: str) -> bool:
+    """Whether *path* really is a file in the recording's shots/ or artifacts/."""
+    real = os.path.realpath(path)
+    if not os.path.isfile(real):
+        return False
+    for sub in (SHOTS_DIR, ARTIFACTS_DIR):
+        # Joined to the resolved case, so a linked shots/ folder does not pass.
+        root = os.path.join(os.path.realpath(case_dir), LESSON_DIR, sub)
+        if os.path.dirname(real) == root:
+            return True
+    return False
+
+
+def _is_plain_image(dest: str, image_dir: str) -> bool:
+    """Whether *dest* is ``<image_dir>/<a file name>`` and nothing else."""
+    folder, _, name = dest.rpartition("/")
+    return folder == image_dir and name not in ("", ".", "..") and os.sep not in name
+
+
 def generate_guide(
     case_dir: str,
     out_dir: str,
@@ -125,6 +144,11 @@ def generate_guide(
     missing = result.missing_images
     for src, dest in result.images:
         try:
+            # The picture's file name and kind come from events.jsonl, a file
+            # in the case: neither may name anything but a recording picture,
+            # nor a place outside the image folder.
+            if not (_is_recording_picture(src, case_dir) and _is_plain_image(dest, image_dir)):
+                raise OSError("not a picture of this recording")
             with open(src, "rb") as fh:
                 data = fh.read()
         except OSError:

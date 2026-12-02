@@ -25,6 +25,11 @@ else:
     _Base = object
 
 
+# What a Tools action needs before it is enabled.
+NEEDS_CASE = "case"            # an open case
+NEEDS_TERMINAL = "terminal"    # an open case and the terminal panel
+
+
 def _act(menu, label: str, shortcut: str, slot) -> None:
     action = menu.addAction(label)
     action.setShortcut(QKeySequence(shortcut))
@@ -208,12 +213,21 @@ class _MenuBarOpsMixin(_Base):
     def _build_tools_menu(self, menubar, view_menu) -> None:
         tools_menu = menubar.addMenu(tr("Tools"))
 
-        def _tool_act(label: str, tooltip: str, slot, enabled: bool = False) -> QAction:
+        def _tool_act(
+            label: str, tooltip: str, slot, enabled: bool = False, needs: str | None = None
+        ) -> QAction:
+            """One Tools action. *needs* says what enables it, here where it is
+            declared: _update_tools_actions goes by these two lists, and an
+            action left out of both used to stay disabled for good."""
             action = QAction(label, self)
             action.setEnabled(enabled)
             action.setToolTip(tooltip)
             action.triggered.connect(slot)
             tools_menu.addAction(action)
+            if needs == NEEDS_TERMINAL:
+                self._terminal_tool_actions.append(action)
+            elif needs == NEEDS_CASE:
+                self._case_tool_actions.append(action)
             return action
 
         self._foam_monitor_action = _tool_act(
@@ -226,21 +240,25 @@ class _MenuBarOpsMixin(_Base):
             tr("Restore 0/ from 0.orig"),
             tr("Delete 0/ and replace it with a fresh copy of 0.orig/"),
             self._on_restore_0dir_clicked,
+            needs=NEEDS_TERMINAL,
         )
         self._run_blockmesh_action = _tool_act(
             tr("Run blockMesh…"),
             tr("Choose options and run blockMesh in the terminal panel"),
             self._on_run_blockmesh_clicked,
+            needs=NEEDS_TERMINAL,
         )
         self._run_snappyhexmesh_action = _tool_act(
             tr("Run snappyHexMesh…"),
             tr("Choose options and run snappyHexMesh in the terminal panel"),
             self._on_run_snappyhexmesh_clicked,
+            needs=NEEDS_TERMINAL,
         )
         self._run_topo_set_action = _tool_act(
             tr("Run topoSet…"),
             tr("Choose options and run topoSet in the terminal panel"),
             self._on_run_topo_set_clicked,
+            needs=NEEDS_TERMINAL,
         )
         self._run_setfields_action = _tool_act(
             tr("Run setFields…"),
@@ -249,6 +267,7 @@ class _MenuBarOpsMixin(_Base):
                 "initial field regions in 0/ from system/setFieldsDict"
             ),
             self._on_run_setfields_clicked,
+            needs=NEEDS_TERMINAL,
         )
         self._run_checkmesh_action = _tool_act(
             tr("Run checkMesh…"),
@@ -257,6 +276,7 @@ class _MenuBarOpsMixin(_Base):
                 "validate the mesh"
             ),
             self._on_run_checkmesh_clicked,
+            needs=NEEDS_TERMINAL,
         )
         tools_menu.addSeparator()
         self._add_function_object_action = _tool_act(
@@ -267,6 +287,7 @@ class _MenuBarOpsMixin(_Base):
                 "templates: system/<name> plus #includeFunc in controlDict"
             ),
             self._on_add_function_object_clicked,
+            needs=NEEDS_CASE,
         )
         self._run_post_process_action = _tool_act(
             tr("Run postProcess…"),
@@ -276,6 +297,7 @@ class _MenuBarOpsMixin(_Base):
                 "terminal panel, through the solver where a function needs it"
             ),
             self._on_run_post_process_clicked,
+            needs=NEEDS_TERMINAL,
         )
         tools_menu.addSeparator()
         # Running the case itself, rather than preparing it -- the check first.
@@ -287,6 +309,7 @@ class _MenuBarOpsMixin(_Base):
                 "that writes nothing, a wrong decomposition — before running"
             ),
             self._on_check_case_clicked,
+            needs=NEEDS_CASE,
         )
         self._run_decomposepar_action = _tool_act(
             tr("Run decomposePar…"),
@@ -295,6 +318,7 @@ class _MenuBarOpsMixin(_Base):
                 "split the case for a parallel run (system/decomposeParDict)"
             ),
             self._on_run_decomposepar_clicked,
+            needs=NEEDS_TERMINAL,
         )
         self._run_solver_action = _tool_act(
             tr("Run Solver…"),
@@ -303,6 +327,7 @@ class _MenuBarOpsMixin(_Base):
                 "in the terminal panel, optionally in parallel"
             ),
             self._on_run_solver_clicked,
+            needs=NEEDS_TERMINAL,
         )
         self._stop_background_run_action = _tool_act(
             tr("Stop Background Run"),
@@ -311,6 +336,7 @@ class _MenuBarOpsMixin(_Base):
                 "the current time and stop (stopAt writeNow)"
             ),
             self._on_stop_background_run_clicked,
+            needs=NEEDS_CASE,
         )
         self._run_reconstructpar_action = _tool_act(
             tr("Run reconstructPar…"),
@@ -319,6 +345,7 @@ class _MenuBarOpsMixin(_Base):
                 "merge a parallel run's processor* results back into the case"
             ),
             self._on_run_reconstructpar_clicked,
+            needs=NEEDS_TERMINAL,
         )
         self._delete_processor_dirs_action = _tool_act(
             tr("Delete processor* Directories…"),
@@ -327,6 +354,7 @@ class _MenuBarOpsMixin(_Base):
                 "checking that everything in them also exists at the case root"
             ),
             self._on_delete_processor_dirs_clicked,
+            needs=NEEDS_CASE,
         )
         tools_menu.addSeparator()
         # A whole workflow, not one more per-utility action -- its own group.
@@ -337,6 +365,7 @@ class _MenuBarOpsMixin(_Base):
                 "workflow, including the solver"
             ),
             self._on_run_allrun_clicked,
+            needs=NEEDS_TERMINAL,
         )
         self._allrun_steps_action = _tool_act(
             tr("Allrun Steps…"),
@@ -345,6 +374,7 @@ class _MenuBarOpsMixin(_Base):
                 "run from its log, and run them one at a time"
             ),
             self._on_allrun_steps_clicked,
+            needs=NEEDS_CASE,
         )
         self._create_allrun_action = _tool_act(
             tr("Create Allrun from Logs…"),
@@ -353,6 +383,7 @@ class _MenuBarOpsMixin(_Base):
                 "commands its log files record"
             ),
             self._on_create_allrun_clicked,
+            needs=NEEDS_CASE,
         )
         tools_menu.addSeparator()
         # A viewer, not a run -- its own group too.
@@ -360,12 +391,14 @@ class _MenuBarOpsMixin(_Base):
             tr("Open Mesh in ParaView…"),
             tr("Open the case's generated mesh in ParaView (paraFoam)"),
             self._on_open_paraview_clicked,
+            needs=NEEDS_CASE,
         )
         tools_menu.addSeparator()
         self._run_allclean_action = _tool_act(
             tr("Run Allclean Script"),
             tr("Send './Allclean' to the terminal panel to clean the case"),
             self._on_run_allclean_clicked,
+            needs=NEEDS_TERMINAL,
         )
         self._clean_case_action = _tool_act(
             tr("Clean Case (foamCleanTutorials)"),
@@ -374,6 +407,7 @@ class _MenuBarOpsMixin(_Base):
                 "when the case has one"
             ),
             self._on_clean_case_clicked,
+            needs=NEEDS_TERMINAL,
         )
         tools_menu.addSeparator()
         self._view_log_summary_action = _tool_act(
@@ -383,6 +417,7 @@ class _MenuBarOpsMixin(_Base):
                 "(blockMesh, snappyHexMesh, topoSet, setFields, checkMesh, ...)"
             ),
             self._on_view_log_summary_clicked,
+            needs=NEEDS_CASE,
         )
         # Users reasonably look for the two viewers of what a run wrote --
         # View Log Summary and Plot Results -- under View, so the same QActions
@@ -396,6 +431,7 @@ class _MenuBarOpsMixin(_Base):
                 "export a script that draws it again"
             ),
             self._on_plot_results_clicked,
+            needs=NEEDS_CASE,
         )
         view_menu.addSeparator()
         view_menu.addAction(self._view_log_summary_action)

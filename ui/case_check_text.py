@@ -105,6 +105,36 @@ def finding_message(finding: cc.Finding) -> str:
             "{have} — the OpenFOAM Foundation name for it. Copy it to {want} "
             "and check its entries, which differ between the two."
         ).format(**_args(a, "solver", "want", "have"))
+    if code == cc.OVERSET_NO_INTERPOLATION:
+        return tr(
+            "{solver} needs an oversetInterpolation dictionary in fvSchemes (its "
+            "method entry chooses how the meshes exchange values); without it the "
+            "solver stops as it starts."
+        ).format(solver=a.get("solver", ""))
+    if code == cc.OVERSET_NO_ZONE_ID:
+        return tr(
+            "There is no zoneID field, and {solver} reads one to tell the meshes "
+            "apart: 0 for the background, 1 and up for each overset mesh. Add "
+            "0/zoneID and set it with setFields."
+        ).format(solver=a.get("solver", ""))
+    if code == cc.MERGE_CASE_MISSING:
+        return tr(
+            "mergeMeshes takes in the case '{case}', and there is no such folder "
+            "where this line looks for it. A case copied without the case it "
+            "merges is the usual reason."
+        ).format(case=a.get("case", ""))
+    if code == cc.OVERSET_NO_OVERLAP:
+        return tr(
+            "The mesh of '{case}' does not touch this case's mesh at all: their "
+            "blockMeshDict boxes are apart. Overset meshes have to overlap. Check "
+            "the coordinates and the scale entry of both."
+        ).format(case=a.get("case", ""))
+    if code == cc.OVERSET_ENCLOSES:
+        return tr(
+            "The mesh of '{case}' is about {ratio} times the size of this case's "
+            "and contains all of it. One of the two blockMeshDict files is "
+            "probably in other units: check the scale entry of both."
+        ).format(**_args(a, "case", "ratio"))
     return code
 
 

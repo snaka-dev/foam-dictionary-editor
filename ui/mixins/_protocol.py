@@ -76,14 +76,17 @@ from services.background_run import BackgroundRun, StopReport
 from services.case_check import CaseCheck
 from services.case_copier import CopyReport
 from services.case_fs_ops import Precheck
+from services.case_group import CaseGroup
 from services.lesson import LessonRecorder
-from services.solver_run import DeletionCheck, DeletionProblem, SolverInfo
+from services.processor_deletion import DeletionCheck, DeletionProblem
+from services.solver_run import SolverInfo
 from ui.app_state import AppState, LessonSwitch, UndoSnapshot
 from ui.case_navigation import CaseNavigator
 from ui.dialogs.allrun_steps_dialog import AllrunStepsDialog
 from ui.dialogs.case_browser_dialog import CaseBrowserDialog
 from ui.dialogs.case_check_dialog import CaseCheckDialog
 from ui.dialogs.find_examples_dialog import FindExamplesDialog
+from ui.dialogs.function_object_dialog import FunctionObjectDialog
 from ui.dialogs.lesson_review_dialog import LessonReviewDialog
 from ui.dialogs.log_summary_dialog import LogSummaryDialog
 from ui.dialogs.plot_results_dialog import PlotResultsDialog
@@ -98,6 +101,8 @@ from ui.panels.detail_panel import DetailPanel
 from ui.panels.editor_panel import EditorPanel
 from ui.panels.file_list_panel import FileListPanel
 from ui.panels.terminal_panel import TerminalPanel
+from ui.widgets.elided_label import ElidedLabel
+from ui.widgets.related_cases_bar import RelatedCasesBar
 
 
 class MainWindowProtocol(QMainWindow):
@@ -136,6 +141,7 @@ class MainWindowProtocol(QMainWindow):
     _detail_auto_minimized: bool
     _diff_bar: QFrame
     _diff_path_label: QLabel
+    _diff_dir_label: ElidedLabel
     _side_by_side_cb: QCheckBox
     _case_dir_watcher: QFileSystemWatcher
     _foam_monitor_timer: QTimer
@@ -143,6 +149,7 @@ class MainWindowProtocol(QMainWindow):
     _log_summary_dialog: LogSummaryDialog | None
     _plot_results_dialog: PlotResultsDialog | None
     _case_check_dialog: CaseCheckDialog | None
+    _function_object_dialog: FunctionObjectDialog | None
     _allrun_steps_dialog: AllrunStepsDialog | None
     _find_examples_dialog: FindExamplesDialog | None
 
@@ -160,6 +167,8 @@ class MainWindowProtocol(QMainWindow):
     _forget_session_action: QAction
     _blockmesh_action: QAction | None
     _foam_monitor_action: QAction | None
+    _case_tool_actions: list[QAction]
+    _terminal_tool_actions: list[QAction]
     _restore_0dir_action: QAction | None
     _run_blockmesh_action: QAction | None
     _run_snappyhexmesh_action: QAction | None
@@ -187,6 +196,10 @@ class MainWindowProtocol(QMainWindow):
     _background_cases: set[str]
     _viewer_primed: dict
     _background_badge_action: QAction
+    _related_cases_action: QAction
+    related_cases_btn: QToolButton
+    related_cases_bar: RelatedCasesBar
+    _case_group: CaseGroup | None
     background_run_btn: QToolButton
     _background_seen: tuple[str, BackgroundRun] | None
     _run_allrun_action: QAction | None
@@ -222,13 +235,27 @@ class MainWindowProtocol(QMainWindow):
     def duplicate_case(self) -> None: ...
     def duplicate_from_library(self) -> None: ...
     def _duplicate_case_from(self, source: str, fallback_dest_parent: str | None = None) -> None: ...
+    def _duplicate_open_case(self, whole_group: bool | None) -> None: ...
+    def _duplicate_with_dialog(
+        self, source: str, default_dest_parent: str | None, whole_group: bool | None
+    ) -> None: ...
+    def _run_duplicate_group(
+        self, group: CaseGroup, source_dir: str, dest: Path, copy_all: bool
+    ) -> None: ...
     def _pick_case_from_library(self, title: str) -> str | None: ...
-    def _confirm_and_remove_existing_dir(
+    def _confirm_and_set_aside_existing_dir(
         self, dest: Path, error_title: str, source: str
-    ) -> bool:
+    ) -> tuple[bool, Path | None]:
         raise NotImplementedError
+    def _replacement_refused(self, dest: Path, error_title: str) -> bool:
+        raise NotImplementedError
+    def _finish_replacement(
+        self, aside: Path | None, dest: Path, error_title: str, *, copied: bool
+    ) -> None: ...
     def _run_duplicate(self, source_dir: str, dest: Path, copy_all: bool) -> None: ...
     def save_as_new_case(self) -> None: ...
+    def _open_case_dir(self, directory: str, *, confirm_discard: bool = True) -> bool:
+        raise NotImplementedError
     def _confirm_open_dir(self, directory: str) -> bool:
         raise NotImplementedError
     def _copy_visible_files(self, source_dir: str, dest: Path) -> CopyReport:
@@ -260,10 +287,15 @@ class MainWindowProtocol(QMainWindow):
         raise NotImplementedError
     def _settle_open_case_for(self, path: Path, notice: str) -> bool:
         raise NotImplementedError
+    def _refused_for_background_run(self, path: Path) -> bool:
+        raise NotImplementedError
     def _trash_directory(self, path: Path) -> bool:
         raise NotImplementedError
     def _run_case_nav_move(self, source: Path, destination: Path, status_template: str) -> None: ...
     def _close_case(self) -> None: ...
+    def _update_case_group(self) -> None: ...
+    def _on_duplicate_case_group(self) -> None: ...
+    def _draw_related_meshes(self, group: CaseGroup | None) -> None: ...
 
     # ── from _DiffOpsMixin (ui/mixins/_diff_ops.py) ───────────────────────────
     def _on_side_by_side_toggled(self, checked: bool) -> None: ...
@@ -289,6 +321,8 @@ class MainWindowProtocol(QMainWindow):
     def _on_manage_extra_files(self) -> None: ...
     def _on_viewer_kind_requested(self, abs_path: str, kind: str) -> None: ...
     def _on_remove_extra_file(self, abs_path: str) -> None: ...
+    def _list_new_file(self, path: str | Path) -> None: ...
+    def _unlist_file(self, path: str, *, save: bool = True) -> None: ...
     def _on_delete_file_requested(self, path: str) -> None: ...
     def _on_duplicate_file_requested(self, path: str) -> None: ...
     def _on_copy_into_case_requested(self, src_path: str) -> None: ...
@@ -317,9 +351,15 @@ class MainWindowProtocol(QMainWindow):
     def _open_file_at_line(self, path: str, line: int) -> None: ...
     def save_file(self) -> None: ...
     def save_all_files(self) -> None: ...
+    def _write_buffer(self, path: str, text: str) -> None: ...
+    def _save_buffered_file(self, path: str) -> bool:
+        raise NotImplementedError
+    def _push_file_list(self, case_dir: str) -> None: ...
+    def _forget_case_state(self) -> None: ...
     def reset_file_list(self) -> None: ...
     def _on_add_time_dir(self, dir_name: str) -> None: ...
     def _on_remove_extra_dir(self, rel_dir: str) -> None: ...
+    def _forget_file(self, path: str) -> None: ...
     def _purge_file_caches(self, path: str) -> None: ...
     def _record_disk_stamp(self, path: str, text: str) -> None: ...
     def _changed_outside(self, paths: list[str]) -> dict[str, str]:
@@ -350,6 +390,9 @@ class MainWindowProtocol(QMainWindow):
     # ── from _ModelOpsMixin (ui/mixins/_model_ops.py) ─────────────────────────
     def _save_current_buffer(self) -> None: ...
     def _after_model_edit(self) -> None: ...
+    def _warn_if_text_replaced(self) -> None: ...
+    def _show_tree_in_editor(self) -> None: ...
+    def _locate_tree_entries(self, text: str) -> None: ...
     def _prime_viewer(self) -> None: ...
     def _update_viewer_panels(self, path: str, root: FoamNode) -> None: ...
     def _viewer_kind_for(self, path: str, root: FoamNode | None) -> str | None: ...
@@ -364,7 +407,9 @@ class MainWindowProtocol(QMainWindow):
         raise NotImplementedError
     def _cache_parsed_root(self, path: str) -> FoamNode | None: ...
     def _current_text(self, path: str, *, fallback: bool = True) -> str | None: ...
-    def _dirty_paths(self) -> list[str]:
+    def _is_dirty(self, path: str) -> bool:
+        raise NotImplementedError
+    def _dirty_paths(self, *, include_read_only: bool = False) -> list[str]:
         raise NotImplementedError
     def _is_read_only(self, path: str | None) -> bool:
         raise NotImplementedError
@@ -476,6 +521,16 @@ class MainWindowProtocol(QMainWindow):
         raise NotImplementedError
     def _on_add_function_object_clicked(self) -> None:
         raise NotImplementedError
+    def _control_dict_unsaved(self, parent: QWidget, control_dict: str) -> bool:
+        raise NotImplementedError
+    def _function_object_can_add(self, dlg: FunctionObjectDialog, case_dir: str) -> bool:
+        raise NotImplementedError
+    def _close_function_object_dialog(self) -> None:
+        raise NotImplementedError
+    def _on_function_object_finished(
+        self, dlg: FunctionObjectDialog, case_dir: str, installation: str, result: int
+    ) -> None:
+        raise NotImplementedError
     def _preview_function_object(self, name: str, text: str) -> None:
         raise NotImplementedError
     def _clear_function_object_preview(self) -> None:
@@ -513,12 +568,9 @@ class MainWindowProtocol(QMainWindow):
     def _node_indent(self, node: FoamNode) -> int:
         raise NotImplementedError
     def _mark_parent_modified(self, parent_node: FoamNode) -> None: ...
-    def _is_commented_out_node(self, node: FoamNode) -> bool:
-        raise NotImplementedError
 
     # ── from _TreeSyncOpsMixin (ui/mixins/_tree_sync_ops.py) ──────────────────
     def _sync_tree_to_editor_line(self) -> None: ...
-    def _find_deepest(self, node: FoamNode, line: int) -> FoamNode | None: ...
     def on_tree_selection(self) -> None: ...
     def _highlight_selected_block(self, node: FoamNode, row: int) -> None: ...
     def _on_value_apply(self, new_value: str) -> None: ...

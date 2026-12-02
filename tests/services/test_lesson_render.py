@@ -208,6 +208,50 @@ class TestGenerateGuide:
         assert not os.path.exists(tmp_path / "o2")
 
 
+class TestGuidePicturesStayInTheRecording:
+    """events.jsonl is a file in the case: what it says about a picture is
+    not trusted to name a file outside the recording or the image folder."""
+
+    @staticmethod
+    def _rewrite_shot(case: Path, old: str, new: str) -> None:
+        events = case / ".fode-lesson" / "events.jsonl"
+        text = events.read_text()
+        assert old in text
+        events.write_text(text.replace(old, new))
+
+    def _shot_name(self, case: Path) -> str:
+        return os.listdir(case / ".fode-lesson" / "shots")[0]
+
+    def test_a_file_outside_the_recording_is_not_copied(self, tmp_path):
+        case = _session(tmp_path)
+        (tmp_path / "secret.png").write_bytes(b"SECRET")
+        self._rewrite_shot(case, self._shot_name(case), "../../../../secret.png")
+        out = tmp_path / "out"
+        report = generate_guide(str(case), str(out), Wording(), home=str(tmp_path), env={})
+        assert report.missing_images == 1
+        assert os.listdir(out / "images") == []
+        assert "step-01-tree" not in (out / "guide.md").read_text()
+
+    def test_a_link_in_shots_is_not_followed(self, tmp_path):
+        case = _session(tmp_path)
+        (tmp_path / "secret.png").write_bytes(b"SECRET")
+        shot = case / ".fode-lesson" / "shots" / self._shot_name(case)
+        shot.unlink()
+        shot.symlink_to(tmp_path / "secret.png")
+        out = tmp_path / "out"
+        generate_guide(str(case), str(out), Wording(), home=str(tmp_path), env={})
+        assert os.listdir(out / "images") == []
+
+    def test_a_kind_cannot_name_a_place_outside_the_image_folder(self, tmp_path):
+        case = _session(tmp_path)
+        self._rewrite_shot(case, '"kind":"tree"', '"kind":"/../../escaped"')
+        out = tmp_path / "out"
+        generate_guide(str(case), str(out), Wording(), home=str(tmp_path), env={})
+        assert not (tmp_path / "escaped.png").exists()
+        assert not (out / "escaped.png").exists()
+        assert os.listdir(out / "images") == []
+
+
 class TestCasePathsRefusal:
     def test_symlinked_lesson_dir_is_refused(self, tmp_path):
         case = make_case(tmp_path)

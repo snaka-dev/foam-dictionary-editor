@@ -428,14 +428,14 @@ def test_writer_editing_one_entry_leaves_the_rest_byte_identical():
     scale.modified = True
 
     out = write_root(root)
-    assert "scale 0.01;" in out
+    assert "scale   0.01;" in out
     # everything except the edited line is untouched
     changed = [
         (a, b) for a, b in zip(
             _CORPUS_SHAPED_DICT.splitlines(), out.splitlines(), strict=True,
         ) if a != b
     ]
-    assert changed == [("scale   0.001;", "scale 0.01;")]
+    assert changed == [("scale   0.001;", "scale   0.01;")]
 
 
 def test_writer_preserves_missing_final_newline():

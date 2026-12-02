@@ -156,3 +156,26 @@ def test_build_var_map_resolves_a_function_call():
     """`nX #eval{round($xMax/$CS)}` is the real-world shape this unlocks."""
     root = _root("xMax 0.006;\nCS 0.000175;\nnX #eval{round($xMax/$CS)};\n")
     assert pytest.approx(float(build_var_map(root)["nX"])) == 34.0
+
+
+# ── a power cannot stall the evaluator ───────────────────────────────────────
+
+class TestPowerIsBounded:
+    """Python's integer power is exact and unbounded; `9**9**9` in a dictionary
+    froze the application as soon as the case was opened."""
+
+    @pytest.mark.parametrize("expr", ["9**9**9**9", "9**9**9", "pow(9, pow(9, 9))"])
+    def test_an_enormous_power_is_given_up_at_once(self, expr):
+        import time
+
+        start = time.monotonic()
+        assert eval_foam_expr(expr) is None
+        assert time.monotonic() - start < 1.0
+
+    @pytest.mark.parametrize(
+        "expr, value",
+        [("2**3", 8.0), ("pow(2, 10)", 1024.0), ("2**-1", 0.5), ("-2**2", -4.0),
+         ("(-8)**2", 64.0), ("10**3 + 1", 1001.0), ("2**0.5", 2 ** 0.5)],
+    )
+    def test_ordinary_powers_are_unchanged(self, expr, value):
+        assert float(eval_foam_expr(expr)) == pytest.approx(value)

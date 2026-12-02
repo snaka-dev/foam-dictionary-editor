@@ -140,6 +140,11 @@ class FunctionObjectDialog(QDialog):
     anything is written. :meth:`result_name`/:meth:`result_text` give what
     to write once accepted.
 
+    Shown non-modal by the main window, so it can be moved off the 3-D view
+    it previews in, and the case stays editable beneath it: what was true
+    when it opened may not be when Add is pressed. ``set_accept_guard``
+    takes the caller's last check, and a False from it keeps the dialog open.
+
     ``preview_changed(name, text)`` carries the file to be written, at most
     a few times a second, for the main window's 3-D view to draw live.
     ``post_process`` is the command offered for results that already exist,
@@ -170,6 +175,7 @@ class FunctionObjectDialog(QDialog):
         self._fields = list(field_names)
         self._patches = list(patch_names)
         self._taken = taken
+        self._accept_guard: Callable[[], bool] | None = None
         self._template: FunctionTemplate | None = None
         self._parsed: ParsedTemplate | None = None
         self._inputs: dict[str, QWidget] = {}
@@ -271,6 +277,22 @@ class FunctionObjectDialog(QDialog):
         self._fill_tree(templates)
         self._tree.currentItemChanged.connect(self._on_choice)
         self._update()
+
+    # ── accepting ─────────────────────────────────────────────────────────────
+
+    def set_accept_guard(self, guard: Callable[[], bool] | None) -> None:
+        """*guard* is asked when Add is pressed; False keeps the dialog open."""
+        self._accept_guard = guard
+
+    def add_taken(self, name: str) -> None:
+        """A name that came into use while the dialog was open."""
+        self._taken.add(name)
+        self._update()
+
+    def accept(self) -> None:
+        if self._accept_guard is not None and not self._accept_guard():
+            return
+        super().accept()
 
     # ── results ───────────────────────────────────────────────────────────────
 

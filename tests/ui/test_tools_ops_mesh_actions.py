@@ -30,6 +30,9 @@ class _FakeTerminalPanel(QWidget):
         return []  # idle; the busy case is tested in test_tools_busy_terminal.py
 
 
+    def ensure_directory(self, path) -> bool:
+        return True
+
     def run_command(self, cmd: str) -> None:
         self.commands.append(cmd)
 
@@ -877,3 +880,29 @@ def test_run_decomposepar_reconstructed_times_are_not_flagged(
     assert win.terminal_panel.commands == [
         "decomposePar -force 2>&1 | tee log.decomposePar"
     ]
+
+
+def test_every_tools_action_says_what_enables_it(main_window, tmp_path):
+    """An action in neither list was never enabled; only foamMonitor manages itself."""
+    from PySide6.QtGui import QAction
+
+    win = main_window
+    declared = set(win._case_tool_actions) | set(win._terminal_tool_actions)
+    assert not set(win._case_tool_actions) & set(win._terminal_tool_actions)
+    from PySide6.QtWidgets import QMenu
+
+    tools_menu = next(
+        m for m in win.menuBar().findChildren(QMenu) if m.title().replace("&", "") == "Tools"
+    )
+    undeclared = [
+        a.text() for a in tools_menu.actions()
+        if isinstance(a, QAction) and not a.isSeparator() and a.menu() is None
+        and a not in declared
+    ]
+    assert undeclared == [win._foam_monitor_action.text(), win._find_examples_action.text()]
+
+    (tmp_path / "system").mkdir()
+    win._load_case_dir(str(tmp_path))
+    win._update_tools_actions()
+    assert all(a.isEnabled() for a in win._case_tool_actions)
+    assert all(a.isEnabled() == (win.terminal_panel is not None) for a in win._terminal_tool_actions)

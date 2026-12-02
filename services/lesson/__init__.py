@@ -56,7 +56,8 @@ Recording (``LessonRecorder``)
   the user changed), include_func}; ``plot_save_image`` / ``plot_export_script``
   / ``plot_export_data`` / ``plot_save_animation`` {cases, series: [{data_set,
   column, x_column, time, label}], title, x_label, y_label, x_log, y_log, size:
-  [w, h], format}; ``view_save_image`` {overlays}; ``create_allrun`` {scripts,
+  [w, h], format}; ``plot_save_data_set`` {case, data_set, time, format};
+  ``view_save_image`` {overlays}; ``create_allrun`` {scripts,
   steps}; ``file_op`` {op, files}; ``stop_background_run`` {}. Missing keys must
   not fail a wording.
 * ``rec.check_outside() -> list[event]`` -- compares disk with the last known

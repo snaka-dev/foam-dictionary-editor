@@ -358,3 +358,17 @@ def test_gnuplot_export(cases, tmp_path):
     run = subprocess.run(["gnuplot", "plot.gp"], cwd=tmp_path, capture_output=True, text=True)
     assert run.returncode == 0, run.stderr
     assert (tmp_path / "plot.png").stat().st_size > 0
+
+
+def test_gnuplot_text_never_starts_a_line_of_its_own(cases):
+    """A title or label with a line break in it (a loaded settings file can
+    hold one) used to put the rest of its text on a new line of the script,
+    where gnuplot reads it as a command."""
+    spec = _spec(cases, title="U\nsystem 'touch x'")
+    spec.series[0].label = "a\rprint 1"
+    resolved = resolve(spec)
+    script = gnuplot_script(spec, resolved, "plot.dat")
+    data = gnuplot_data(resolved)
+    assert not any(ln.lstrip().startswith(("system", "print")) for ln in script.splitlines())
+    assert not any(ln.lstrip().startswith("print") for ln in data.splitlines())
+    assert "set title 'U system ''touch x'''" in script

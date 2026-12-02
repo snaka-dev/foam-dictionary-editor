@@ -26,6 +26,8 @@ import os
 import tempfile
 from pathlib import Path
 
+from services.time_dirs import is_time_name
+
 # A case's subdirectories that OpenFOAM, its utilities or FoDE read.
 OWNED_DIRS = frozenset({"system", "constant", "postProcessing", "dynamicCode", "VTK"})
 
@@ -34,11 +36,7 @@ _MAX_DEPTH = 8
 
 
 def _is_time_dir(name: str) -> bool:
-    try:
-        float(name)
-    except ValueError:
-        return name.endswith(".orig") and _is_time_dir(name[: -len(".orig")])
-    return True
+    return is_time_name(name.removesuffix(".orig"))
 
 
 def _owned(name: str) -> bool:
@@ -134,3 +132,19 @@ def _umask() -> int:
     mask = os.umask(0)
     os.umask(mask)
     return mask
+
+
+def with_image_suffix(path: str, suffixes: frozenset[str] | tuple[str, ...]) -> str:
+    """*path* with a suffix its writer understands: lowered, or ``.png`` added.
+
+    A writer picks the format from the suffix and compares it exactly, so
+    ``.JPG`` is refused as readily as ``.txt``. The one rule for Plot Results'
+    images and the 3-D view's, which differ only in *suffixes*.
+    """
+    suffix = Path(path).suffix
+    if suffix.lower() not in suffixes:
+        return path + ".png"
+    if suffix != suffix.lower():
+        return str(Path(path).with_suffix(suffix.lower()))
+    return path
+

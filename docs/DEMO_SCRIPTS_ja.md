@@ -23,6 +23,7 @@
 | 15 — 逐次と並列の Allrun | `cavity-create-allrun-parallel` | 同梱 `tutorials/cavity/cavity` | 約 95 秒 | https://vimeo.com/1247139405?texttrack=ja |
 | 16 — 実行が書いたものをプロットする | `pitzDaily-plot-results` | `tools/stage_plot_cases.sh` で作る 2 つの `pitzDaily` の実行 — **同梱ではありません** | 約 122 秒 | https://vimeo.com/1249931669?texttrack=ja |
 | 17 — 自分の作業から教える | `damBreak-lesson-recording` | 同梱 `tutorials/damBreak` | 約 168 秒 | https://vimeo.com/1251160973?texttrack=ja |
+| 18 — 2 つのケースで 1 つの設定 | `floatingBody-related-cases` | 同梱 `tutorials/floatingBody` | 約 86 秒 | https://vimeo.com/1251689632?texttrack=ja |
 
 ## 何を見せるかの選定
 
@@ -401,6 +402,26 @@ snappyHexMesh や topoSet のあるケースでは提案の確かさが下がり
 | 2:38 | ファイル | Review Steps を閉じ、Terminal タブで `ls ../guide`: `guide.md`、`guide-openfoam.md`、`images`、`images-openfoam` | guide.md と guide-openfoam.md。受講者に渡せます。 |
 
 この動画を撮ることで 3 つの不具合が見つかり、収録前に直しました。ライトテーマが無効なボタンを有効なボタンと同じ黒で描いていたため、Review Steps の Undo・Redo・Split・Save が使えないのに使えるように見えていたこと（ダークテーマと同じく、無効時の色を設定するようにしました）、*Restore 0/ from 0.orig/ first* を付けた setFields の実行が、`rm -rf 0 && cp -r 0.orig 0 && setFields` の最初の語から手順書で *Run rm* という見出しになっていたこと（今はメニューが実行したツールの名前になります）、そして（アプリではなくドライバーの不具合ですが）閉じたモードレスなウィンドウの画素がメインウィンドウの上に残っていたこと（ドライバーはメニューかモーダルダイアログが閉じたときしか消していませんでした）です。
+
+## 動画 18 — 2 つのケースで 1 つの設定（`floatingBody`、約 86 秒）
+
+**シーン:** `floatingBody-related-cases`。**ケース:** 同梱の `tutorials/floatingBody`（`background` と、メッシュ用ケースの `floatingBody`）を、フォルダごとスクラッチへコピーします。**主張:** 重合格子の設定は 2 つのケースであり、FoDE は教えられなくても、それらを組として扱う。もう一方のケースの名前を出し、ワンクリックで移り、両方をコピーする。
+
+レイアウト: ファイル一覧は、その上の帯が読める幅。エディタの上にツリー。提供ケースのメッシュのところで 3D ビューを前面に出し、以降はそのままにします。
+
+| 時刻 | ショット | 画面 | ナレーション |
+|---|---|---|---|
+| 0:00 | 2 つのケースで 1 つの設定 | `background` を開き、`controlDict` を表示。Files タブの上の帯に `floatingBody (mesh donor)` | 重合格子の計算が 1 ケースで済むことは、まずありません。これは背景ケースで、場、ソルバ設定、実行を受け持ちます。そしてファイル一覧の上に、FoDE は組になるケースの名前をもう出しています。 |
+| 0:10 | 関係はどこから来るのか | エディタに `Allrun.pre`。`mergeMeshes . ../floatingBody -overwrite` の行までスクロール | そのための設定は何もしていません。関係は、ケース自身のスクリプトの 1 行です。mergeMeshes が、もう一方のケースが作るメッシュを取り込みます。FoDE はその行を読むので、宣言するものも、合わせ続けるものもありません。 |
+| 0:19 | ワンクリックで向こうへ | 帯をクリック。`floatingBody` が開き、帯は `background (main case)` に変わる | ですから、もう一方のケースへはワンクリックです。ほかのケースと同じように開き、ここからは帯がメインケースを指し返します。 |
+| 0:26 | そのメッシュ | BlockMesh タブ。提供ケースのブロックと、その周りに背景メッシュの輪郭。ツールバーに `cases ▾` | こちらには場がひとつもありません。メッシュを作るだけのケースです。そしてそのブロックの周りに、FoDE は取り込み先の背景メッシュの輪郭を描くので、どこに収まるのかが分かります。 |
+| 0:35 | 一覧にも印 | Cases タブ。開いている `floatingBody` の隣に `background ⇄` | Cases タブでは、関連ケースに同じ印が付くので、隣り合うケースの中からすぐ見つかります。 |
+| 0:50 | 壊れないコピー | `background` に戻る。**Case > Duplicate Case…** と、2 つのケースを並べた質問。**Duplicate the Whole Group** が既定 | こうした設定が壊れやすいのは、コピーのときです。背景ケースだけをコピーしても、隣にあるはずのケースを探しに行き、何も見つかりません。そこで FoDE は尋ね、グループ全体を勧めます。 |
+| 0:59 | 新しいフォルダひとつ | Duplicate Case Group ダイアログ。ソースは `floatingBody`、コピー先は `floatingBody_copy` | 2 つのケースは、新しいフォルダひとつにまとめて入ります。 |
+| 1:07 | コピーは自分の相手を見つける | **OK**、**Yes**。コピーの `background` が開き、帯には `floatingBody` | コピーが開き、帯にはコピー自身のメッシュ用ケースが出ます。元のケースではなく、隣にあるコピーです。 |
+| 1:16 | 同じ行が、まだ通じる | コピーの `Allrun.pre`。同じ `mergeMeshes` の行。ステータスバーに `floatingBody_copy` 以下のパス | スクリプトはコピー自身のもので、同じ行がいまも、そこにあるケースを指しています。設定は、移った先でも動きます。 |
+
+何も実行しません。ケースは約 52 万セルあり、この動画の主題はケース間の移動であって、ソルバではありません。ステージングでは `tutorials/floatingBody` フォルダ全体をコピーし、2 つのケースがリポジトリと同じく隣り合うようにします。`clean` は、ステップが作る `floatingBody_copy` を取り除きます。前のテイクのものが残っていると、コピーは拒否されます。ケースでないフォルダは置き換えないためです。帯のクリックは 2 回とも、ラベルではなく `related_cases_bar._buttons.0` でターゲットを指定します。ラベルは実行時に読むケース名で、ボタンラベルの検査が通すのは UI のソースに書かれた文字列だけだからです。
 
 ## 収録
 

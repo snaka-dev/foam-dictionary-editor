@@ -96,6 +96,9 @@ class _FakeTerminal(QWidget):
     def running_commands(self) -> list[str]:
         return []
 
+    def ensure_directory(self, path) -> bool:
+        return True
+
     def run_command(self, cmd: str) -> None:
         self.commands.append(cmd)
 

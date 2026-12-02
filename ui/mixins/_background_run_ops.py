@@ -63,7 +63,7 @@ class _BackgroundRunOpsMixin(_Base):
             )
             return
         control_dict = os.path.join(case_dir, "system", "controlDict")
-        if self.state.file_dirty.get(control_dict):
+        if self._is_dirty(control_dict):
             QMessageBox.warning(
                 self,
                 tr("Stop Background Run"),
@@ -243,7 +243,7 @@ class _BackgroundRunOpsMixin(_Base):
         seen, self._background_seen = self._background_seen, None
         if pending_restore(case_dir):
             control_dict = os.path.join(case_dir, "system", "controlDict")
-            if self.state.file_dirty.get(control_dict):
+            if self._is_dirty(control_dict):
                 self._background_run_timer.start()
                 return
             self._background_run_timer.stop()

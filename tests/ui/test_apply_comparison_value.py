@@ -154,3 +154,42 @@ class TestGuards:
         # Unchanged: still the scalar entry, nothing was created inside it.
         assert functions.node_type != "dictionary"
         assert functions.children == []
+
+
+class TestARefusalLeavesNothingBehind:
+    """The undo step was taken before anything was decided."""
+
+    def test_an_entry_already_present_takes_no_undo_step(
+        self, main_window, tmp_path, control_dict_text
+    ):
+        win = main_window
+        _load(win, tmp_path, control_dict_text)
+        ref = _ref_root()
+        directive = _directive(_find(ref, "functions"))
+        win._apply_comparison_value(directive)          # adopted: one step
+        steps = len(win.state.undo.undo_stack)
+        text = win.editor_panel.get_text()
+        win._tree_undo()
+        win._tree_redo()
+        assert win.state.undo.redo_stack == []
+        win._tree_undo()
+        assert win.state.undo.redo_stack
+
+        win._tree_redo()
+        win._apply_comparison_value(directive)          # already there: nothing
+        assert len(win.state.undo.undo_stack) == steps
+        assert win.editor_panel.get_text() == text
+        win.state.file_dirty.clear()
+        win.state.text_dirty = False
+
+    def test_a_path_through_a_non_dictionary_creates_nothing(
+        self, main_window, tmp_path, control_dict_text
+    ):
+        win = main_window
+        _load(win, tmp_path, control_dict_text + "\nfunctions 1;\n")
+        ref = _ref_root()
+        before = win.editor_panel.get_text()
+        win._apply_comparison_value(_find(ref, "functions", "forces1", "rhoInf"))
+        assert win.state.undo.undo_stack == []
+        assert win.editor_panel.get_text() == before
+        assert not win.state.text_dirty

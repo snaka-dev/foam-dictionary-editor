@@ -14,7 +14,7 @@ import copy
 import os
 from dataclasses import replace
 
-from PySide6.QtCore import Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QPoint, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QImageReader, QKeySequence, QPalette, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -52,6 +52,7 @@ from services.lesson import (
     review,
     save_edits,
 )
+from ui.menu_builder import BuiltMenu, MenuBuilder, exec_menu
 from ui.widgets.flow_layout import FlowLayout
 
 _ID_ROLE = Qt.ItemDataRole.UserRole
@@ -130,6 +131,8 @@ class LessonReviewDialog(QDialog):
 
         self.list = QListWidget()
         self.list.currentRowChanged.connect(self._on_row_changed)
+        self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._on_step_context_menu)
 
         self.up_btn = QPushButton(tr("Move Up"))
         self.up_btn.clicked.connect(lambda: self.move_current(-1))
@@ -151,7 +154,10 @@ class LessonReviewDialog(QDialog):
         self.add_note_btn = QPushButton(tr("Add Note After…"))
         self.add_note_btn.clicked.connect(self._on_add_note)
         self.remove_note_btn = QPushButton(tr("Remove Note"))
-        self.remove_note_btn.setToolTip(tr("Remove a note added here"))
+        self.remove_note_btn.setToolTip(tr(
+            "Remove a note added here with Add Note After. A recorded note cannot be "
+            "removed: Hide leaves it out of the guide."
+        ))
         self.remove_note_btn.clicked.connect(self.remove_current_note)
         buttons = QWidget()
         flow = FlowLayout(buttons)
@@ -416,6 +422,37 @@ class LessonReviewDialog(QDialog):
         self.split_btn.setEnabled(bool(r and r.merged))
         self.remove_note_btn.setEnabled(bool(r and r.added))
         self._update_save_state()
+
+    def _on_step_context_menu(self, pos: QPoint) -> None:
+        item = self.list.itemAt(pos)
+        row = self.list.row(item) if item is not None else -1
+        exec_menu(self._build_step_context_menu(row), self.list.viewport().mapToGlobal(pos))
+
+    def _build_step_context_menu(self, row: int) -> BuiltMenu | None:
+        """The step list's right-click menu: the buttons below the list, for
+        the step under the pointer. What does not apply to that step is left
+        out rather than greyed -- Remove Note appears only on a note added
+        here, so a recorded note offers Hide and nothing that looks broken.
+        """
+        if not 0 <= row < self.list.count():
+            return None
+        self.list.setCurrentRow(row)        # the buttons' state is now this step's
+        builder = MenuBuilder(self)
+        if self.up_btn.isEnabled():
+            builder.add(self.up_btn.text(), lambda: self.move_current(-1))
+        if self.down_btn.isEnabled():
+            builder.add(self.down_btn.text(), lambda: self.move_current(1))
+        builder.menu.addSeparator()
+        builder.add(self.hide_btn.text(), self.toggle_hidden)
+        if self.merge_btn.isEnabled():
+            builder.add(self.merge_btn.text(), self.merge_current)
+        if self.split_btn.isEnabled():
+            builder.add(self.split_btn.text(), self.split_current)
+        builder.menu.addSeparator()
+        builder.add(self.add_note_btn.text(), self._on_add_note)
+        if self.remove_note_btn.isEnabled():
+            builder.add(self.remove_note_btn.text(), self.remove_current_note)
+        return builder.built()
 
     def _update_save_state(self) -> None:
         changed = self.is_changed()

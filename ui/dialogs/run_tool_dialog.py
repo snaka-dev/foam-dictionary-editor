@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 
 from i18n import tr
 from services.tool_options import OptionValue, ToolSpec, build_command
-from ui.label_fit import fit_wrapped_labels
+from ui.label_fit import fit_dialog_once
 
 _DIALOG_WIDTH = 560
 
@@ -63,7 +63,6 @@ class RunToolDialog(QDialog):
         self._spec = spec
         self._case_dir = case_dir
         self._prefix_cmd = prefix_option[1] if prefix_option else ""
-        self._labels_fitted = False
         self.setWindowTitle(title or tr("Run {tool}").format(tool=spec.name))
         self.setMinimumWidth(_DIALOG_WIDTH)
 
@@ -163,22 +162,9 @@ class RunToolDialog(QDialog):
         self._update_preview()
 
     def showEvent(self, event):
-        """Give the wrapped labels their real heights, once.
-
-        A wrapped QLabel's sizeHint is measured at a width Qt guesses, not the one it gets,
-        so a fixed-width dialog under-allocates and the last lines are never drawn -- see
-        ui/label_fit.py. Only after the first layout pass does a label know its real width.
-        """
+        """Give the wrapped labels their real heights, once (ui/label_fit.py)."""
         super().showEvent(event)
-        if self._labels_fitted:
-            return
-        self._labels_fitted = True
-        fit_wrapped_labels(self)
-        # activate() first, so the new minimum heights travel back up through the layout
-        # before the dialog's own size hint reflects them. Then resize() rather than
-        # adjustSize(), which clamps a window to two thirds of the screen height.
-        self.layout().activate()
-        self.resize(self.width(), self.sizeHint().height())
+        fit_dialog_once(self)
 
     # ── results ───────────────────────────────────────────────────────────────
 

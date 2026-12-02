@@ -10,8 +10,8 @@ from PySide6.QtWidgets import QMessageBox
 from foam.block_mesh_extractor import parse_vertices
 from foam.nodes import FoamNode
 from foam.parser import OpenFoamParser, ParseError
+from foam.source_spans import deepest_at
 from foam.utils import block_number, format_scalar, is_script_text, is_text_only
-from foam.writer import write_root
 from i18n import tr
 from ui.layout_constants import STATUS_NORMAL, STATUS_SHORT, STATUS_WARNING
 
@@ -27,14 +27,15 @@ class _TreeSyncOpsMixin(_Base):
     # ── editor → tree sync ────────────────────────────────────────────────────
 
     def _sync_tree_to_editor_line(self) -> None:
-        if not self.state.source_lines_valid:
+        spans = self.state.source_spans
+        if spans is None:
             self.statusBar().showMessage(
                 tr("Apply Text to Tree to enable editor-to-tree sync"), STATUS_SHORT
             )
             return
 
         line = self.editor_panel.current_line_number()
-        node = self._find_deepest(self.state.current_root, line)
+        node = deepest_at(self.state.current_root, line, spans)
 
         if node is None:
             self.statusBar().showMessage(
@@ -61,18 +62,6 @@ class _TreeSyncOpsMixin(_Base):
         self.tree.scrollTo(proxy_index)
         self.state.syncing = False
 
-    def _find_deepest(self, node: FoamNode, line: int) -> FoamNode | None:
-        children = (
-            node.value
-            if node.node_type == "field_value_block" and isinstance(node.value, list)
-            else node.children
-        )
-        for child in children:
-            if child.source_line > 0 and child.source_line <= line <= child.source_end_line:
-                deeper = self._find_deepest(child, line)
-                return deeper if deeper is not None else child
-        return None
-
     # ── tree selection + detail panel ─────────────────────────────────────────
 
     def on_tree_selection(self) -> None:
@@ -96,19 +85,18 @@ class _TreeSyncOpsMixin(_Base):
         if self.state.syncing:
             return
 
-        if node.source_line > 0 and self.state.source_lines_valid:
-            self.editor_panel.jump_to_node(
-                node.source_line, node.source_end_line,
-                scroll=self.editor_autoscroll_checkbox.isChecked(),
-            )
-        elif not self.state.source_lines_valid:
+        spans = self.state.source_spans
+        if spans is None:
             self.statusBar().showMessage(
                 tr("Apply Text to Tree to re-enable jump-to-line"), STATUS_SHORT
             )
-        elif node.source_line == 0:
-            self.statusBar().showMessage(
-                tr("No source location — entry was added or modified in the tree"), STATUS_SHORT
+        elif id(node) in spans:
+            first, last = spans[id(node)]
+            self.editor_panel.jump_to_node(
+                first, last, scroll=self.editor_autoscroll_checkbox.isChecked(),
             )
+        else:
+            self.statusBar().showMessage(tr("This entry has no place in the text"), STATUS_SHORT)
 
     def _highlight_selected_block(self, node: FoamNode, row: int) -> None:
         """Mirror a `block N` row selection into the 3-D viewer, and only that.
@@ -219,7 +207,10 @@ class _TreeSyncOpsMixin(_Base):
             )
 
     def reload_text_from_tree(self) -> None:
-        self.editor_panel.set_text(write_root(self.state.current_root))
+        # Asked for by name: replacing the typed text is the point.
+        self.state.unapplied_text = False
+        self._show_tree_in_editor()
+        self.on_tree_selection()
         self._update_window_title()
         self._update_file_label()
         if self.state.current_file:
@@ -246,7 +237,7 @@ class _TreeSyncOpsMixin(_Base):
             for v in verts
         )
         vtx_node.modified = True
-        self.editor_panel.set_text(write_root(self.state.current_root))
+        self._show_tree_in_editor()
         self._mark_dirty()
         self._resize_tree_columns()
         self.on_tree_selection()
@@ -263,6 +254,7 @@ class _TreeSyncOpsMixin(_Base):
         if not self.state.current_file:
             return
         self._mark_dirty()
-        self.state.source_lines_valid = False
+        self.state.source_spans = None
+        self.state.unapplied_text = True
         self._update_sync_checkbox()
         self.editor_panel.clear_node_highlight()

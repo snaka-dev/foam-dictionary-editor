@@ -8,6 +8,7 @@ import pytest
 from services.post_process import (
     ALL_FUNCTIONS,
     invocation,
+    is_openfoam_solver,
     is_valid_function,
     needs_solver,
     post_process_command,
@@ -105,3 +106,83 @@ def test_post_process_command(tmp_path):
     assert post_process_command(str(opencfd), str(case)) == (
         "mpirun -np 4 postProcess -func {name} -latestTime -parallel"
     )
+
+
+# ── controlDict's application is the first word of a command line ────────────
+
+def _installation(tmp_path):
+    """An installation with one solver, one solver library, one utility and
+    (Foundation style) one solver module."""
+    inst = tmp_path / "inst"
+    for rel, files in (
+        ("applications/solvers/incompressible/simpleFoam", "EXE = $(FOAM_APPBIN)/simpleFoam\n"),
+        ("applications/solvers/incompressible/pimpleFoam/SRF", "x.C\nEXE = $(FOAM_APPBIN)/SRFPimpleFoam\n"),
+        ("applications/solvers/compressible/BCs", "bc.C\nLIB = $(FOAM_LIBBIN)/libBCs\n"),
+        ("applications/utilities/mesh/blockMesh", "blockMesh.C\nEXE = $(FOAM_APPBIN)/blockMesh\n"),
+        ("applications/modules/incompressibleFluid", "m.C\nLIB = $(FOAM_LIBBIN)/libincompressibleFluid\n"),
+    ):
+        (inst / rel / "Make").mkdir(parents=True)
+        (inst / rel / "Make" / "files").write_text(files, encoding="utf-8")
+    return str(inst)
+
+
+class TestIsOpenfoamSolver:
+    def test_only_a_solver_of_the_installation_counts(self, tmp_path):
+        inst, home = _installation(tmp_path), str(tmp_path / "home")
+        assert is_openfoam_solver("simpleFoam", inst, home)
+        assert is_openfoam_solver("SRFPimpleFoam", inst, home)  # named by EXE, not its folder
+        assert is_openfoam_solver("incompressibleFluid", inst, home)  # a solver module
+        for other in ("blockMesh", "BCs", "SRF", "rm", "python3", "reboot", "", None):
+            assert not is_openfoam_solver(other, inst, home), other
+
+    def test_a_well_formed_name_is_not_enough_without_an_installation(self, tmp_path):
+        assert not is_openfoam_solver("simpleFoam", None, str(tmp_path / "home"))
+
+    def test_a_solver_the_user_compiled_counts(self, tmp_path):
+        home = tmp_path / "home"
+        bin_dir = home / "OpenFOAM" / "me-v2606" / "platforms" / "linux64GccDPInt32Opt" / "bin"
+        bin_dir.mkdir(parents=True)
+        exe = bin_dir / "myIcoFoam"
+        exe.write_text("", encoding="utf-8")
+        exe.chmod(0o755)
+        assert is_openfoam_solver("myIcoFoam", None, str(home))
+        assert not is_openfoam_solver("otherFoam", None, str(home))
+
+    def test_a_whole_installation_under_home_is_not_the_users_own_bin(self, tmp_path):
+        home = tmp_path / "home"
+        bin_dir = home / "OpenFOAM" / "OpenFOAM-v2206" / "platforms" / "linux64" / "bin"
+        bin_dir.mkdir(parents=True)
+        exe = bin_dir / "foamDictionary"
+        exe.write_text("", encoding="utf-8")
+        exe.chmod(0o755)
+        assert not is_openfoam_solver("foamDictionary", None, str(home))
+
+
+@pytest.mark.parametrize(
+    "hostile",
+    ["touch x;", "$(id)", "a b", "`id`", "simpleFoam\nid", "-rf", "a|b", "a&&b", "'x'"],
+)
+def test_an_application_that_is_not_a_plain_name_is_not_run(tmp_path, hostile):
+    assert invocation("postProcess", True, hostile, None) is None
+    assert invocation("foamPostProcess", True, None, hostile) is None
+    (tmp_path / "1").mkdir()
+    command = post_process_command(None, str(tmp_path), "yPlus", hostile, hostile)
+    assert command == "postProcess -func yPlus -latestTime"
+
+
+@pytest.mark.parametrize("program", ["rm", "reboot", "python3", "blockMesh"])
+def test_a_program_that_is_not_a_solver_is_not_run(tmp_path, program):
+    """Any program on the PATH has a well-formed name."""
+    inst = _installation(tmp_path)
+    case = tmp_path / "case"
+    (case / "1").mkdir(parents=True)
+    command = post_process_command(inst, str(case), "yPlus", program, None)
+    assert command == "postProcess -func yPlus -latestTime"
+
+
+def test_a_solver_of_the_installation_still_runs_the_function(tmp_path):
+    inst = _installation(tmp_path)
+    case = tmp_path / "case"
+    (case / "1").mkdir(parents=True)
+    command = post_process_command(inst, str(case), "yPlus", "simpleFoam", None)
+    assert command == "simpleFoam -postProcess -func yPlus -latestTime"

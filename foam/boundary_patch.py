@@ -94,3 +94,51 @@ def _is_boundary_node(node: FoamNode) -> bool:
     if node.node_type == "dictionary" and node.parent is not None:
         return node.parent.name == "boundaryField"
     return False
+
+
+# ── changing a field file's patches ─────────────────────────────────────────
+
+def find_boundary_field(root: FoamNode) -> FoamNode | None:
+    """*root*'s ``boundaryField`` dictionary, or None."""
+    return next(
+        (n for n in root.children if n.name == "boundaryField" and n.node_type == "dictionary"),
+        None,
+    )
+
+
+def append_new_patch(boundary_field: FoamNode, patch_name: str) -> FoamNode:
+    """Append an empty, modified patch dictionary to *boundary_field*."""
+    patch = FoamNode(name=patch_name, node_type="dictionary", modified=True)
+    patch.leading_trivia = ["\n"]
+    patch.parent = boundary_field
+    boundary_field.children.append(patch)
+    boundary_field.modified = True
+    return patch
+
+
+def set_patch_children(patch: FoamNode, children: list[FoamNode]) -> None:
+    """Replace *patch*'s entries, reparent them, and force regeneration."""
+    patch.children = children
+    for child in children:
+        child.parent = patch
+    patch.modified = True
+    patch.forget_source_text()
+
+
+def find_patch(root: FoamNode, patch_name: str) -> FoamNode | None:
+    """The entry named *patch_name* in *root*'s ``boundaryField``, or None."""
+    boundary_field = find_boundary_field(root)
+    if boundary_field is None:
+        return None
+    return next((c for c in boundary_field.children if c.name == patch_name), None)
+
+
+def remove_patch(root: FoamNode, patch_name: str) -> bool:
+    """Take *patch_name* out of *root*'s ``boundaryField``; False when it is not there."""
+    patch = find_patch(root, patch_name)
+    boundary_field = find_boundary_field(root)
+    if patch is None or boundary_field is None:
+        return False
+    boundary_field.children.remove(patch)
+    boundary_field.modified = True
+    return True

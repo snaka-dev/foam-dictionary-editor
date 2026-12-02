@@ -12,8 +12,9 @@ box loses its second paragraph the same way, at font sizes as ordinary as 11 pt.
 The cure has to run *after* the first layout pass, because that is the first
 moment a label knows its width. Hence a one-shot call from ``showEvent`` rather
 than anything at construction time: ask each wrapped label how tall it needs to
-be at the width it was given, pin that as its minimum, and let the dialog
-``adjustSize()`` to the total.
+be at the width it was given, pin that as its minimum, and grow the dialog to
+the total. ``fit_dialog_once`` is that call; a dialog's ``showEvent`` is one
+line.
 
 Note that the usual suggestion — turning on ``QSizePolicy.setHeightForWidth`` —
 does nothing here. ``hasHeightForWidth()`` is already true for these labels; the
@@ -49,3 +50,36 @@ def fit_wrapped_labels(root: QWidget) -> None:
         needed = label.heightForWidth(width)
         if needed > label.minimumHeight():
             label.setMinimumHeight(needed)
+
+
+def fit_dialog(dialog: QWidget) -> None:
+    """Fit *dialog*'s wrapped labels, then grow it to hold them.
+
+    ``activate()`` first: the new minimum heights have to travel back up
+    through the layout before the dialog's own size hint reflects them. Then
+    ``resize()`` rather than ``adjustSize()``, which clamps a window to two
+    thirds of the screen height -- on a small display exactly where the text
+    would be cut off again.
+    """
+    fit_wrapped_labels(dialog)
+    layout = dialog.layout()
+    if layout is not None:
+        layout.activate()
+    dialog.resize(dialog.width(), dialog.sizeHint().height())
+
+
+_FITTED_PROPERTY = "wrappedLabelsFitted"
+
+
+def fit_dialog_once(dialog: QWidget) -> None:
+    """``fit_dialog`` the first time *dialog* is shown; call from ``showEvent``.
+
+    After ``super().showEvent(event)``: only once the first layout pass has
+    run does a label know its width. Once, because the dialog is resizable in
+    height and re-fitting on every show would undo the size the user left it at.
+    """
+    if dialog.property(_FITTED_PROPERTY):
+        return
+    dialog.setProperty(_FITTED_PROPERTY, True)
+    fit_dialog(dialog)
+

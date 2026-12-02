@@ -21,6 +21,9 @@ class _StubTerminal(QWidget):
         super().__init__()
         self.sent: list[str] = []
 
+    def ensure_directory(self, path) -> bool:
+        return True
+
     def run_command(self, cmd: str) -> None:
         self.sent.append(cmd)
 
@@ -484,13 +487,14 @@ def test_lesson_text_every_action_kind_both_styles():
     text = LessonText()
     kinds = [
         "add_function_object", "plot_save_image", "plot_export_script", "plot_export_data",
-        "plot_save_animation", "view_save_image", "create_allrun", "file_op",
+        "plot_save_animation", "plot_save_data_set", "view_save_image", "create_allrun", "file_op",
         "stop_background_run", "something_new",
     ]
     ops = ["create", "backup", "delete", "duplicate", "copy_into_case", "duplicate_dir",
            "delete_dir", "clean_backups", "unknown"]
     cases = [(k, {}) for k in kinds] + [(k, {}) for k in ("stop_background_run",)]
     cases += [("stop_background_run", {"restore": True}), ("view_save_image", {"overlays": ["a"]})]
+    cases += [("plot_save_data_set", {"data_set": "probes/p", "time": "0.5", "format": "csv"})]
     cases += [("file_op", {"op": o, "files": ["a/b"]}) for o in ops]
     cases += [("plot_save_image", {"series": [{"data_set": "x|y", "column": "c"}], "title": "t",
                                     "x_label": "a", "x_log": True, "y_label": "b", "size": [1, 2]})]

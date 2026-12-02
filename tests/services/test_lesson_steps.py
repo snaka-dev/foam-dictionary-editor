@@ -6,7 +6,6 @@ from datetime import datetime
 from pathlib import Path
 
 from foam.utils import is_log_filename  # noqa: F401  (documents which names are logs)
-from services.allrun_create import LogHeader
 from services.lesson import (
     BlockChange,
     CommandStep,
@@ -20,6 +19,7 @@ from services.lesson import (
     build_steps,
     diff_changes,
 )
+from services.run_log import LogHeader
 from tests.services._lesson_helpers import CONTROL, Clock, make_case, write
 
 PISO = "PISO\n{\n    nCorrectors 2;\n    nNonOrthogonalCorrectors 0;\n}\n"

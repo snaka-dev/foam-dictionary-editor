@@ -25,6 +25,9 @@ import os
 import re
 from dataclasses import dataclass, field
 
+from services.run_log import FATAL_ERROR
+from services.time_dirs import is_time_name
+
 # ── codes ───────────────────────────────────────────────────────────────────
 MISSING_PATCH_ENTRY = "missing_patch_entry"
 UNKNOWN_NAME = "unknown_name"
@@ -62,7 +65,7 @@ class Advice:
 # ── finding the errors ───────────────────────────────────────────────────────
 
 _RANK_PREFIX_RE = re.compile(r"^\[\d+\] ?", re.M)
-_FATAL_RE = re.compile(r"^-->\s*FOAM FATAL (?:IO )?ERROR", re.M)
+_FATAL_RE = re.compile(r"^-->\s*" + FATAL_ERROR, re.M)
 _BLOCK_END_RE = re.compile(r"^(?:FOAM (?:exiting|aborting)|FOAM parallel run (?:exiting|aborting))", re.M)
 # OpenCFD: "file: 0/U/boundaryField at line 25 to 36." / "at line 31."
 # Foundation: "file: /abs/0/U/boundaryField from line 25 to line 36."
@@ -258,7 +261,7 @@ def _advise_block(block: _Block, case_dir: str) -> Advice | None:
         rel = os.path.relpath(missing, case_dir) if os.path.isabs(missing) else missing
         first = rel.split(os.sep, 1)[0]
         orig = ""
-        if _is_time(first) and os.path.isdir(os.path.join(case_dir, first + ".orig")):
+        if is_time_name(first) and os.path.isdir(os.path.join(case_dir, first + ".orig")):
             orig = first + ".orig"
         return advice(MISSING_FILE, {"path": rel, "orig": orig}, "", 0)
     m = _DIVISIONS_RE.search(block.text)
@@ -292,14 +295,6 @@ def _short_dict(name: str, case_dir: str) -> str:
         except ValueError:
             return name
     return name
-
-
-def _is_time(name: str) -> bool:
-    try:
-        float(name)
-    except ValueError:
-        return False
-    return True
 
 
 def _floating_point(text: str, case_dir: str) -> Advice:

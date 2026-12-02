@@ -294,7 +294,7 @@ class _UiOpsMixin(_Base):
 
     def _update_file_label(self) -> None:
         if self.state.current_file:
-            dirty_mark = "*" if self.state.file_dirty.get(self.state.current_file, False) else ""
+            dirty_mark = "*" if self._is_dirty(self.state.current_file) else ""
             self.current_file_label.setText(f"{display_file_name(self.state.current_file)}{dirty_mark}")
             self.current_file_label.setToolTip(self.state.current_file)
         else:
@@ -311,7 +311,7 @@ class _UiOpsMixin(_Base):
         self.setWindowTitle(title)
 
     def _update_sync_checkbox(self) -> None:
-        stale = self.state.current_file is not None and not self.state.source_lines_valid
+        stale = self.state.current_file is not None and self.state.source_spans is None
         if stale:
             self.editor_autoscroll_checkbox.setText(tr("Auto-scroll editor (stale)"))
             self.editor_autoscroll_checkbox.setStyleSheet(f"color: {colors().hint_text};")

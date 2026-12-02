@@ -19,6 +19,8 @@ from services import lesson as ls
 
 _POST_PROCESS_TOOLS = ("postProcess", "foamPostProcess")
 _PLOT_KINDS = ("plot_save_image", "plot_export_script", "plot_export_data", "plot_save_animation")
+# A data set's own Save as CSV…: the whole set, not the lines that are ticked.
+_PLOT_DATA_SET = "plot_save_data_set"
 
 
 def _menu_label(menu: str | None) -> str | None:
@@ -127,6 +129,12 @@ def _range(lo: Any, hi: Any) -> str:
     if hi is not None:
         return tr("up to {hi}").format(hi=hi)
     return ""
+
+
+def _data_set_time(params: dict[str, Any]) -> list[str]:
+    """The sample time a saved data set was taken at, when it has one."""
+    time = params.get("time")
+    return [tr("Sample time: {time}.").format(time=time)] if time else []
 
 
 def _plot_settings(params: dict[str, Any], *, fode: bool) -> list[str]:
@@ -323,6 +331,8 @@ class LessonText:
         name = str(params.get("name") or "")
         if kind == "add_function_object":
             return tr("Step {n}: Add the function object {name}").format(n=n, name=name)
+        if kind == _PLOT_DATA_SET:
+            return tr("Step {n}: Save a data set as a table").format(n=n)
         if kind in _PLOT_KINDS:
             return {
                 "plot_save_image": tr("Step {n}: Plot the results"),
@@ -369,6 +379,16 @@ class LessonText:
                     ).format(name=name)
                 )
             return out
+        if kind == _PLOT_DATA_SET:
+            return [
+                tr(
+                    "Choose {menu}, right-click the data set {name} and choose {item}."
+                ).format(
+                    menu=_tools(tr("Plot Results…")),
+                    name=f"`{params.get('data_set', '')}`", item=tr("Save as CSV…"),
+                ),
+                *_data_set_time(params),
+            ]
         if kind in _PLOT_KINDS:
             button = {
                 "plot_save_image": tr("Save Image…"),
@@ -462,6 +482,8 @@ class LessonText:
         files = [str(f) for f in (params.get("files") or [])]
         if kind == "add_function_object":
             return tr("Step {n}: Add the function object {name}").format(n=n, name=name)
+        if kind == _PLOT_DATA_SET:
+            return tr("Step {n}: Data as a table").format(n=n)
         if kind in _PLOT_KINDS:
             return {
                 "plot_save_image": tr("Step {n}: Result plot"),
@@ -494,6 +516,13 @@ class LessonText:
         return tr("Step {n}: {kind}").format(n=n, kind=kind)
 
     def action_lines_plain(self, kind: str, params: dict[str, Any]) -> list[str]:
+        if kind == _PLOT_DATA_SET:
+            return [
+                tr("The table holds the data set {name}.").format(
+                    name=f"`{params.get('data_set', '')}`"
+                ),
+                *_data_set_time(params),
+            ]
         if kind in _PLOT_KINDS:
             lead = (
                 tr("Plot these data; the result should look like this:")

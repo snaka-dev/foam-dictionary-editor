@@ -114,6 +114,35 @@ def test_add_and_remove_a_note(dialog):
     assert len(_rows(dialog)) == 4 and not dialog.edits.notes
 
 
+def _menu(dlg, row) -> dict[str, object]:
+    built = dlg._build_step_context_menu(row)
+    return {} if built is None else {a.text(): h for a, h in built[1].items()}
+
+
+def test_the_context_menu_offers_what_applies_to_the_step(dialog):
+    """A recorded note cannot be removed -- the recording is never changed --
+    so its menu has Hide and no Remove Note; a note added here has both."""
+    recorded_note = _rows(dialog).index("Step 2 (note)")
+    menu = _menu(dialog, recorded_note)
+    assert dialog.list.currentRow() == recorded_note  # the menu is about that row
+    assert "Hide" in menu and "Add Note After…" in menu and "Remove Note" not in menu
+    assert "Move Up" in menu and "Move Up" not in _menu(dialog, 0)
+    assert "Merge with Next Edit" in _menu(dialog, 0) and "Split" not in _menu(dialog, 0)
+    assert _menu(dialog, 99) == {}
+
+    dialog.list.setCurrentRow(0)
+    dialog.add_note_after("mine")
+    menu = _menu(dialog, 1)
+    menu["Remove Note"]()
+    assert len(_rows(dialog)) == 4 and not dialog.edits.notes
+
+
+def test_hiding_from_the_context_menu(dialog):
+    _menu(dialog, 1)["Hide"]()
+    assert "Show" in _menu(dialog, 1)
+    assert "recorded note cannot be removed" in dialog.remove_note_btn.toolTip()
+
+
 def test_removing_a_note_selects_its_neighbour(dialog):
     dialog.list.setCurrentRow(0)
     dialog.add_note_after("temporary")

@@ -22,6 +22,8 @@ from app_config.json_io import load_json, save_json
 # keeps its own. Flags that do not move anything (syntax_highlighting) are not
 # here: they would only fragment the stored layouts for no benefit.
 _LAYOUT_FEATURES = ("terminal", "blockmesh")
+# Unreadable config files kept aside (.bad, .bad2, …) before the last is reused.
+_MAX_BAD_COPIES = 20
 
 # Redirects the config file for one process. Named like FODE_CASES_DIR, which
 # tools/capture_screenshots.py already reads for the same sort of reason.
@@ -131,6 +133,12 @@ class AppConfigManager:
         is tedious to reconstruct from memory.
         """
         spare = self._config_path.with_suffix(self._config_path.suffix + ".bad")
+        # Never over an earlier one: that is the copy most likely to hold the
+        # user's real settings, the later file being defaults gone wrong.
+        for n in range(2, _MAX_BAD_COPIES + 1):
+            if not os.path.lexists(spare):
+                break
+            spare = self._config_path.with_suffix(f"{self._config_path.suffix}.bad{n}")
         try:
             self._config_path.replace(spare)
         except OSError as e:

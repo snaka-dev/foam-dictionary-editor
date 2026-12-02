@@ -32,7 +32,10 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 
 from services import allrun as ar
-from services.solver_run import read_solver_info
+from services.installation import FORK_FOUNDATION as FORK_FOUNDATION
+from services.installation import FORK_OPENCFD as FORK_OPENCFD
+from services.run_log import LogHeader, log_names, log_state, read_log_header
+from services.solver_run import processor_dirs, read_solver_info
 
 # Where a row came from.
 SOURCE_LOG = "log"           # a log.* file's header
@@ -67,8 +70,6 @@ SCRIPT_ALLRUN = "Allrun"
 SCRIPT_PRE = "Allrun.pre"
 SCRIPT_PARALLEL = "Allrun-parallel"
 
-FORK_OPENCFD = "opencfd"
-FORK_FOUNDATION = "foundation"
 
 # Applications that create a mesh from nothing; without one ticked, the
 # Allclean must not delete constant/polyMesh.
@@ -98,28 +99,7 @@ _WRITE_FIELDS = frozenset({
 _RECONSTRUCT = frozenset({"reconstructPar", "reconstructParMesh"})
 # Steps that belong to a parallel run only: Allrun-parallel, never the serial Allrun.
 _PARALLEL_ONLY = _RECONSTRUCT | frozenset({"decomposePar"})
-# Options OpenFOAM prints in Exec that the script must not repeat.
-_DROP_FLAGS = frozenset({"-parallel"})
-_DROP_VALUED = frozenset({"-case"})
-
 _PART_RE = re.compile(r"^part\d+$")
-_HEADER_BYTES = 8 * 1024
-_MONTHS = {m: i for i, m in enumerate(
-    ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 1
-)}
-
-
-@dataclass(frozen=True)
-class LogHeader:
-    """What a log's header says about the run that wrote it."""
-
-    log: str                     # case-relative name, "log.topoSet.1"
-    app: str
-    args: tuple[str, ...]        # without -parallel and -case
-    nprocs: int
-    started: datetime | None
-
-
 @dataclass(frozen=True)
 class Proposed:
     """One row of the checklist: a line of the Allrun to be."""
@@ -149,77 +129,7 @@ class Proposal:
     solver: str = ""                            # controlDict's application
 
 
-# ── log headers ──────────────────────────────────────────────────────────────
-
-def _words(exec_line: str) -> list[str]:
-    """Exec's words. OpenFOAM joins argv with spaces and no quoting, so a
-    parenthesised value (``-fields (U p)``) is rejoined until it balances."""
-    out: list[str] = []
-    depth = 0
-    for token in exec_line.split():
-        if depth > 0:
-            out[-1] += " " + token
-        else:
-            out.append(token)
-        depth += token.count("(") - token.count(")")
-        depth = max(depth, 0)
-    return out
-
-
-def _started(date: str, time: str) -> datetime | None:
-    # "Nov 06 2026" / "10:59:14", the same in both forks (clock::date/clockTime).
-    m = re.fullmatch(r"([A-Z][a-z]{2})\s+(\d{1,2})\s+(\d{4})", date.strip())
-    t = re.fullmatch(r"(\d{1,2}):(\d{2}):(\d{2})", time.strip())
-    if not m or not t or m.group(1) not in _MONTHS:
-        return None
-    try:
-        return datetime(
-            int(m.group(3)), _MONTHS[m.group(1)], int(m.group(2)),
-            int(t.group(1)), int(t.group(2)), int(t.group(3)),
-        )
-    except ValueError:
-        return None
-
-
-def read_log_header(case_dir: str, name: str) -> LogHeader | None:
-    """The header of ``case_dir/name``; None for a log without one."""
-    try:
-        with open(os.path.join(case_dir, name), "rb") as f:
-            head = f.read(_HEADER_BYTES).decode("utf-8", "replace")
-    except OSError:
-        return None
-    fields: dict[str, str] = {}
-    for line in head.splitlines():
-        m = re.match(r"^(Exec|Date|Time|nProcs)\s*:\s?(.*)$", line)
-        if m and m.group(1) not in fields:
-            fields[m.group(1)] = m.group(2).strip()
-    words = _words(fields.get("Exec", ""))
-    if not words:
-        return None
-    args: list[str] = []
-    rest = words[1:]
-    i = 0
-    while i < len(rest):
-        word = rest[i]
-        if word in _DROP_FLAGS:
-            pass
-        elif word in _DROP_VALUED:
-            i += 1
-        else:
-            args.append(word)
-        i += 1
-    try:
-        nprocs = int(fields.get("nProcs", "1"))
-    except ValueError:
-        nprocs = 1
-    return LogHeader(
-        log=name,
-        app=os.path.basename(words[0]),
-        args=tuple(args),
-        nprocs=nprocs,
-        started=_started(fields.get("Date", ""), fields.get("Time", "")),
-    )
-
+# ── log names ──────────────────────────────────────────────────────────────────
 
 def _log_suffix(name: str, app: str) -> str:
     prefix = f"log.{app}"
@@ -228,17 +138,6 @@ def _log_suffix(name: str, app: str) -> str:
     if name.startswith(prefix + "."):
         return name[len(prefix) + 1:]
     return ""
-
-
-def _log_names(case_dir: str) -> list[str]:
-    try:
-        names = os.listdir(case_dir)
-    except OSError:
-        return []
-    return sorted(
-        n for n in names
-        if n.startswith("log.") and os.path.isfile(os.path.join(case_dir, n))
-    )
 
 
 # ── the case's dictionaries ──────────────────────────────────────────────────
@@ -266,13 +165,7 @@ def decompose_subdomains(case_dir: str) -> int | None:
 
 
 def _has_processor_dirs(case_dir: str) -> bool:
-    try:
-        return any(
-            n.startswith("processor") and os.path.isdir(os.path.join(case_dir, n))
-            for n in os.listdir(case_dir)
-        )
-    except OSError:
-        return False
+    return bool(processor_dirs(case_dir))
 
 
 def _application(case_dir: str) -> str:
@@ -346,7 +239,7 @@ def _dictionary_steps(case_dir: str, solver: str) -> list[Proposed]:
 def _from_logs(case_dir: str) -> tuple[list[tuple[LogHeader, Proposed]], list[tuple[str, str]]]:
     headers: list[LogHeader] = []
     skipped: list[tuple[str, str]] = []
-    for name in _log_names(case_dir):
+    for name in log_names(case_dir):
         header = read_log_header(case_dir, name)
         if header is None:
             skipped.append((name, SKIP_NO_HEADER))
@@ -394,8 +287,7 @@ def _from_logs(case_dir: str) -> tuple[list[tuple[LogHeader, Proposed]], list[tu
         suffix = _log_suffix(h.log, h.app)
         if _PART_RE.match(suffix):
             suffix = ""
-        probe = ar.Step(kind=ar.RUN, text="", script="", line=0, app=h.app, log=h.log)
-        state = ar.step_state(case_dir, probe)
+        state = log_state(case_dir, h.log)
         marks: list[str] = []
         checked = True
         if state == ar.FAILED:
@@ -546,8 +438,21 @@ cd "${0%/*}" || exit                                # Run from this directory
 _FOOTER = "\n#------------------------------------------------------------------------------\n"
 
 
-def _quote(word: str) -> str:
-    return word if word.startswith("$") else shlex.quote(word)
+# A variable reference a typed row may keep unquoted, so the shell expands it.
+_VARIABLE_RE = re.compile(r"\$(?:\w+|\{\w+\}|\(getApplication\))")
+
+
+def _quote(word: str, expand: bool) -> str:
+    """*word* as one shell word.
+
+    Only a row the user typed (*expand*) keeps a plain variable reference
+    unquoted. A word read from a log header is text somebody else may have
+    written, and it was already expanded when the tool ran, so it is always
+    quoted: ``$(...)`` there would run when the new Allrun does.
+    """
+    if expand and _VARIABLE_RE.fullmatch(word):
+        return word
+    return shlex.quote(word)
 
 
 def step_line(step: Proposed, decompose_n: int | None = None) -> str:
@@ -556,12 +461,15 @@ def step_line(step: Proposed, decompose_n: int | None = None) -> str:
         return step.text
     words = ["runParallel" if step.kind == ar.PARALLEL else "runApplication"]
     if step.suffix:
-        words += ["-s", step.suffix]
+        words += ["-s", shlex.quote(step.suffix)]
     if step.kind == ar.PARALLEL and step.nprocs and step.nprocs != decompose_n:
         # runParallel takes the count from system/decomposeParDict otherwise.
         words += ["-np", str(step.nprocs)]
     words.append(step.app)
-    return " ".join([*words[:-1], _quote(words[-1]), *(_quote(a) for a in step.args)])
+    expand = step.source == SOURCE_USER
+    return " ".join(
+        [*words[:-1], _quote(words[-1], expand), *(_quote(a, expand) for a in step.args)]
+    )
 
 
 def makes_mesh(steps: list[Proposed] | tuple[Proposed, ...]) -> bool:

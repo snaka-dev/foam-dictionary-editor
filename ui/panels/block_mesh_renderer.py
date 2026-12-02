@@ -15,6 +15,7 @@ import numpy as np
 import pyvista as pv
 
 from foam.block_mesh_extractor import BlockMeshData
+from foam.related_mesh import RelatedMesh
 from foam.sampling_extractor import SamplingShape
 from foam.set_fields_extractor import SetFieldsShape
 from foam.shapes import SourceShape
@@ -108,6 +109,13 @@ class LoadedSurface:
     color: str
     mesh: Any         # pyvista mesh from read_surface_mesh()
 
+# Related cases' block meshes (foam/related_mesh.py) cycle a palette of their
+# own, saturated and away from the blues and oranges the open case's blocks,
+# patches and regions use: the outline has to read as *another* mesh.
+_RELATED_MESH_COLORS: tuple[str, ...] = (
+    "magenta", "darkviolet", "saddlebrown", "deeppink", "darkslategray",
+)
+
 # All sampling shapes (probes / sample lines / sample planes) share one colour.
 _SAMPLING_COLOR = "teal"
 
@@ -145,6 +153,7 @@ class BlockMeshRenderer:
         location_points: list[tuple[list, str]] | None = None,
         set_fields_shapes: list[SetFieldsShape] | None = None,
         sampling_shapes: list[SamplingShape] | None = None,
+        related_meshes: list[RelatedMesh] | None = None,
     ) -> None:
         self._plotter.clear()
         topo_shapes = topo_shapes or []
@@ -211,6 +220,9 @@ class BlockMeshRenderer:
 
         if location_points:
             self._render_location_points(location_points, settings.label_font_size)
+
+        for related in related_meshes or []:
+            self._render_related_mesh(related, settings.label_font_size)
 
         if has_mesh:
             assert data is not None  # has_mesh implies data is not None
@@ -380,6 +392,26 @@ class BlockMeshRenderer:
             self._add_shape_mesh(
                 mesh, color, shape.label, label_font_size, clip_bounds
             )
+
+    def _render_related_mesh(self, related: RelatedMesh, label_font_size: int) -> None:
+        """Outline another case's blocks, and fill the faces of its overset patches.
+
+        Never clipped to the open case's mesh, unlike every dictionary
+        overlay: a main case drawn over a donor is larger than the donor by
+        design, and cutting it to the donor's box would draw the donor twice.
+        """
+        pts = np.array(related.vertices, dtype=float)
+        grid = _make_hex_grid(pts, related.hex_blocks)
+        color = related.color or _RELATED_MESH_COLORS[0]
+        self._plotter.add_mesh(grid, style="wireframe", line_width=3, color=color)
+        if related.overset_faces:
+            conn: list[int] = []
+            for face in related.overset_faces:
+                conn += [len(face)] + face
+            poly = pv.PolyData(pts, np.array(conn, dtype=np.int_))
+            self._plotter.add_mesh(poly, color=color, opacity=_opacity(0.15))
+        if related.label:
+            self._add_shape_label(grid.center, related.label, label_font_size)
 
     def _render_point_shape(
         self,

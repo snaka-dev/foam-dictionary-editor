@@ -506,7 +506,12 @@ def test_save_as_csv_writes_the_table_and_its_note(dialog, tmp_path, monkeypatch
     (tmp_path / "out").mkdir()
     monkeypatch.setattr("ui.dialogs.plot_results_dialog.QFileDialog.getSaveFileName", ask)
     assert {"Save as CSV…", "Copy as Table"} <= set(_actions(dialog._build_source_menu(case, PROBE)))
+    saved = []
+    dialog.file_saved.connect(lambda kind, path, settings: saved.append((kind, settings)))
     dialog.save_data_set_csv(case, PROBE)
+    # Its own kind: this is the right-click item, not the Export Data… button.
+    assert [k for k, _ in saved] == ["plot_save_data_set"]
+    assert saved[0][1]["data_set"] == PROBE and saved[0][1]["format"] == "csv"
     assert offered == [str(Path(case) / "probes_p.csv")]
     assert (tmp_path / "out/probe.csv").read_text().splitlines()[:2] == ["Time,probe0", "1,1"]
     assert "probes/0/p" in (tmp_path / "out/probe.source.txt").read_text()
@@ -563,7 +568,12 @@ def test_export_data_writes_what_is_plotted(dialog, tmp_path, monkeypatch, answe
         "ui.dialogs.plot_results_dialog.QFileDialog.getSaveFileName",
         lambda *a, **k: (str(out / "both"), ""),
     )
+    saved = []
+    dialog.file_saved.connect(lambda kind, path, settings: saved.append((kind, path, settings)))
     dialog._on_export_data()
+    # The button itself is what a lesson guide names for this kind.
+    assert [(k, p) for k, p, _ in saved] == [("plot_export_data", str(out / "both.csv"))]
+    assert saved[0][2]["format"] == "csv" and len(saved[0][2]["series"]) == 2
     rows = (out / "both.csv").read_text().splitlines()
     # Two cases: each line its own pair, headed by its legend label.
     assert rows[0] == "caseA: Time,caseA: probe0,caseB: Time,caseB: probe0"

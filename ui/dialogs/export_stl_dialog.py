@@ -32,6 +32,8 @@ from ui.widgets._checkable_list import checked_indices, set_all_check_states
 _DIALOG_WIDTH = 520
 _DIALOG_HEIGHT = 460
 _SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9_-]+")
+# Existing files named in the replace question before the rest become a count.
+_REPLACE_LIST_MAX = 10
 
 
 @dataclasses.dataclass
@@ -149,14 +151,54 @@ class ExportStlDialog(QDialog):
 
     # ── export ───────────────────────────────────────────────────────────────
 
+    def _file_names(self) -> dict[int, str]:
+        """The ``.stl`` file name each checked shape is written to, by row."""
+        names: dict[int, str] = {}
+        used: set[str] = set()
+        for i in checked_indices(self._list):
+            base = _safe_filename(self._entries[i].name)
+            name = base
+            n = 2
+            while name in used:
+                name = f"{base}_{n}"
+                n += 1
+            used.add(name)
+            names[i] = f"{name}.stl"
+        return names
+
+    def _confirm_replacing(self, out_dir: Path, names: dict[int, str]) -> bool:
+        """Ask before writing over files already in *out_dir*; True to go on."""
+        # A link at a name is never written (see _export), so it is not asked about.
+        existing = sorted({
+            n for n in names.values()
+            if (out_dir / n).exists() and not (out_dir / n).is_symlink()
+        })
+        if not existing:
+            return True
+        shown = existing[:_REPLACE_LIST_MAX]
+        if len(existing) > len(shown):
+            shown.append(tr("… and {count} more").format(count=len(existing) - len(shown)))
+        answer = QMessageBox.question(
+            self,
+            tr("Export Shapes as STL"),
+            tr("These files already exist in {dir}:\n\n{names}\n\nReplace them?").format(
+                dir=out_dir, names="\n".join(shown)
+            ),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
     def _export(self) -> None:
         out_dir = Path(self._folder_edit.text())
+        names = self._file_names()
+        if not self._confirm_replacing(out_dir, names):
+            return  # the dialog stays open: another folder can be chosen
         written: list[str] = []
         skipped: list[str] = []
         failed: list[str] = []
-        used_names: set[str] = set()
 
-        for i in checked_indices(self._list):
+        for i, file_name in names.items():
             entry = self._entries[i]
             label = entry.name or tr("(unnamed)")
             try:
@@ -168,14 +210,7 @@ class ExportStlDialog(QDialog):
                 # performant) surface extraction; pins today's future default so
                 # behaviour doesn't shift under us and silences the FutureWarning.
                 surface = mesh.extract_surface(algorithm=None).triangulate()
-                base = _safe_filename(entry.name)
-                name = base
-                n = 2
-                while name in used_names:
-                    name = f"{base}_{n}"
-                    n += 1
-                used_names.add(name)
-                target = out_dir / f"{name}.stl"
+                target = out_dir / file_name
                 if target.is_symlink():
                     # The name comes from the case's dictionaries; a link
                     # waiting at it would take the write wherever it points.
@@ -184,7 +219,7 @@ class ExportStlDialog(QDialog):
                     ))
                     continue
                 surface.save(str(target))
-                written.append(f"{name}.stl")
+                written.append(file_name)
             except Exception as e:
                 failed.append(f"{label}: {e}")
 

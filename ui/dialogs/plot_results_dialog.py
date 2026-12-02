@@ -23,6 +23,7 @@ import io
 import math
 import os
 import re
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -82,7 +83,7 @@ from services.plot_export import (
     table_csv,
     table_tsv,
 )
-from services.plot_output import refusal, write_atomically
+from services.plot_output import refusal, with_image_suffix, write_atomically
 from services.plot_render import default_font_sizes, draw, font_family
 from services.plot_script import gnuplot_data, gnuplot_script, python_script
 from services.plot_spec import (
@@ -108,12 +109,7 @@ _IMAGE_SUFFIXES = (".png", ".svg", ".pdf", ".jpg", ".jpeg", ".eps", ".tif", ".ti
 
 def writable_plot_path(path: str) -> str:
     """*path* with a suffix savefig understands: lowered, or ``.png`` added."""
-    suffix = Path(path).suffix
-    if suffix.lower() not in _IMAGE_SUFFIXES:
-        return path + ".png"
-    if suffix != suffix.lower():
-        return str(Path(path).with_suffix(suffix.lower()))
-    return path
+    return with_image_suffix(path, _IMAGE_SUFFIXES)
 
 
 def _parse_float(text: str) -> float | None:
@@ -356,6 +352,7 @@ class PlotResultsDialog(QDialog):
     ``file_saved(kind, path, settings)`` is emitted after each file the user
     saved (never for Save Settings or a clipboard copy): *kind* is
     ``plot_save_image``/``plot_export_script``/``plot_export_data``/
+    ``plot_save_data_set`` (a data set's Save as CSV…: case, data set, time)/
     ``plot_save_animation`` and *settings* describes the plot as a JSON-able
     dict. The window knows nothing about who listens (Lesson Recording).
     """
@@ -855,19 +852,12 @@ class PlotResultsDialog(QDialog):
         if got is None:
             return
         src, table, time = got
-        chosen = self._ask_path(
-            tr("Save Data as CSV"),
-            free_csv_path(case_dir, default_stem(src, time)),
-            f"{tr('CSV files')} (*.csv);;{tr('All files')} (*)",
+        destination = self._ask_csv_destination(
+            tr("Save Data as CSV"), free_csv_path(case_dir, default_stem(src, time))
         )
-        if chosen is None:
+        if destination is None:
             return
-        path = chosen if chosen.lower().endswith(".csv") else chosen + ".csv"
-        note = note_path(path)
-        if self._refuse_unsafe(path, note) or not self._confirm_corrected(chosen, path):
-            return
-        if os.path.lexists(note) and not self._confirm_note(note, os.path.exists(path)):
-            return
+        path, note = destination
         from _version import get_version
 
         text = source_note(
@@ -876,7 +866,11 @@ class PlotResultsDialog(QDialog):
         )
         # The CSV last: a failure part-way leaves no table without its note.
         if self._write(note, text) and self._write(path, table_csv(table)):
-            self._emit_saved("plot_export_data", path, "csv")
+            # Not the Export Data… button: one whole data set, whatever is ticked.
+            self.file_saved.emit("plot_save_data_set", path, {
+                "case": os.path.basename(os.path.normpath(case_dir)),
+                "data_set": key, "time": time or "", "format": "csv",
+            })
 
     def _confirm_note(self, note: str, replacing_csv: bool) -> bool:
         """Ask before replacing an existing note, unless it is ours and goes with
@@ -1365,16 +1359,13 @@ class PlotResultsDialog(QDialog):
         while os.path.lexists(default):
             default = os.path.join(base, f"{stem}_{n}.plot.json")
             n += 1
-        chosen = self._ask_path(
+        path = self._ask_destination(
             tr("Save Plot Settings"), default,
             f"{tr('Plot settings')} (*.plot.json *.json);;{tr('All files')} (*)",
+            lambda chosen: chosen if chosen.endswith(".json") else chosen + ".plot.json",
         )
-        if chosen is None:
-            return
-        path = chosen if chosen.endswith(".json") else chosen + ".plot.json"
-        if self._refuse_unsafe(path) or not self._confirm_corrected(chosen, path):
-            return
-        self._write(path, spec_to_json(self.spec()))
+        if path is not None:
+            self._write(path, spec_to_json(self.spec()))
 
     def _on_load_settings(self) -> None:
         start = self._current_case or (self._cases[0] if self._cases else "")
@@ -1690,8 +1681,7 @@ class PlotResultsDialog(QDialog):
         try:
             writer = AnimationWriter(path, fmt, spec.fps)
         except OSError as exc:
-            QMessageBox.warning(self, tr("Save Error"),
-                                tr("Could not write {path}:\n{error}").format(path=path, error=exc))
+            self._warn_not_written(path, exc)
             return None
         try:
             for i, frame in enumerate(frames):
@@ -1708,8 +1698,7 @@ class PlotResultsDialog(QDialog):
             written = writer.finish()
         except (OSError, ValueError) as exc:
             writer.abort()
-            QMessageBox.warning(self, tr("Save Error"),
-                                tr("Could not write {path}:\n{error}").format(path=path, error=exc))
+            self._warn_not_written(path, exc)
             return None
         finally:
             progress.setValue(len(frames))
@@ -1836,6 +1825,55 @@ class PlotResultsDialog(QDialog):
         path, _ = QFileDialog.getSaveFileName(self, title, default, file_filter)
         return path or None
 
+    def _ask_destination(
+        self,
+        title: str,
+        default: str,
+        file_filter: str,
+        fix: Callable[[str], str],
+        twins: Callable[[str], tuple[str, ...]] = lambda path: (),
+    ) -> str | None:
+        """Ask where to save; the path to write, or None when it is not to be.
+
+        The chain every save and export goes through, in one place: the name
+        the user gave corrected by *fix* (a suffix added), the case's own files
+        refused -- for the path and for any file written beside it, which
+        *twins* names -- and a corrected name confirmed, the dialog having
+        checked only the name it was given.
+        """
+        chosen = self._ask_path(title, default, file_filter)
+        if chosen is None:
+            return None
+        path = fix(chosen)
+        if self._refuse_unsafe(path, *twins(path)) or not self._confirm_corrected(chosen, path):
+            return None
+        return path
+
+    def _ask_csv_destination(self, title: str, default: str) -> tuple[str, str] | None:
+        """Where a CSV and its ``.source.txt`` go: (csv path, note path), or None.
+
+        The save dialog asks about the CSV; the note's name is derived from
+        it, so it is checked here: one FoDE wrote is replaced with its CSV,
+        anything else is asked about by name.
+        """
+        path = self._ask_destination(
+            title, default, f"{tr('CSV files')} (*.csv);;{tr('All files')} (*)",
+            lambda chosen: chosen if chosen.lower().endswith(".csv") else chosen + ".csv",
+            lambda path: (note_path(path),),
+        )
+        if path is None:
+            return None
+        note = note_path(path)
+        if os.path.lexists(note) and not self._confirm_note(note, os.path.exists(path)):
+            return None
+        return path, note
+
+    def _warn_not_written(self, path: str, error: Exception) -> None:
+        QMessageBox.warning(
+            self, tr("Save Error"),
+            tr("Could not write {path}:\n{error}").format(path=path, error=error),
+        )
+
     def _confirm_corrected(self, chosen: str, path: str) -> bool:
         """The dialog checked *chosen* for a clash, not the corrected *path*."""
         if path == chosen or not Path(path).exists():
@@ -1887,11 +1925,7 @@ class PlotResultsDialog(QDialog):
         try:
             write_atomically(path, data)
         except OSError as exc:
-            QMessageBox.warning(
-                self,
-                tr("Save Error"),
-                tr("Could not write {path}:\n{error}").format(path=path, error=exc),
-            )
+            self._warn_not_written(path, exc)
             return False
         return True
 
@@ -1943,16 +1977,15 @@ class PlotResultsDialog(QDialog):
 
     def _on_save_image(self) -> None:
         patterns = " ".join("*" + s for s in _IMAGE_SUFFIXES)
-        chosen = self._ask_path(
+        path = self._ask_destination(
             tr("Save Plot as Image"),
             self._default_name() + ".png",
             f"{tr('Image files - PNG, SVG, PDF, JPEG, EPS, TIFF')} ({patterns});;"
             f"{tr('All files')} (*)",
+            # Looked up at call time: a test stands another rule in for it.
+            lambda chosen: writable_plot_path(chosen),
         )
-        if chosen is None:
-            return
-        path = writable_plot_path(chosen)
-        if self._refuse_unsafe(path) or not self._confirm_corrected(chosen, path):
+        if path is None:
             return
         fmt = Path(path).suffix.lstrip(".")
         try:
@@ -1973,26 +2006,20 @@ class PlotResultsDialog(QDialog):
         return spec, resolve(spec, self._sources), stamp
 
     def _on_export_python(self) -> None:
-        chosen = self._ask_path(
+        path = self._ask_destination(
             tr("Export Python Script"),
             self._default_name() + ".py",
             f"{tr('Python scripts')} (*.py);;{tr('All files')} (*)",
+            lambda chosen: chosen if chosen.endswith(".py") else chosen + ".py",
         )
-        if chosen is None:
-            return
-        path = chosen if chosen.endswith(".py") else chosen + ".py"
-        if self._refuse_unsafe(path) or not self._confirm_corrected(chosen, path):
+        if path is None:
             return
         spec, resolved, stamp = self._resolved_for_export()
         try:
             script = python_script(spec, resolved, font_family(spec, resolved), stamp)
         except OSError as exc:
             # The reader's source is missing: a frozen build packaged without it.
-            QMessageBox.warning(
-                self,
-                tr("Save Error"),
-                tr("Could not write {path}:\n{error}").format(path=path, error=exc),
-            )
+            self._warn_not_written(path, exc)
             return
         if self._write(path, script):
             os.chmod(path, 0o755)
@@ -2031,38 +2058,31 @@ class PlotResultsDialog(QDialog):
         base = self._current_case or os.path.dirname(lines[0].source.case_dir)
         stem = Path(self._default_name()).name
         stem = "plot_data" if stem == "plot" else stem
-        chosen = self._ask_path(
-            tr("Export Plotted Data"),
-            free_csv_path(base, stem),
-            f"{tr('CSV files')} (*.csv);;{tr('All files')} (*)",
+        destination = self._ask_csv_destination(
+            tr("Export Plotted Data"), free_csv_path(base, stem)
         )
-        if chosen is None:
+        if destination is None:
             return
-        path = chosen if chosen.lower().endswith(".csv") else chosen + ".csv"
-        note = note_path(path)
-        if self._refuse_unsafe(path, note) or not self._confirm_corrected(chosen, path):
-            return
-        if os.path.lexists(note) and not self._confirm_note(note, os.path.exists(path)):
-            return
+        path, note = destination
         from _version import get_version
 
         table, shared = plotted_table(lines)
         text = plotted_note(lines, shared, os.path.basename(path), version=get_version())
-        if self._write(note, text):
-            self._write(path, table_csv(table))
+        # The CSV last: a failure part-way leaves no table without its note.
+        if self._write(note, text) and self._write(path, table_csv(table)):
+            self._emit_saved("plot_export_data", path, "csv")
 
     def _on_export_gnuplot(self) -> None:
-        chosen = self._ask_path(
+        path = self._ask_destination(
             tr("Export gnuplot Script"),
             self._default_name() + ".gp",
             f"{tr('gnuplot scripts')} (*.gp *.plt);;{tr('All files')} (*)",
+            lambda chosen: chosen if chosen.endswith((".gp", ".plt")) else chosen + ".gp",
+            lambda path: (str(Path(path).with_suffix(".dat")),),
         )
-        if chosen is None:
+        if path is None:
             return
-        path = chosen if chosen.endswith((".gp", ".plt")) else chosen + ".gp"
         data_path = str(Path(path).with_suffix(".dat"))
-        if self._refuse_unsafe(path, data_path) or not self._confirm_corrected(chosen, path):
-            return
         if Path(data_path).exists() and not self._confirm_corrected("", data_path):
             return
         spec, resolved, stamp = self._resolved_for_export()

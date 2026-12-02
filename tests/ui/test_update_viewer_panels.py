@@ -34,6 +34,8 @@ class _RecordingBlockMeshPanel:
     def update_sampling(self, path, root):
         self.calls.append(("sampling", path))
 
+    def set_related_meshes(self, meshes): ...
+
     def clear(self):
         self.calls.append(("clear", ""))
 

@@ -192,7 +192,7 @@ class TestDecomposedState:
 
 # ── check_processor_deletion: may processor* go without losing data? ─────────
 
-from services.solver_run import check_processor_deletion  # noqa: E402
+from services.processor_deletion import check_processor_deletion  # noqa: E402
 from tests.services._processor_cases import _owner, _reconstructed_case  # noqa: E402
 
 
@@ -326,7 +326,7 @@ class TestProcessorDirsOutsideTheCase:
         """Even handed a check made before the link appeared."""
         import shutil
 
-        from services.solver_run import delete_processor_data
+        from services.processor_deletion import delete_processor_data
 
         case = _reconstructed_case(tmp_path / "case")
         check = check_processor_deletion(str(case), keep_latest=keep_latest)
@@ -347,7 +347,7 @@ class TestProcessorDirsOutsideTheCase:
     def test_a_linked_time_directory_is_left(self, tmp_path):
         import shutil
 
-        from services.solver_run import delete_processor_data
+        from services.processor_deletion import delete_processor_data
 
         case = _reconstructed_case(tmp_path / "case")
         check = check_processor_deletion(str(case))
@@ -368,7 +368,7 @@ class TestKeepLatest:
     """Keep the newest processor time and constant/, delete the rest."""
 
     def test_keeps_the_latest_time_and_the_mesh(self, tmp_path):
-        from services.solver_run import delete_processor_data
+        from services.processor_deletion import delete_processor_data
 
         case = _reconstructed_case(tmp_path)
         check = check_processor_deletion(str(case), keep_latest=True)
@@ -420,7 +420,7 @@ class TestKeepLatest:
         assert (check.kept_time, check.latest_root_time) == ("1", "2")
 
     def test_nothing_to_keep_never_means_delete_everything(self, tmp_path):
-        from services.solver_run import delete_processor_data
+        from services.processor_deletion import delete_processor_data
 
         _owner(tmp_path / "processor0" / "constant" / "polyMesh", 4)
         check = check_processor_deletion(str(tmp_path), keep_latest=True)
@@ -429,7 +429,7 @@ class TestKeepLatest:
         assert (tmp_path / "processor0" / "constant" / "polyMesh" / "owner").exists()
 
     def test_whole_mode_deletes_the_directories(self, tmp_path):
-        from services.solver_run import delete_processor_data
+        from services.processor_deletion import delete_processor_data
 
         case = _reconstructed_case(tmp_path)
         assert delete_processor_data(str(case), check_processor_deletion(str(case))).failed == ()
@@ -438,7 +438,7 @@ class TestKeepLatest:
 
 class TestDeletionProgress:
     def test_targets_are_one_time_directory_at_a_time(self, tmp_path):
-        from services.solver_run import deletion_targets
+        from services.processor_deletion import deletion_targets
 
         case = _reconstructed_case(tmp_path)
 
@@ -456,7 +456,7 @@ class TestDeletionProgress:
         ]
 
     def test_progress_and_stopping_part_way(self, tmp_path):
-        from services.solver_run import delete_processor_data
+        from services.processor_deletion import delete_processor_data
 
         case = _reconstructed_case(tmp_path)
         seen = []
@@ -476,7 +476,7 @@ class TestDeletionProgress:
 # ── soundness: is the case-root copy whole, not merely present? ──────────────
 
 import services.field_integrity as _fi  # noqa: E402
-from services.solver_run import case_activity_problem, verify_compressed  # noqa: E402
+from services.processor_deletion import case_activity_problem, verify_compressed  # noqa: E402
 from tests.services._processor_cases import (  # noqa: E402
     _field_text,
     _sound_case,

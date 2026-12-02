@@ -21,7 +21,7 @@ from foam.utils import is_log_filename, is_script_text
 from foam.writer import write_node
 from schemas import schema_for_file_key
 from services import allrun
-from services.allrun_create import LogHeader, read_log_header
+from services.run_log import LogHeader, log_state, read_log_header
 
 from ._events import (
     ActionEvent,
@@ -393,9 +393,7 @@ StepState = Callable[[str, str | None], str]
 def default_step_state(case_dir: str, log_name: str | None) -> str:
     if not log_name:
         return RESULT_UNKNOWN
-    state = allrun.step_state(
-        case_dir, allrun.Step(kind=allrun.RUN, text="", script="", line=0, log=log_name)
-    )
+    state = log_state(case_dir, log_name)
     return {
         allrun.DONE: RESULT_DONE, allrun.FAILED: RESULT_FAILED,
         allrun.INCOMPLETE: RESULT_INCOMPLETE, allrun.RUNNING: RESULT_RUNNING,

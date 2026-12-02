@@ -2,7 +2,7 @@
 
 **A desktop editor for OpenFOAM cases** — open a case, see what its dictionaries describe, edit them with help on every key, and run the case without memorising commands. FoDE (pronounced "foh-dee") is free and open source, written in Python with PySide6.
 
-🎬 [Demo movies](docs/DEMO_SCRIPTS.md) (seventeen, on Vimeo) · 📖 [User Guide](USER_GUIDE.md) · 🖼️ [Screenshots](docs/SCREENSHOTS.md) · 📄 Published in [*SoftwareX*](https://doi.org/10.1016/j.softx.2026.102852) — see [Citation](#citation)
+🎬 [Demo movies](docs/DEMO_SCRIPTS.md) (eighteen, on Vimeo) · 📖 [User Guide](USER_GUIDE.md) · 🖼️ [Screenshots](docs/SCREENSHOTS.md) · 📄 Published in [*SoftwareX*](https://doi.org/10.1016/j.softx.2026.102852) — see [Citation](#citation)
 
 ![Main window — Tree and Editor tabs](docs/images/main-window-tree-editor.png)
 
@@ -90,6 +90,7 @@ Each heading links to the full description in the [User Guide](USER_GUIDE.md).
 - The list keeps itself up to date and shows whether a mesh exists, whether it is older than `blockMeshDict`, and whether the case is decomposed.
 - Create, back up, duplicate or delete files; save the case as a new one.
 - [Browse, move, rename, copy or delete cases](USER_GUIDE.md#case-navigator) from inside FoDE.
+- Set-ups made of several cases — an overset background case and its mesh cases — are [listed together, one click apart](USER_GUIDE.md#cases-that-belong-together), and duplicated as a group.
 
 **[Tree and text editing](USER_GUIDE.md#tree-and-text-workflow)**
 - A tree view and the plain text, kept in step both ways, with syntax highlighting and folding.
@@ -119,6 +120,9 @@ Each heading links to the full description in the [User Guide](USER_GUIDE.md).
 **[Finding out how others do it](USER_GUIDE.md#find-openfoam-examples)**
 - Search your installation's tutorials for a keyword and see it in use; [compare your case](USER_GUIDE.md#case-comparison) with one and adopt its values.
 
+**[Teaching](USER_GUIDE.md#lesson-recording)**
+- Record your own work on a case — the files you save, the commands you run, FoDE's own operations — tidy the steps, and write a Markdown guide for students, with or without FoDE's menus in it.
+
 **Settings**
 - [Light or dark theme](USER_GUIDE.md#appearance-and-colours), English or 日本語, UI scaling, and a window that reopens [the way you left it](USER_GUIDE.md#session-restore).
 
@@ -144,6 +148,7 @@ The `tutorials/` folder holds ready-to-open cases:
 | `tutorials/snappyMultiRegionHeater/` | `chtMultiRegionFoam` | Multi-region case for the boundary view and region file listing |
 | `tutorials/damBreak/` | `interFoam` | Two-phase flow; `setFieldsDict` and `0.orig/` |
 | `tutorials/pitzDaily/` | `simpleFoam` | The canonical RAS case; the only bundled case that is not laminar, so it is where the turbulence-model help is visible |
+| `tutorials/floatingBody/` | `overInterDyMFoam` | An overset pair (`background` + the `floatingBody` mesh case it merges in): switching between related cases, duplicating a group |
 | `tutorials/oneBlocks/` | `icoFoam` | 3-D single-block; `blockMeshDict` editing and 3-D mesh viewer |
 | `tutorials/oneBlocks-vars/` | `icoFoam` | As `oneBlocks` with variable substitution and compact face notation |
 | `tutorials/nineBlocks/` | `icoFoam` | 3×3 multi-block; regex boundary patches |
@@ -151,7 +156,7 @@ The `tutorials/` folder holds ready-to-open cases:
 | `tutorials/topoSetShapes/` | `icoFoam` | Every `topoSetDict` geometry source the 3-D viewer can overlay, in one 3×3×3 block |
 | `tutorials/samplingShapes/` | `icoFoam` | The same for the sampling overlay: probe points, lines, a point cloud and both plane spellings |
 
-The `cavity/` cases, `snappyMultiRegionHeater`, `damBreak`, and `pitzDaily` are from the OpenFOAM v2512 standard tutorial set. The `oneBlocks*` and `nineBlocks*` cases are custom `blockMeshDict` cases derived from cavity for FoDE testing.
+The `cavity/` cases, `snappyMultiRegionHeater`, `damBreak`, `pitzDaily`, and `floatingBody` are from the OpenFOAM v2512 standard tutorial set. The `oneBlocks*` and `nineBlocks*` cases are custom `blockMeshDict` cases derived from cavity for FoDE testing.
 
 **License:** these case files are licensed under the **GPL-3.0** (not the AGPL-3.0 that covers FoDE source code). See `tutorials/README.md` for full provenance and license details.
 
@@ -159,7 +164,7 @@ The `cavity/` cases, `snappyMultiRegionHeater`, `damBreak`, and `pitzDaily` are 
 
 - [User Guide](USER_GUIDE.md) — every panel, menu and workflow.
 - [Screenshots](docs/SCREENSHOTS.md) — annotated pictures of the app.
-- [Demo movies](docs/DEMO_SCRIPTS.md) — seventeen short walkthroughs on Vimeo, with their shot-by-shot scripts. Start with [Edit, see, run](https://vimeo.com/1218332419?texttrack=en) (~94 s), or watch [the whole workflow](https://vimeo.com/1217899060?texttrack=en) (~3 min 41 s).
+- [Demo movies](docs/DEMO_SCRIPTS.md) — eighteen short walkthroughs on Vimeo, with their shot-by-shot scripts. Start with [Edit, see, run](https://vimeo.com/1218332419?texttrack=en) (~94 s), or watch [the whole workflow](https://vimeo.com/1217899060?texttrack=en) (~3 min 41 s).
 - [Release notes](RELEASE_NOTES.md) — what changed in each version.
 - [Developer guide](DEVELOPER.md) — project structure, development setup and tests.
 

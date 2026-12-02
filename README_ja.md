@@ -2,7 +2,7 @@
 
 **OpenFOAM のケースを扱うデスクトップエディタです。** ケースを開くと辞書の内容が目に見え、すべてのキーに説明が付いた状態で編集でき、コマンドを覚えていなくてもケースを実行できます。FoDE（読み方: "フォーディー"）は Python と PySide6 で書かれた、無料のオープンソースソフトウェアです。
 
-🎬 [デモ動画](docs/DEMO_SCRIPTS_ja.md)（17 本、Vimeo）· 📖 [ユーザーガイド](USER_GUIDE_ja.md) · 🖼️ [スクリーンショット](docs/SCREENSHOTS_ja.md) · 📄 [*SoftwareX*](https://doi.org/10.1016/j.softx.2026.102852) に掲載 — 「[引用](#引用)」を参照
+🎬 [デモ動画](docs/DEMO_SCRIPTS_ja.md)（18 本、Vimeo）· 📖 [ユーザーガイド](USER_GUIDE_ja.md) · 🖼️ [スクリーンショット](docs/SCREENSHOTS_ja.md) · 📄 [*SoftwareX*](https://doi.org/10.1016/j.softx.2026.102852) に掲載 — 「[引用](#引用)」を参照
 
 ![メインウィンドウ — Tree と Editor タブ](docs/images/main-window-tree-editor.png)
 
@@ -90,6 +90,7 @@ FoDE に同梱の `tutorials/damBreak` を使います。
 - 一覧は自動で最新の状態に保たれ、メッシュがあるか、`blockMeshDict` より古くないか、ケースが分割されているかを示します。
 - ファイルの作成・バックアップ・複製・削除、ケースを新しいケースとして保存。
 - FoDE の中から[ケースを探し、移動・名前変更・コピー・削除](USER_GUIDE_ja.md#ケースナビゲーター)できます。
+- 複数のケースからなる設定（重合格子の背景ケースとメッシュ用ケース）は[並んで表示され、ワンクリックで行き来](USER_GUIDE_ja.md#組になっているケース)でき、グループごと複製できます。
 
 **[ツリーとテキストの編集](USER_GUIDE_ja.md#ツリーとテキストの編集フロー)**
 - ツリー表示とプレーンテキストを双方向に同期し、シンタックスハイライトと折りたたみ付き。
@@ -119,6 +120,9 @@ FoDE に同梱の `tutorials/damBreak` を使います。
 **[他の人の書き方を知る](USER_GUIDE_ja.md#find-openfoam-examples)**
 - インストールのチュートリアルからキーワードを検索して使用例を見られます。そのケースと[自分のケースを比較](USER_GUIDE_ja.md#ケース比較)し、値を取り込むこともできます。
 
+**[授業で使う](USER_GUIDE_ja.md#lesson-recording)**
+- ケースに対する自分の作業（保存したファイル、実行したコマンド、FoDE 自身の操作）を記録し、ステップを整えて、受講者向けの Markdown の手順書を書き出せます。FoDE のメニューを使う版と使わない版を選べます。
+
 **設定**
 - [ライト/ダークのテーマ](USER_GUIDE_ja.md#外観と配色)、English または日本語、UI の拡大縮小、そして前回[閉じたときの状態](USER_GUIDE_ja.md#セッションの復元)で開くウィンドウ。
 
@@ -144,6 +148,7 @@ python3 main.py --variant no-terminal-blockmesh   # ターミナルなし、3D �
 | `tutorials/snappyMultiRegionHeater/` | `chtMultiRegionFoam` | 境界条件ビューとリージョンファイル一覧のマルチリージョンケース |
 | `tutorials/damBreak/` | `interFoam` | 二相流・`setFieldsDict` と `0.orig/` |
 | `tutorials/pitzDaily/` | `simpleFoam` | RAS の定番ケース。同梱ケースで唯一の乱流ケースであり、乱流モデルのヘルプを実際に確認できる場所 |
+| `tutorials/floatingBody/` | `overInterDyMFoam` | 重合格子の 2 ケース組（`background` と、それが取り込むメッシュ用ケース `floatingBody`）。関連ケースの切り替えとグループの複製 |
 | `tutorials/oneBlocks/` | `icoFoam` | 3-D 単一ブロック・`blockMeshDict` 編集と 3-D メッシュビューア |
 | `tutorials/oneBlocks-vars/` | `icoFoam` | `oneBlocks` の変数置換・コンパクト面記法バリアント |
 | `tutorials/nineBlocks/` | `icoFoam` | 3×3 マルチブロック・正規表現パッチ |
@@ -151,7 +156,7 @@ python3 main.py --variant no-terminal-blockmesh   # ターミナルなし、3D �
 | `tutorials/topoSetShapes/` | `icoFoam` | 3D ビューアがオーバーレイできる `topoSetDict` のジオメトリソースを、1 つの 3×3×3 ブロックに網羅 |
 | `tutorials/samplingShapes/` | `icoFoam` | 同じことをサンプリングオーバーレイについて行ったケース: プローブ点・線・点群・平面の 2 通りの記法 |
 
-`cavity/` 各ケース・`snappyMultiRegionHeater`・`damBreak`・`pitzDaily` は OpenFOAM v2512 標準チュートリアルセットから取得しています。`oneBlocks*` および `nineBlocks*` は FoDE テスト用に cavity をベースにしたカスタム `blockMeshDict` ケースです。
+`cavity/` 各ケース・`snappyMultiRegionHeater`・`damBreak`・`pitzDaily`・`floatingBody` は OpenFOAM v2512 標準チュートリアルセットから取得しています。`oneBlocks*` および `nineBlocks*` は FoDE テスト用に cavity をベースにしたカスタム `blockMeshDict` ケースです。
 
 **ライセンス:** これらのケースファイルは **GPL-3.0** でライセンスされています（FoDE ソースコードの AGPL-3.0 とは別です）。詳細は `tutorials/README.md` を参照してください。
 
@@ -159,7 +164,7 @@ python3 main.py --variant no-terminal-blockmesh   # ターミナルなし、3D �
 
 - [ユーザーガイド](USER_GUIDE_ja.md) — すべてのパネル・メニュー・操作手順。
 - [スクリーンショット](docs/SCREENSHOTS_ja.md) — 注釈付きの画面写真。
-- [デモ動画](docs/DEMO_SCRIPTS_ja.md) — Vimeo の短い紹介動画 17 本と、ショットごとの台本。まずは [編集し、見て、実行する](https://vimeo.com/1218332419?texttrack=ja)（約 94 秒）から。[ワークフロー全体](https://vimeo.com/1217899060?texttrack=ja)（約 3 分 41 秒）もあります。
+- [デモ動画](docs/DEMO_SCRIPTS_ja.md) — Vimeo の短い紹介動画 18 本と、ショットごとの台本。まずは [編集し、見て、実行する](https://vimeo.com/1218332419?texttrack=ja)（約 94 秒）から。[ワークフロー全体](https://vimeo.com/1217899060?texttrack=ja)（約 3 分 41 秒）もあります。
 - [リリースノート](RELEASE_NOTES_ja.md) — バージョンごとの変更点。
 - [開発者ガイド](DEVELOPER_ja.md) — プロジェクト構成、開発環境、テスト。
 

@@ -7,7 +7,16 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QDialog, QMessageBox
 
-from foam.boundary_patch import find_rename_targets, parse_patch_content, patch_inner_text
+from foam.boundary_patch import (
+    append_new_patch,
+    find_boundary_field,
+    find_patch,
+    find_rename_targets,
+    parse_patch_content,
+    patch_inner_text,
+    remove_patch,
+    set_patch_children,
+)
 from foam.nodes import FoamNode
 from i18n import tr
 from model.boundary_model import extract_boundary
@@ -15,34 +24,6 @@ from services.case_loader import FIELD_DIRS
 from ui.dialogs.boundary_edit_dialog import BoundaryEditDialog
 from ui.dialogs.rename_boundary_dialog import RenameBoundaryDialog
 from ui.layout_constants import STATUS_NORMAL, STATUS_SHORT, STATUS_WARNING
-
-
-def _find_boundary_field(root: FoamNode) -> FoamNode | None:
-    """Return root's 'boundaryField' dictionary child, or None."""
-    return next(
-        (n for n in root.children if n.name == "boundaryField" and n.node_type == "dictionary"),
-        None,
-    )
-
-
-def _append_new_patch(boundary_field: FoamNode, patch_name: str) -> FoamNode:
-    """Append an empty, modified patch dictionary to boundary_field."""
-    patch = FoamNode(name=patch_name, node_type="dictionary", modified=True)
-    patch.leading_trivia = ["\n"]
-    patch.parent = boundary_field
-    boundary_field.children.append(patch)
-    boundary_field.modified = True
-    return patch
-
-
-def _set_patch_children(patch: FoamNode, children: list[FoamNode]) -> None:
-    """Replace patch's children, reparent them, and force regeneration."""
-    patch.children = children
-    for child in children:
-        child.parent = patch
-    patch.modified = True
-    patch.raw_text = ""
-
 
 if TYPE_CHECKING:
     from ui.mixins._protocol import MainWindowProtocol as _Base
@@ -147,7 +128,7 @@ class _BoundaryOpsMixin(_Base):
                 )
                 return
             self._checkpoint_for_undo([path])
-            _set_patch_children(live_patch, new_children)
+            set_patch_children(live_patch, new_children)
 
         self._apply_boundary_root_change(path, root)
         self.statusBar().showMessage(
@@ -179,7 +160,7 @@ class _BoundaryOpsMixin(_Base):
             )
             return
 
-        boundary_field = _find_boundary_field(root)
+        boundary_field = find_boundary_field(root)
         if boundary_field is None:
             QMessageBox.warning(
                 self, tr("Error"), tr("No boundaryField found in {field}.").format(field=field_name)
@@ -187,8 +168,8 @@ class _BoundaryOpsMixin(_Base):
             return
 
         self._checkpoint_for_undo([path])
-        new_patch = _append_new_patch(boundary_field, patch_name)
-        _set_patch_children(new_patch, new_children)
+        new_patch = append_new_patch(boundary_field, patch_name)
+        set_patch_children(new_patch, new_children)
 
         self._apply_boundary_root_change(path, root)
         self.statusBar().showMessage(
@@ -212,18 +193,18 @@ class _BoundaryOpsMixin(_Base):
 
         live_patch = extract_boundary(root).get(patch_name)
         if live_patch is None:
-            boundary_field = _find_boundary_field(root)
+            boundary_field = find_boundary_field(root)
             if boundary_field is None:
                 QMessageBox.warning(
                     self, tr("Paste Error"), tr("No boundaryField in {file}.").format(file=Path(path).name)
                 )
                 return
             self._checkpoint_for_undo([path])
-            live_patch = _append_new_patch(boundary_field, patch_name)
+            live_patch = append_new_patch(boundary_field, patch_name)
         else:
             self._checkpoint_for_undo([path])
 
-        _set_patch_children(live_patch, new_children)
+        set_patch_children(live_patch, new_children)
 
         self._apply_boundary_root_change(path, root)
         self.statusBar().showMessage(
@@ -237,16 +218,11 @@ class _BoundaryOpsMixin(_Base):
         root = self.state.parsed_roots.get(path)
         if root is None:
             return
-        boundary_field = _find_boundary_field(root)
-        if boundary_field is None:
-            return
-        patch_node = next((c for c in boundary_field.children if c.name == patch_name), None)
-        if patch_node is None:
+        if find_patch(root, patch_name) is None:
             return
 
         self._checkpoint_for_undo([path])
-        boundary_field.children.remove(patch_node)
-        boundary_field.modified = True
+        remove_patch(root, patch_name)
 
         self._apply_boundary_root_change(path, root)
         self.boundary_panel.refresh()
@@ -268,9 +244,25 @@ class _BoundaryOpsMixin(_Base):
 
         found = find_rename_targets(old_name, roots)
         targets = {p: nodes for p, nodes in found.items() if not self._is_read_only(p)}
-        left = [p for p in found if p not in targets]
+        # A binary file's patches cannot be relied on to parse at all (its raw
+        # bytes can swallow the boundaryField), so every binary file loaded
+        # counts as left behind, found or not.
+        left = sorted(
+            {p for p in found if p not in targets}
+            | {p for p in roots if p in self.state.binary_files}
+        )
+        left_note = ""
+        if left:
+            left_note = tr(
+                "Not renamed, because they are read-only: {files}. A binary "
+                "field file cannot be rewritten as text; convert the case to "
+                "ASCII first (writeFormat ascii, then foamFormatConvert), or "
+                "the patch keeps its old name there."
+            ).format(files=", ".join(sorted(Path(p).name for p in left)))
 
-        dlg = RenameBoundaryDialog(old_name, targets, self.state.current_case_dir or "", self)
+        dlg = RenameBoundaryDialog(
+            old_name, targets, self.state.current_case_dir or "", self, left_note=left_note
+        )
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
 
@@ -316,8 +308,10 @@ class _BoundaryOpsMixin(_Base):
     def _apply_boundary_root_change(self, path: str, root: FoamNode) -> None:
         text = self._write_root_to_buffer(path, root)
         if path == self.state.current_file:
+            self._warn_if_text_replaced()
             self.editor_panel.set_text(text)
             self._load_tree(root)
+            self._locate_tree_entries(text)
         self.boundary_panel.update_field(path, root)
 
     def _on_patch_delete_all_requested(self, patch_name: str) -> None:
@@ -346,15 +340,8 @@ class _BoundaryOpsMixin(_Base):
         self._checkpoint_for_undo(sorted(affected))
         for path in affected:
             root = self.state.parsed_roots[path]
-            boundary_field = _find_boundary_field(root)
-            if boundary_field is None:
-                continue
-            patch_node = next((c for c in boundary_field.children if c.name == patch_name), None)
-            if patch_node is None:
-                continue
-            boundary_field.children.remove(patch_node)
-            boundary_field.modified = True
-            self._apply_boundary_root_change(path, root)
+            if remove_patch(root, patch_name):
+                self._apply_boundary_root_change(path, root)
 
         self.boundary_panel.refresh()
         self.statusBar().showMessage(
@@ -368,7 +355,7 @@ class _BoundaryOpsMixin(_Base):
         targets = [
             path for path, root in self.state.parsed_roots.items()
             if patch_name not in extract_boundary(root)
-            and _find_boundary_field(root) is not None
+            and find_boundary_field(root) is not None
             and not self._is_read_only(path)
         ]
         if not targets:
@@ -388,11 +375,11 @@ class _BoundaryOpsMixin(_Base):
         added: list[str] = []
         for path in targets:
             root = self.state.parsed_roots[path]
-            boundary_field = _find_boundary_field(root)
+            boundary_field = find_boundary_field(root)
             if boundary_field is None:
                 continue
 
-            _append_new_patch(boundary_field, patch_name)
+            append_new_patch(boundary_field, patch_name)
             self._apply_boundary_root_change(path, root)
             added.append(path)
 

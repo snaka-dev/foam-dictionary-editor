@@ -28,16 +28,18 @@ import shlex
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+# The states of a log are run_log's; a step's are these plus RUNNING below.
+from services.run_log import DONE as DONE
+from services.run_log import FAILED as FAILED
+from services.run_log import INCOMPLETE as INCOMPLETE
+from services.run_log import NOT_RUN as NOT_RUN
+from services.run_log import log_state
 from services.solver_run import read_solver_info
 
 RUN = "run"
 PARALLEL = "parallel"
 OTHER = "other"
 
-NOT_RUN = "not_run"
-DONE = "done"
-FAILED = "failed"
-INCOMPLETE = "incomplete"   # a log without "End" or an error: stopped (or, unwatched, running)
 RUNNING = "running"         # INCOMPLETE, and a process is still writing the log
 
 # Notes about the script as a whole.
@@ -375,41 +377,176 @@ def read_allrun(
     names = available_scripts(case_dir)
     if not names:
         return None
-    name = script if script in names else names[0]
+    return _read_script(case_dir, script if script in names else names[0], read_text)
+
+
+def _case_context(case_dir: str, read_text: ReadText | None) -> _Ctx:
     control = _read(os.path.join(case_dir, "system", "controlDict"), read_text)
     application = read_solver_info(control).application if control else None
-    ctx = _Ctx(case_dir, read_text, application)
+    return _Ctx(case_dir, read_text, application)
+
+
+def _read_script(case_dir: str, name: str, read_text: ReadText | None) -> AllrunPlan:
+    """Any script of the case as steps -- ``Allrun.pre`` as well as ``Allrun``."""
+    ctx = _case_context(case_dir, read_text)
     _walk(name, ctx, 0)
     return AllrunPlan(name, tuple(ctx.steps), frozenset(ctx.notes))
 
 
+# ── a folder's script that runs several cases ────────────────────────────────
+
+@dataclass(frozen=True)
+class GroupRow:
+    """One step of a group script: *step* as run in *case_dir*.
+
+    ``case_dir`` is '' for a command the script runs in the folder itself.
+    """
+
+    case_dir: str
+    step: Step
+
+    @property
+    def case(self) -> str:
+        return os.path.basename(self.case_dir)
+
+
+@dataclass(frozen=True)
+class GroupPlan:
+    """The steps a folder's Allrun runs across the cases in it, in its order."""
+
+    root: str
+    script: str
+    rows: tuple[GroupRow, ...] = ()
+    notes: frozenset[str] = frozenset()
+
+    @property
+    def cases(self) -> tuple[str, ...]:
+        """The case directories with a step, in the order first reached."""
+        seen: list[str] = []
+        for row in self.rows:
+            if row.case_dir and row.case_dir not in seen:
+                seen.append(row.case_dir)
+        return tuple(seen)
+
+
+def _literal(word: str) -> bool:
+    return "$" not in word and "`" not in word
+
+
+def _walk_group(
+    script: str, root: str, rows: list[GroupRow], notes: set[str], depth: int
+) -> None:
+    """Add what *root*'s *script* runs, case by case, to *rows*.
+
+    A case's own script is read as Allrun Steps reads it for that case; a
+    ``runApplication`` after ``cd case`` is a step of that case. What is
+    spelled with a variable (``for c in a b; do ( cd $c && … ); done``) is
+    not followed and leaves NOTE_SUBDIRECTORY, like any other place the
+    steps cannot be read from.
+    """
+    text = _read(os.path.join(root, script), None)
+    if text is None:
+        return
+    # The directory later lines run in (None: one a variable names), and what
+    # it was before each open multi-line `(`.
+    base: str | None = root
+    saved: list[str | None] = []
+    contexts: dict[str, _Ctx] = {}
+    for number, line in _logical_lines(text):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if stripped == "(":
+            saved.append(base)
+            continue
+        if stripped.startswith(")") and saved:
+            base = saved.pop()
+            continue
+        subshell = stripped.startswith("(")
+        if subshell:
+            stripped = stripped[1:]
+            if stripped.rstrip().endswith(")") and stripped.count(")") > stripped.count("("):
+                stripped = stripped.rstrip()[:-1]
+        here = base
+        for command in _commands(stripped):
+            words = _words(command)
+            if not words:
+                continue
+            first = words[0]
+            if first in _CONTROL_WORDS or first in ("{", "}"):
+                notes.add(NOTE_BRANCHES)
+                continue
+            if first == "cd":
+                target = words[1] if len(words) > 1 else ""
+                if target.startswith("${0") or target in ("", "."):
+                    continue  # the script's own directory
+                if here is None or not _literal(target):
+                    here = None
+                    notes.add(NOTE_SUBDIRECTORY)
+                else:
+                    here = os.path.normpath(os.path.join(here, target))
+                continue
+            if first in (".", "source", "set", "exit", "return", "true", ":") \
+                    or first in _PLUMBING or _ASSIGN_RE.match(first) or _FUNC_RE.match(command):
+                continue
+            if here is None:
+                continue
+            in_case = here != root and os.path.isdir(os.path.join(here, "system"))
+            followed = _FOLLOWED_RE.match(first)
+            if followed and os.path.isfile(os.path.join(here, followed.group(1))):
+                name = followed.group(1)
+                if in_case:
+                    plan = _read_script(here, name, None)
+                    rows.extend(GroupRow(here, step) for step in plan.steps)
+                    notes.update(plan.notes - {NOTE_SUBDIRECTORY})
+                elif here == root and name != script and depth < _MAX_DEPTH:
+                    _walk_group(name, root, rows, notes, depth + 1)
+                else:
+                    notes.add(NOTE_SUBDIRECTORY)
+                continue
+            if first in ("runApplication", "runParallel") and in_case:
+                ctx = contexts.setdefault(here, _case_context(here, None))
+                parsed = _parse_call(words, ctx)
+                if parsed is not None:
+                    app, log, always = parsed
+                    if not app:
+                        notes.add(NOTE_UNRESOLVED_APP)
+                    rows.append(GroupRow(here, Step(
+                        RUN if first == "runApplication" else PARALLEL, command, script,
+                        number, app, log, always, False, tuple(words),
+                    )))
+                continue
+            rows.append(GroupRow(
+                here if in_case else "", Step(OTHER, command, script, number, words=tuple(words)),
+            ))
+        if not subshell:
+            base = here
+
+
+def read_group_allrun(root: str, script: str | None = None) -> GroupPlan | None:
+    """The folder *root*'s Allrun as the steps it runs in each case; None when
+    it has no such script or the script reaches no case.
+
+    Read from disk only: the scripts are other cases' and the folder's, and
+    none of them is open in the editor.
+    """
+    names = available_scripts(root)
+    if not names:
+        return None
+    name = script if script in names else names[0]
+    rows: list[GroupRow] = []
+    notes: set[str] = set()
+    _walk_group(name, root, rows, notes, 0)
+    if not any(row.case_dir for row in rows):
+        return None
+    return GroupPlan(root, name, tuple(rows), frozenset(notes))
+
+
 # ── state from the log ───────────────────────────────────────────────────────
-
-# Read from the end only: a solver log can be large, and "End" or the error
-# that stopped it is in its last lines.
-_TAIL_BYTES = 16 * 1024
-_FATAL_RE = re.compile(r"FOAM FATAL (?:IO )?ERROR|Foam::sigFpe::sigHandler|Foam::sigSegv")
-_END_RE = re.compile(r"^(?:\[\d+\]\s*)?End\s*$", re.M)
-
 
 def step_state(case_dir: str, step: Step) -> str:
     """``NOT_RUN``, ``DONE``, ``FAILED`` or ``INCOMPLETE`` for a RUN/PARALLEL step."""
-    if not step.log:
-        return NOT_RUN
-    path = os.path.join(case_dir, step.log)
-    try:
-        size = os.path.getsize(path)
-        with open(path, "rb") as f:
-            if size > _TAIL_BYTES:
-                f.seek(size - _TAIL_BYTES)
-            tail = f.read().decode("utf-8", "replace")
-    except OSError:
-        return NOT_RUN
-    if _FATAL_RE.search(tail):
-        return FAILED
-    if _END_RE.search(tail):
-        return DONE
-    return INCOMPLETE
+    return log_state(case_dir, step.log)
 
 
 # ── commands to send ─────────────────────────────────────────────────────────
@@ -484,13 +621,42 @@ def step_states(
     (``process_tree.files_written_in``); an INCOMPLETE step whose log is
     among them is RUNNING. None: the writers cannot be seen.
     """
+    return _statuses(
+        [(case_dir, step) for step in plan.steps], lambda _case: writing,
+    )
+
+
+def group_states(
+    plan: GroupPlan, writing_in: Callable[[str], set[str] | None] | None = None
+) -> list[StepStatus]:
+    """``step_states`` for a group: every row's status, each from its own
+    case's log, and the same two suspicions *across* cases.
+
+    That is what a group view is for: a donor's blockMesh re-run after the
+    main case's mergeMeshes leaves the merged mesh outdated, and neither
+    case's own steps show it. ``writing_in(case_dir)`` is
+    ``process_tree.files_written_in`` (None: the writers cannot be seen).
+    """
+    return _statuses(
+        [(row.case_dir, row.step) for row in plan.rows],
+        writing_in if writing_in is not None else (lambda _case: None),
+    )
+
+
+def _statuses(
+    items: list[tuple[str, Step]], writing_in: Callable[[str], set[str] | None]
+) -> list[StepStatus]:
     out: list[StepStatus] = []
     broken = False
     newest_before = 0.0
-    for step in plan.steps:
+    writers: dict[str, set[str] | None] = {}
+    for case_dir, step in items:
         if step.kind == OTHER:
             out.append(StepStatus(""))
             continue
+        if case_dir not in writers:
+            writers[case_dir] = writing_in(case_dir)
+        writing = writers[case_dir]
         state = step_state(case_dir, step)
         if state == INCOMPLETE and writing is not None and step.log in writing:
             state = RUNNING

@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 from _version import get_version
 from i18n import tr
 from ui.fonts import heading_font, small_font
-from ui.label_fit import fit_wrapped_labels
+from ui.label_fit import fit_dialog_once
 from ui.theme import colors
 
 _APP_NAME = "Foam Dictionary Editor (FoDE)"
@@ -133,24 +133,8 @@ class AboutDialog(QDialog):
         bottom.addWidget(close_btn)
         layout.addLayout(bottom)
 
-        self._labels_fitted = False
 
     def showEvent(self, event):
-        """Give the wrapped labels their real heights, once.
-
-        Only after the first layout pass does a label know its width, which is
-        what its height depends on — see ui/label_fit.py. Once, because the
-        dialog is resizable in height and re-fitting on every show would undo
-        whatever size the user had left it at.
-        """
+        """Give the wrapped labels their real heights, once (ui/label_fit.py)."""
         super().showEvent(event)
-        if not self._labels_fitted:
-            self._labels_fitted = True
-            fit_wrapped_labels(self)
-            # activate() first: the new minimum heights have to travel back up
-            # through the layout before the dialog's own size hint reflects
-            # them. Then resize() rather than adjustSize(), because the latter
-            # clamps a window to two thirds of the screen height — which on a
-            # small display is exactly where the text would be cut off again.
-            self.layout().activate()
-            self.resize(self.width(), self.sizeHint().height())
+        fit_dialog_once(self)
