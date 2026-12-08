@@ -84,7 +84,6 @@ nav:
       - OpenFOAM Versions: docs/OPENFOAM_VERSIONS.md
       - Developer Guide: DEVELOPER.md
       - Schema Candidates: docs/SCHEMA_CANDIDATES.md
-      - foamlore Schema Spec: docs/foamlore-schema-spec.md
       - Third-Party Notices: THIRD-PARTY.md
   - 日本語:
       - ホーム: README_ja.md
@@ -95,4 +94,3 @@ nav:
       - OpenFOAM のバージョン: docs/OPENFOAM_VERSIONS_ja.md
       - 開発者ガイド: DEVELOPER_ja.md
       - スキーマ候補: docs/SCHEMA_CANDIDATES_ja.md
-      - foamlore スキーマ仕様: docs/foamlore-schema-spec_ja.md
