@@ -1,0 +1,98 @@
+# Documentation site, published to GitHub Pages by .github/workflows/pages.yml.
+# The pages are the Markdown manuals already in the repository; tools/site_hooks.py
+# stages them into docs_dir at build time. Local preview:
+#   pip install -r requirements-docs.txt && mkdocs serve
+site_name: FoDE — Foam Dictionary Editor
+site_url: https://snaka-dev.github.io/foam-dictionary-editor/
+repo_url: https://github.com/snaka-dev/foam-dictionary-editor
+repo_name: snaka-dev/foam-dictionary-editor
+edit_uri: blob/main/
+copyright: Copyright (C) 2025-2026 Shinji NAKAGAWA — AGPL-3.0-or-later
+
+docs_dir: .site-src
+site_dir: site
+hooks:
+  - tools/site_hooks.py
+watch:
+  - README.md
+  - README_ja.md
+  - USER_GUIDE.md
+  - USER_GUIDE_ja.md
+  - DEVELOPER.md
+  - DEVELOPER_ja.md
+  - RELEASE_NOTES.md
+  - RELEASE_NOTES_ja.md
+  - docs
+
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - toc.follow
+    - search.highlight
+    - content.code.copy
+    - content.action.view
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+plugins:
+  - search:
+      lang: [en, ja]
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - footnotes
+  - pymdownx.superfences
+  - pymdownx.highlight
+  - pymdownx.details
+  # Link bare URLs (e.g. the Vimeo column in docs/DEMO_SCRIPTS.md) as GitHub does.
+  - pymdownx.magiclink
+  - toc:
+      permalink: true
+      # GitHub-style anchors, Japanese headings included, so the
+      # #fragment links written for GitHub keep working here.
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+
+validation:
+  links:
+    anchors: warn
+
+nav:
+  - English:
+      - Home: README.md
+      - User Guide: USER_GUIDE.md
+      - Release Notes: RELEASE_NOTES.md
+      - Screenshots: docs/SCREENSHOTS.md
+      - Demo Movies: docs/DEMO_SCRIPTS.md
+      - OpenFOAM Versions: docs/OPENFOAM_VERSIONS.md
+      - Developer Guide: DEVELOPER.md
+      - Schema Candidates: docs/SCHEMA_CANDIDATES.md
+      - foamlore Schema Spec: docs/foamlore-schema-spec.md
+      - Third-Party Notices: THIRD-PARTY.md
+  - 日本語:
+      - ホーム: README_ja.md
+      - ユーザーガイド: USER_GUIDE_ja.md
+      - リリースノート: RELEASE_NOTES_ja.md
+      - スクリーンショット: docs/SCREENSHOTS_ja.md
+      - デモ動画: docs/DEMO_SCRIPTS_ja.md
+      - OpenFOAM のバージョン: docs/OPENFOAM_VERSIONS_ja.md
+      - 開発者ガイド: DEVELOPER_ja.md
+      - スキーマ候補: docs/SCHEMA_CANDIDATES_ja.md
+      - foamlore スキーマ仕様: docs/foamlore-schema-spec_ja.md

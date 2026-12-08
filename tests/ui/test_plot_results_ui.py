@@ -16,7 +16,7 @@ pytest.importorskip("matplotlib")
 
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtGui import QGuiApplication  # noqa: E402
-from PySide6.QtWidgets import QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QDialog, QMessageBox  # noqa: E402
 
 from services.plot_spec import spec_from_json  # noqa: E402
 from ui.dialogs.plot_results_dialog import PlotResultsDialog, writable_plot_path  # noqa: E402
@@ -609,6 +609,60 @@ def test_line_settings_change_one_line(dialog):
     assert line.get_color() == "#2ca02c" and line.get_linestyle() == "None"
     assert line.get_marker() == "o"  # markers only: one is supplied
     assert line.get_linewidth() == 3.0
+
+
+def test_line_settings_transform_normalises_a_line(dialog, tmp_path, monkeypatch,
+                                                  answer_message_box):
+    case = dialog.cases[0]
+    dialog.tick(case, PROBE, "probe0")
+    dialog.replot()
+    line_dialog = dialog.line_settings_dialog(case, PROBE, "probe0")
+    ok = line_dialog.buttons.button(line_dialog.buttons.StandardButton.Ok)
+    try:
+        line_dialog.scale_edit.setText("0")  # a line divided by 0 is no line
+        assert not ok.isEnabled() and not line_dialog.transform_error.isHidden()
+        line_dialog.scale_edit.setText("2^2")
+        line_dialog.shift_edit.setText("1")
+        line_dialog.x_shift_edit.setText("1")
+        assert ok.isEnabled() and line_dialog.transform_error.isHidden()
+        line_dialog.apply_to(dialog._find_series(case, PROBE, "probe0"))
+    finally:
+        line_dialog.deleteLater()
+    line = _lines(dialog)[0]
+    assert list(line.get_xdata()) == [0, 1, 2]
+    assert list(line.get_ydata()) == [0, 0.25, 0.5]
+    assert dialog.figure.axes[0].get_ylabel() == "(probe0 - 1) / (2^2)"
+
+    # Exported as plotted, the transform named in the headings and the note.
+    out = tmp_path / "out"
+    out.mkdir()
+    monkeypatch.setattr(
+        "ui.dialogs.plot_results_dialog.QFileDialog.getSaveFileName",
+        lambda *a, **k: (str(out / "norm"), ""),
+    )
+    dialog._on_export_data()
+    rows = (out / "norm.csv").read_text().splitlines()
+    assert rows[:3] == ["Time - 1,(probe0 - 1) / (2^2)", "0,0", "1,0.25"]
+    assert "Transform:" in (out / "norm.source.txt").read_text()
+
+
+def test_one_transform_for_every_line(dialog, monkeypatch):
+    case = dialog.cases[0]
+    dialog.tick(case, PROBE, "probe0")
+    dialog.tick(case, GRAPH, "p")
+    dialog.replot()
+
+    def fill(line_dialog):
+        line_dialog.scale_edit.setText("10")
+        line_dialog.transform_all_check.setChecked(True)
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(
+        "ui.dialogs.line_settings_dialog.LineSettingsDialog.exec",
+        lambda self: fill(self),
+    )
+    dialog.edit_line(case, PROBE, "probe0")
+    assert [s.scale for s in dialog._series] == ["10", "10"]
 
 
 def test_settings_save_and_load_again(dialog, tmp_path, monkeypatch, answer_message_box):

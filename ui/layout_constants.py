@@ -22,6 +22,7 @@ BLOCKMESH_DICT_NAME = "blockMeshDict"
 TOPOSET_DICT_NAME = "topoSetDict"
 SNAPPY_HEX_MESH_DICT_NAME = "snappyHexMeshDict"
 SETFIELDS_DICT_NAME = "setFieldsDict"
+EXTRUDEMESH_DICT_NAME = "extrudeMeshDict"
 # Files whose sampling definitions (probes / sample lines / sample planes) feed
 # the BlockMesh viewer's `sample ▾` overlay: controlDict's functions {} block
 # plus the standalone function-object dicts.

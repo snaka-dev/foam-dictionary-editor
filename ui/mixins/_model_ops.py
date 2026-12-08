@@ -262,6 +262,7 @@ class _ModelOpsMixin(_Base):
             viewer_dicts.SNAPPY_HEX_MESH: self.block_mesh_panel.update_snappy_hex_mesh,
             viewer_dicts.SET_FIELDS: self.block_mesh_panel.update_set_fields,
             viewer_dicts.SAMPLING: self.block_mesh_panel.update_sampling,
+            viewer_dicts.EXTRUDE_MESH: self._update_extrude_preview,
         }
         kind = self._viewer_kind_for(path, root)
         if kind is None:
@@ -275,6 +276,27 @@ class _ModelOpsMixin(_Base):
         else:
             self.state.viewer_include_sources.pop(path, None)
         update(path, expanded.root)
+        if kind == viewer_dicts.BLOCK_MESH:
+            # An extrudeMeshDict sweeps this blockMeshDict's patches.
+            self.block_mesh_panel.refresh_extrude()
+
+    def _update_extrude_preview(self, path: str, root: FoamNode) -> None:
+        """Hand an extrudeMeshDict to the 3-D view with what it cannot know:
+        the installation, which decides where the model's settings are read,
+        and the editor's unsaved text of the blockMeshDict it sweeps."""
+        from services.installation import installation_info
+        from ui.mixins._function_object_ops import _installation
+
+        if self.block_mesh_panel is None:
+            return
+        inst = installation_info(_installation())
+        self.block_mesh_panel.update_extrude(
+            path, root,
+            fork=inst.fork if inst is not None else None,
+            version=inst.version if inst is not None else None,
+            etc_dirs=tuple(Path(d) for d in foam_etc_dirs()),
+            read_text=lambda p: self._current_text(p, fallback=False),
+        )
 
     def _refresh_include_dependents(self, path: str) -> None:
         """Re-render any viewer dict whose last expansion consumed *path*.

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import math
 import shutil
 import subprocess
 import sys
@@ -30,7 +31,14 @@ from services.plot_script import (  # noqa: E402
     python_script,
     reader_body,
 )
-from services.plot_spec import Axis, PlotSpec, Series, auto_labels, resolve  # noqa: E402
+from services.plot_spec import (  # noqa: E402
+    Axis,
+    PlotSpec,
+    Series,
+    auto_labels,
+    parse_number,
+    resolve,
+)
 
 
 def _write(path: Path, text: str) -> Path:
@@ -120,7 +128,7 @@ def _run_exported(script: str, tmp_path: Path, spec: PlotSpec) -> Figure:
 @pytest.mark.parametrize(
     "variant",
     ["plain", "settings", "log", "legend outside", "legend dragged", "styled", "fonts",
-     "frame", "swapped"],
+     "frame", "swapped", "transformed"],
 )
 def test_exported_python_script_draws_the_same_figure(cases, tmp_path, variant):
     spec = _spec(cases)
@@ -148,6 +156,10 @@ def test_exported_python_script_draws_the_same_figure(cases, tmp_path, variant):
     elif variant == "swapped":
         spec.swap_axes = True
         spec.y = Axis(min=0.0, step=0.2)  # now the time/position axis
+    elif variant == "transformed":
+        spec.series[0].shift, spec.series[0].scale = "1", "0.5*3"
+        spec.series[2].x_shift, spec.series[2].x_scale = "0.25", "pi"
+        spec.series[2].scale = "1e-3"
     stamp = ""
     if variant == "frame":
         # An animation frame: pinned "C<n>" colours, fixed axes, the stamp.
@@ -372,3 +384,47 @@ def test_gnuplot_text_never_starts_a_line_of_its_own(cases):
     assert not any(ln.lstrip().startswith(("system", "print")) for ln in script.splitlines())
     assert not any(ln.lstrip().startswith("print") for ln in data.splitlines())
     assert "set title 'U system ''touch x'''" in script
+
+
+@pytest.mark.parametrize("text, value", [
+    ("2", 2.0), (" 1e5 ", 1e5), ("0.5*1.2*10^2", 60.0), ("0.5*1.2*10**2", 60.0),
+    ("-(1+2)/4", -0.75), ("2*pi", 2 * math.pi),
+    ("", None), ("abc", None), ("1/0", None), ("10^5000", None), ("2**2000", None),
+    ("__import__('os')", None), ("(1).real", None), ("abs(-1)", None), ("'1'", None),
+    ("True", None), ("1e400", None),
+    ("9**9**9", None), ("(1\n+1)", None), ("1\t+1", None), ("1j", None), ("[1][0]", None),
+])
+def test_parse_number_reads_arithmetic_only(text, value):
+    assert parse_number(text) == value
+
+
+def test_a_transform_normalises_values_and_names_the_axes(cases):
+    a, _ = cases
+    spec = PlotSpec(series=[Series(str(a), "postProcessing/graph/line_p_U.xy", "U_x",
+                                   time="0.1", shift="1", scale="2",
+                                   x_shift="", x_scale="0.5")])
+    resolved = resolve(spec)
+    assert resolved.series[0].y == [0.0, 0.5, 1.0]
+    assert resolved.series[0].x == [0.0, 1.0, 2.0]
+    assert (resolved.x_label, resolved.y_label) == ("position / 0.5", "(U_x - 1) / 2")
+    # The transform follows the data, not the axis, when the axes are swapped.
+    spec.swap_axes = True
+    swapped = resolve(spec)
+    assert swapped.series[0].x == [0.0, 0.5, 1.0]
+    assert (swapped.x_label, swapped.y_label) == ("(U_x - 1) / 2", "position / 0.5")
+    assert "# (U_x - 1) / 2\tposition / 0.5\n" in gnuplot_data(swapped)
+    # A transform that changes nothing names nothing.
+    spec = PlotSpec(series=[Series(str(a), "log.icoFoam", "Ux", shift="0", scale="2/2")])
+    assert resolve(spec).y_label == "Initial residual"
+
+
+def test_a_transform_round_trips_and_a_bad_one_is_dropped(cases):
+    spec = _spec(cases)
+    spec.series[0].shift, spec.series[0].scale = "101325", "0.5*1.2*10^2"
+    spec.series[1].x_shift, spec.series[1].x_scale = "-1", "pi"
+    assert PlotSpec.from_dict(json.loads(json.dumps(spec.to_dict()))) == spec
+    odd = PlotSpec.from_dict({"series": [{
+        "case_dir": "c", "key": "k", "column": "a",
+        "shift": "os.system('x')", "scale": "0", "x_shift": 3, "x_scale": " 2 ",
+    }]}).series[0]
+    assert (odd.shift, odd.scale, odd.x_shift, odd.x_scale) == ("", "", "", "2")

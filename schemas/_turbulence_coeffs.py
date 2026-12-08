@@ -10,6 +10,9 @@
 # Foundation, OpenCFD Ltd, Upstream CFD GmbH and Keysight
 # Technologies, licensed GPL-3.0-or-later. Per-file credits
 # and the exact lines quoted are in THIRD-PARTY.md.
+# Excerpts are display-rendered (a Doxygen link or one-symbol
+# formula shown as plain text); foamlore get_fact returns the
+# verbatim quote with its file and line.
 # Inputs: DeardorffDiffStress.derived.json, EBRSM.derived.json, GEKO.derived.json, LRR.derived.json,
 #   LaunderSharmaKE.derived.json, PDRkEpsilon.derived.json, RNGkEpsilon.derived.json,
 #   SSG.derived.json, Smagorinsky.derived.json, SpalartAllmaras.derived.json,
@@ -360,20 +363,21 @@ _MODELS = (
             "Reference: Standard model (tag:M): Manceau, R. (2015). Recent progress in "
             "the development of the elliptic blending Reynolds-stress model. "
             "International Journal of Heat and Fluid Flow, 51, 195-220. "
-            "DOI:10.1016/j.ijheatfluidflow.2014.09.002 Simple … (full text via "
-            "foamlore get_fact)"
+            "DOI:10.1016/j.ijheatfluidflow.2014.09.002 Simple … (continued in EBRSM.H "
+            "in the OpenFOAM source)"
         )),
     ("GEKO", "RAS", (
         "opencfd-v2606",
     ), (
             "GEKO implements the Menter & Matyushenko (2025) generalized k-omega "
-            "two-equation turbulence model with the support:"
+            "two-equation turbulence model with the support: … (continued in GEKO.H in "
+            "the OpenFOAM source)"
         ),
     (
             "Reference: Standard model (tag:MM): Menter, F. R., & Matyushenko, A. "
             "(2025). Generalized k−omega (GEKO) Two-Equation Turbulence Model. AIAA "
             "Journal, 63(11), 4590-4606. OpenFOAM documents an example of this "
-            "dictionary in GEKO.H — foamlore get_fact returns it in full."
+            "dictionary in GEKO.H."
         )),
     ("LRR", "RAS", (
         "foundation-7",
@@ -433,7 +437,8 @@ _MODELS = (
             "Reference: Launder, B. E., & Sharma, B. I. (1974). Application of the "
             "energy-dissipation model of turbulence to the calculation of flow near a "
             "spinning disc. Letters in heat and mass transfer, 1(2), 131-137. For the "
-            "RDT-based compression term: El … (full text via foamlore get_fact)"
+            "RDT-based compression term: El … (continued in LaunderSharmaKE.H in the "
+            "OpenFOAM source)"
         )),
     ("PDRkEpsilon", "RAS", (
         "foundation-7",
@@ -457,7 +462,7 @@ _MODELS = (
         "opencfd-v2606",
     ), (
             "Standard k-epsilon turbulence model with additional source terms "
-            "corresponding to PDR basic drag model (\\link basic.H \\endlink)"
+            "corresponding to PDR basic drag model (basic.H)"
         ),
     ""),
     ("RNGkEpsilon", "RAS", (
@@ -488,7 +493,8 @@ _MODELS = (
             "Reference: Yakhot, V., Orszag, S. A., Thangam, S., Gatski, T. B., & "
             "Speziale, C. G. (1992). Development of turbulence models for shear flows "
             "by a double expansion technique. Physics of Fluids A: Fluid Dynamics "
-            "(1989-1993), 4(7), 1510-1520. For the … (full text via foamlore get_fact)"
+            "(1989-1993), 4(7), 1510-1520. For the … (continued in RNGkEpsilon.H in "
+            "the OpenFOAM source)"
         )),
     ("SSG", "RAS", (
         "foundation-7",
@@ -573,9 +579,9 @@ _MODELS = (
             "Reference: Standard model: Spalart, P.R., & Allmaras, S.R. (1994). A "
             "one-equation turbulence model for aerodynamic flows. La Recherche "
             "Aerospatiale, 1, 5-21. Standard model without trip and ft2 terms (tag:R): "
-            "Rumsey, C. (2020). The Spalart-Allmaras … (full text via foamlore "
-            "get_fact) OpenFOAM documents an example of this dictionary in "
-            "SpalartAllmaras.H — foamlore get_fact returns it in full."
+            "Rumsey, C. (2020). The Spalart-Allmaras … (continued in SpalartAllmaras.H "
+            "in the OpenFOAM source) OpenFOAM documents an example of this dictionary "
+            "in SpalartAllmaras.H."
         )),
     ("SpalartAllmarasDDES", "LES", (
         "foundation-7",
@@ -605,8 +611,8 @@ _MODELS = (
             "Reference: Spalart, P. R., Deck, S., Shur, M. L., Squires, K. D., "
             "Strelets, M. K., & Travin, A. (2006). A new version of detached-eddy "
             "simulation, resistant to ambiguous grid densities. Theoretical and "
-            "computational fluid dynamics, 20(3), 181-195. … (full text via foamlore "
-            "get_fact)"
+            "computational fluid dynamics, 20(3), 181-195. … (continued in "
+            "SpalartAllmarasDDES.H in the OpenFOAM source)"
         )),
     ("SpalartAllmarasDES", "LES", (
         "foundation-7",
@@ -665,7 +671,7 @@ _MODELS = (
             "Reference: Shur, M. L., Spalart, P. R., Strelets, M. K., & Travin, A. K. "
             "(2008). A hybrid RANS-LES approach with delayed-DES and wall-modelled LES "
             "capabilities. International journal of heat and fluid flow, 29(6), "
-            "1638-1649. … (full text via foamlore get_fact)"
+            "1638-1649. … (continued in SpalartAllmarasIDDES.H in the OpenFOAM source)"
         )),
     ("WALE", "LES", (
         "foundation-7",
@@ -803,8 +809,8 @@ _MODELS = (
             "Reference: Standard model: Launder, B. E., & Spalding, D. B. (1972). "
             "Lectures in mathematical models of turbulence. Launder, B. E., & "
             "Spalding, D. B. (1974). The numerical computation of turbulent flows. "
-            "Computer methods in applied mechanics and … (full text via foamlore "
-            "get_fact)"
+            "Computer methods in applied mechanics and … (continued in kEpsilon.H in "
+            "the OpenFOAM source)"
         )),
     ("kEpsilonLopesdaCosta", "RAS", (
         "foundation-7",
@@ -902,9 +908,8 @@ _MODELS = (
             "Reference: Standard model (tag:A): Axell, L. B., & Liungman, O. (2001). A "
             "one-equation turbulence model for geophysical applications: comparison "
             "with data and the k−ε model. Environmental Fluid Mechanics, 1(1), 71-106. "
-            "DOI:10.1023/A:1011560202388 … (full text via foamlore get_fact) OpenFOAM "
-            "documents an example of this dictionary in kL.H — foamlore get_fact "
-            "returns it in full."
+            "DOI:10.1023/A:1011560202388 … (continued in kL.H in the OpenFOAM source) "
+            "OpenFOAM documents an example of this dictionary in kL.H."
         )),
     ("kOmega", "RAS", (
         "foundation-7",
@@ -1068,7 +1073,8 @@ _MODELS = (
             "Reference: Langtry, R. B., & Menter, F. R. (2009). Correlation-based "
             "transition modeling for unstructured parallelized computational fluid "
             "dynamics codes. AIAA journal, 47(12), 2894-2906. Menter, F. R., Langtry, "
-            "R., & Volker, S. (2006). Transition … (full text via foamlore get_fact)"
+            "R., & Volker, S. (2006). Transition … (continued in kOmegaSSTLM.H in the "
+            "OpenFOAM source)"
         )),
     ("kOmegaSSTSAS", "RAS", (
         "foundation-7",
@@ -1125,8 +1131,8 @@ _MODELS = (
             "Reference: Shih, T. H., Liou, W. W., Shabbir, A., Yang, Z., & Zhu, J. "
             "(1994). A new k-epsilon eddy viscosity model for high Reynolds number "
             "turbulent flows: Model development and validation. NASA STI/Recon "
-            "Technical Report N, 95, 11442. Shih, T. H., … (full text via foamlore "
-            "get_fact)"
+            "Technical Report N, 95, 11442. Shih, T. H., … (continued in "
+            "realizableKE.H in the OpenFOAM source)"
         )),
     ("sigma", "LES", (
         "opencfd-v2212",
@@ -1161,7 +1167,8 @@ _MODELS = (
             "Reference: Lien, F. S., & Kalitzin, G. (2001). Computations of transonic "
             "flow with the v2f turbulence model. International Journal of Heat and "
             "Fluid Flow, 22(1), 53-61. Davidson, L., Nielsen, P., & Sveningsson, A. "
-            "(2003). Modifications of the v2-f … (full text via foamlore get_fact)"
+            "(2003). Modifications of the v2-f … (continued in v2f.H in the OpenFOAM "
+            "source)"
         )),
 )
 

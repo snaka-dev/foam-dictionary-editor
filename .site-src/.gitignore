@@ -1,0 +1,3 @@
+# Pages staged here by tools/site_hooks.py at build time; never tracked.
+*
+!.gitignore

@@ -667,3 +667,33 @@ def test_block_entry_tooltip_decomposes_vertices_cells_grading():
     assert "vertices: 0 3 4 1 11 14 15 12" in tooltip
     assert "cells: 18 30 1" in tooltip
     assert "simpleGrading (0.5 1 1)" in tooltip
+
+
+def test_parent_of_a_look_alike_sibling_does_not_recurse():
+    # Two topoSet actions naming the same set: a field-by-field __eq__ on
+    # FoamNode compared each other's `parent` forever, so `parent()` on a
+    # child of the second action raised RecursionError -- inside Qt, a
+    # segfault on opening the file (v1.23.0 and earlier).
+    text = """
+actions
+(
+    { name inlet; type faceSet; action new; source faceToFace; set walls; }
+    { name inlet; type faceSet; action subset; source boxToFace;
+      box (0 0 0) (1 1 1); }
+);
+"""
+    root = OpenFoamParser(text).parse()
+    model = FoamTreeModel(root)
+    actions = model.index(0, 0)
+    second = model.index(1, 0, actions)
+    child = model.index(0, 0, second)
+    assert model.parent(child) == second
+    assert model.parent(second) == actions
+
+
+def test_nodes_compare_by_identity():
+    a = FoamNode(name="x", node_type="word", value="y")
+    b = FoamNode(name="x", node_type="word", value="y")
+    assert a == a
+    assert a != b
+    assert [a, b].index(b) == 1

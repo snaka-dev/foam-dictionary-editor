@@ -139,29 +139,10 @@
         },
         {
           "do": "click",
-          "group": "system",
-          "with": "right",
-          "then": 2600,
-          "beat": "the [+] marker",
-          "say": "A directory marked with a plus holds files the list does not show by default."
-        },
-        {
-          "do": "click",
-          "menu_item": "Add files from",
-          "then": 2400,
-          "say": "Ask for them, and here is the one this case has: blockMeshDict.m4, the m4 source the shipped blockMeshDict was generated from."
-        },
-        {
-          "do": "click",
-          "button": "Select All",
-          "then": 1200
-        },
-        {
-          "do": "click",
-          "button": "Add Selected",
-          "then": 3200,
-          "beat": "it joins the list",
-          "say": "Now it is in the list with the rest."
+          "file": "system/blockMeshDict.m4",
+          "then": 4500,
+          "beat": "a variant, listed",
+          "say": "blockMeshDict.m4 is already in the list, dimmed: the m4 source the shipped blockMeshDict was generated from. FoDE lists a dictionary's variants by itself, and OpenFOAM reads this one only when a command names it."
         },
         {
           "do": "click",

@@ -15,6 +15,7 @@ import numpy as np
 import pyvista as pv
 
 from foam.block_mesh_extractor import BlockMeshData
+from foam.extrude_preview import ExtrudeShape
 from foam.related_mesh import RelatedMesh
 from foam.sampling_extractor import SamplingShape
 from foam.set_fields_extractor import SetFieldsShape
@@ -119,6 +120,10 @@ _RELATED_MESH_COLORS: tuple[str, ...] = (
 # All sampling shapes (probes / sample lines / sample planes) share one colour.
 _SAMPLING_COLOR = "teal"
 
+# extrudeMesh previews: the swept outline, and the axis/arc/arrow saying how.
+_EXTRUDE_COLOR = "olivedrab"
+_EXTRUDE_GLYPH_COLOR = "firebrick"
+
 
 @dataclasses.dataclass
 class RenderSettings:
@@ -154,6 +159,7 @@ class BlockMeshRenderer:
         set_fields_shapes: list[SetFieldsShape] | None = None,
         sampling_shapes: list[SamplingShape] | None = None,
         related_meshes: list[RelatedMesh] | None = None,
+        extrude_shapes: list[ExtrudeShape] | None = None,
     ) -> None:
         self._plotter.clear()
         topo_shapes = topo_shapes or []
@@ -223,6 +229,9 @@ class BlockMeshRenderer:
 
         for related in related_meshes or []:
             self._render_related_mesh(related, settings.label_font_size)
+
+        for extrude in extrude_shapes or []:
+            self._render_extrude(extrude, settings.label_font_size, scene_size)
 
         if has_mesh:
             assert data is not None  # has_mesh implies data is not None
@@ -413,6 +422,47 @@ class BlockMeshRenderer:
         if related.label:
             self._add_shape_label(grid.center, related.label, label_font_size)
 
+    def _render_extrude(self, shape: ExtrudeShape, label_font_size: int, scene_size: float) -> None:
+        """Draw what an extrudeMeshDict builds: the swept outline with its
+        source faces filled, plus the sector axis and arc or the linear arrow.
+
+        Never clipped: an extrusion leaves the source mesh by design.
+        """
+        anchor = None
+        if shape.faces:
+            pts = np.array(shape.points, dtype=float)
+            poly = pv.PolyData(pts, _flat_faces(shape.faces))
+            self._plotter.add_mesh(poly, color=_EXTRUDE_COLOR, opacity=_opacity(0.15))
+            self._plotter.add_mesh(poly, style="wireframe", line_width=2, color=_EXTRUDE_COLOR)
+            if shape.source_faces:
+                source = pv.PolyData(pts, _flat_faces(shape.source_faces))
+                self._plotter.add_mesh(source, color=_EXTRUDE_COLOR, opacity=_opacity(0.45))
+            anchor = poly.center
+        if shape.axis is not None:
+            a, b = np.array(shape.axis[0], dtype=float), np.array(shape.axis[1], dtype=float)
+            if not shape.faces:
+                # Sized by nothing in the dictionary: span the scene instead.
+                mid, half = (a + b) / 2, (b - a) / max(np.linalg.norm(b - a), 1e-300)
+                a, b = mid - half * 0.5 * scene_size, mid + half * 0.5 * scene_size
+            self._plotter.add_mesh(pv.Line(a, b), color=_EXTRUDE_GLYPH_COLOR, line_width=3)
+            anchor = anchor if anchor is not None else (a + b) / 2
+        if len(shape.arc) >= 2:
+            arc = np.array(shape.arc, dtype=float)
+            self._plotter.add_mesh(
+                pv.lines_from_points(arc), color=_EXTRUDE_GLYPH_COLOR, line_width=3
+            )
+        if shape.arrow is not None:
+            tail = np.array(shape.arrow[0], dtype=float)
+            vec = np.array(shape.arrow[1], dtype=float) - tail
+            length = float(np.linalg.norm(vec))
+            if length > 0:
+                self._plotter.add_mesh(
+                    pv.Arrow(start=tail, direction=vec, scale=length),
+                    color=_EXTRUDE_GLYPH_COLOR,
+                )
+        if shape.label and anchor is not None:
+            self._add_shape_label(anchor, shape.label, label_font_size)
+
     def _render_point_shape(
         self,
         shape: SourceShape,
@@ -508,3 +558,11 @@ class BlockMeshRenderer:
                 color=colors().viewport_text,
                 font="courier",
             )
+
+
+def _flat_faces(faces: list[list[int]]) -> np.ndarray:
+    """VTK's polygon layout: each face's vertex count, then its vertices."""
+    conn: list[int] = []
+    for face in faces:
+        conn += [len(face), *face]
+    return np.array(conn, dtype=np.int_)

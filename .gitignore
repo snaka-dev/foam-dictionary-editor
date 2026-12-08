@@ -80,6 +80,9 @@ ui/widgets/xterm/
 # tracked, being a couple of kilobytes of text and the caption track to upload.
 *.mp4
 *.gif
+# tools/narrate.py's output: narrated copies, their re-timed captions and the
+# speech cache. All of it is rebuilt from the movies and caption files above.
+docs/demo/narrated/
 *.webm
 *.mkv
 *.tiff
@@ -101,3 +104,6 @@ app_config/foam_keywords.json
 
 # Local scratch files
 *.patch
+
+# Documentation site (mkdocs.yml): built output
+site/

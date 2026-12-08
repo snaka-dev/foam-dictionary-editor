@@ -14,10 +14,7 @@ import re
 
 from foam.nodes import FoamNode, NodeType
 from foam.utils import parse_box_pair
-from foam.var_resolver import eval_foam_expr, substitute_vars
-
-# Matches #eval{...} fragments inside a substituted string.
-_INLINE_EVAL_RE = re.compile(r'#eval\s*\{([^}]+)\}')
+from foam.var_resolver import EVAL_RE, eval_body, eval_foam_expr, substitute_vars
 
 
 def find_child(entry: FoamNode, key: str) -> FoamNode | None:
@@ -45,11 +42,11 @@ def find_child_by_type(entry: FoamNode, node_type: NodeType) -> FoamNode | None:
 
 
 def expand_evals(text: str) -> str:
-    """Evaluate any #eval{...} fragments in an already-var-substituted string."""
+    """Evaluate any #eval{...} / #eval #{...#} in an already-var-substituted string."""
     def _repl(m: re.Match) -> str:
-        result = eval_foam_expr(m.group(1))
+        result = eval_foam_expr(eval_body(m))
         return result if result is not None else m.group(0)
-    return _INLINE_EVAL_RE.sub(_repl, text)
+    return EVAL_RE.sub(_repl, text)
 
 
 def resolve_scalar(node: FoamNode, var_map: dict[str, str]) -> float | None:
@@ -61,7 +58,7 @@ def resolve_scalar(node: FoamNode, var_map: dict[str, str]) -> float | None:
         val = var_map.get(ref)
         if val is not None:
             return float(val)
-    if node.node_type in ("word", "compound"):
+    if node.node_type in ("word", "compound", "code"):
         text = expand_evals(substitute_vars(str(node.value), var_map))
         result = eval_foam_expr(text)
         if result is not None:

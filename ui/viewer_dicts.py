@@ -37,6 +37,7 @@ from foam.nodes import FoamNode
 from foam.tree_utils import find_child
 from ui.layout_constants import (
     BLOCKMESH_DICT_NAME,
+    EXTRUDEMESH_DICT_NAME,
     SAMPLING_DICT_NAMES,
     SETFIELDS_DICT_NAME,
     SNAPPY_HEX_MESH_DICT_NAME,
@@ -50,12 +51,14 @@ TOPO_SET = "topo_set"
 SNAPPY_HEX_MESH = "snappy_hex_mesh"
 SET_FIELDS = "set_fields"
 SAMPLING = "sampling"
+EXTRUDE_MESH = "extrude_mesh"
 
 _BY_DICT_NAME = {
     BLOCKMESH_DICT_NAME: BLOCK_MESH,
     TOPOSET_DICT_NAME: TOPO_SET,
     SNAPPY_HEX_MESH_DICT_NAME: SNAPPY_HEX_MESH,
     SETFIELDS_DICT_NAME: SET_FIELDS,
+    EXTRUDEMESH_DICT_NAME: EXTRUDE_MESH,
 }
 
 
@@ -72,7 +75,7 @@ def _declared_object(root: FoamNode | None) -> str:
 
 # Every overlay a file can be pinned to, in the order the "Show in 3-D view as" menu
 # offers them. "" is the automatic default and is not listed here.
-VIEWER_KINDS = (BLOCK_MESH, TOPO_SET, SNAPPY_HEX_MESH, SET_FIELDS, SAMPLING)
+VIEWER_KINDS = (BLOCK_MESH, TOPO_SET, SNAPPY_HEX_MESH, SET_FIELDS, SAMPLING, EXTRUDE_MESH)
 
 
 def viewer_dict_kind(
@@ -161,6 +164,7 @@ def drawn_data(kind: str, root: FoamNode, name: str) -> object | None:
     its *name* is part of the result, and that is what a save can change.
     """
     from foam.block_mesh_extractor import extract_block_mesh_data
+    from foam.extrude_preview import signature
     from foam.sampling_extractor import extract_sampling_data
     from foam.set_fields_extractor import extract_set_fields_data
     from foam.snappy_hex_mesh_extractor import extract_snappy_hex_mesh_data
@@ -176,4 +180,8 @@ def drawn_data(kind: str, root: FoamNode, name: str) -> object | None:
         return extract_set_fields_data(root)
     if kind == SAMPLING:
         return extract_sampling_data(root, name)
+    if kind == EXTRUDE_MESH:
+        # The swept outline also depends on the source blockMeshDict, which
+        # a save of this file cannot change.
+        return signature(root)
     return None

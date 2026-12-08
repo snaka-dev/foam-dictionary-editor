@@ -103,6 +103,9 @@ OPENCFD_V2112_V2606 = "OpenCFD v2112-v2606"
 OPENCFD_V2206_V2606 = "OpenCFD v2206-v2606"
 OPENCFD_V2212_V2606 = "OpenCFD v2212-v2606"
 OPENCFD_V2412_V2606 = "OpenCFD v2412-v2606"
+# Not a generator range: refineMesh's `coordinateSystem user` (a userCoeffs
+# coordinate system) arrived in v2506, read by hand from directions.C.
+OPENCFD_V2506_V2606 = "OpenCFD v2506-v2606"
 
 # A closed range, for an entry that existed for a span and was then
 # superseded — the opposite shape from the "still there" ranges above.
@@ -128,8 +131,10 @@ OPENCFD_V2106_V2212 = "OpenCFD v2106-v2212"
 # which release stopped reading it. That combination is what distinguishes
 # "measured and gone" from "not yet looked at"; see `FOUNDATION_V7_V13` above.
 FOUNDATION_V7_V9  = "Foundation v7-v9"    # minTriangleTwist, dropped at v10
+FOUNDATION_V7_V10 = "Foundation v7-v10"   # cyclicAMI patch type, dropped at v11
 FOUNDATION_V7_V11 = "Foundation v7-v11"   # functions timeStart/timeEnd, at v12
 FOUNDATION_V7_V12 = "Foundation v7-v12"   # maxDi and functions regionType, v13
+FOUNDATION_V9_V12 = "Foundation v9-v12"   # fvConstraints cellSet, at v13
 
 # The same shape as the three above -- Foundation read it, dropped it, OpenCFD
 # still reads it as current -- but reached by a rename rather than a removal,
@@ -150,6 +155,21 @@ FOUNDATION_V7_V12 = "Foundation v7-v12"   # maxDi and functions regionType, v13
 # the `s` one. Its `deprecated_since` records the measured Foundation end,
 # which is what keeps this label out of `OPEN_ENDED_SERIES`.
 FOUNDATION_V7_V8  = "Foundation v7-v8"    # generalizedNewtonian, respelled at v9
+
+# Closed at 13 for a different reason from the spans above: not a key dropped
+# while its reader lived on, but the reader. Foundation 13 deprecated the
+# `regions`/`defaultFieldValues` form of setFieldsDict in favour of
+# `zones`/`defaultValues`, and Foundation 14's setFields ignores the old form,
+# so every topoSet source and parameter a setFields region reads ends here.
+# topoSet itself was deprecated at 13 but NOT removed: Foundation 14 still
+# builds it from applications/utilities/deprecated/topoSet with the same
+# sources reading the same keys, so topoSetDict reopens these spans to 14
+# (`_topo_set_sources.through_v14`). Measured by reading each source's
+# run-time selection entry and dictionary reads across the complete trees.
+FOUNDATION_V8_V13  = "Foundation v8-v13"   # planeToFaceZone
+FOUNDATION_V9_V13  = "Foundation v9-v13"   # patchDistanceToCell, point1/point2
+FOUNDATION_V10_V13 = "Foundation v10-v13"  # rotatedBoxToFace, patchFluxToFace
+FOUNDATION_V12_V13 = "Foundation v12-v13"  # hemisphereToCell, truncatedConeToCell
 
 # What a key entry represents. Most keys are `valid`; the other two exist
 # because OpenFOAM dictionaries in the wild are full of names that are no

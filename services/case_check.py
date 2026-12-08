@@ -31,6 +31,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from foam import extrude_model
 from foam.block_mesh_extractor import extract_block_mesh_data
 from foam.include_expand import expand_includes
 from foam.include_resolver import parse_include_directive
@@ -72,6 +73,11 @@ OVERSET_NO_ZONE_ID = "overset_no_zone_id"
 MERGE_CASE_MISSING = "merge_case_missing"
 OVERSET_NO_OVERLAP = "overset_no_overlap"
 OVERSET_ENCLOSES = "overset_encloses"
+EXTRUDE_MODEL_UNKNOWN = "extrude_model_unknown"
+EXTRUDE_MODEL_DICT = "extrude_model_dict"
+EXTRUDE_KEY_MISSING = "extrude_key_missing"
+EXTRUDE_KEY_MISPLACED = "extrude_key_misplaced"
+EXTRUDE_COEFFS_MISNAMED = "extrude_coeffs_misnamed"
 
 FINDING_CODES = frozenset({
     NO_CONTROL_DICT, NO_START_DIR, MISSING_PATCH_ENTRY, UNMATCHED_PATCH_ENTRY,
@@ -79,6 +85,13 @@ FINDING_CODES = frozenset({
     STOP_AT_LEFT, DECOMPOSITION_PRODUCT, PROCESSOR_COUNT, MISSING_DICTIONARY,
     OTHER_FORK_DICTIONARY, OVERSET_NO_INTERPOLATION, OVERSET_NO_ZONE_ID,
     MERGE_CASE_MISSING, OVERSET_NO_OVERLAP, OVERSET_ENCLOSES,
+    EXTRUDE_MODEL_UNKNOWN, EXTRUDE_MODEL_DICT, EXTRUDE_KEY_MISSING,
+    EXTRUDE_KEY_MISPLACED, EXTRUDE_COEFFS_MISNAMED,
+})
+# The extrudeMeshDict findings: about the extrudeMesh step, not the solver.
+EXTRUDE_CODES = frozenset({
+    EXTRUDE_MODEL_UNKNOWN, EXTRUDE_MODEL_DICT, EXTRUDE_KEY_MISSING,
+    EXTRUDE_KEY_MISPLACED, EXTRUDE_COEFFS_MISNAMED,
 })
 
 # Skips: what could not be checked, and why. Shown under the findings so
@@ -872,6 +885,53 @@ def _check_dictionaries(
         ))
 
 
+# ── extrudeMesh ──────────────────────────────────────────────────────────────
+
+_EXTRUDE_CODES = {
+    extrude_model.MODEL_UNKNOWN: EXTRUDE_MODEL_UNKNOWN,
+    extrude_model.MODEL_DICT_UNREAD: EXTRUDE_MODEL_DICT,
+    extrude_model.KEY_MISSING: EXTRUDE_KEY_MISSING,
+    extrude_model.KEY_MISPLACED: EXTRUDE_KEY_MISPLACED,
+    extrude_model.COEFFS_MISNAMED: EXTRUDE_COEFFS_MISNAMED,
+}
+
+
+def _check_extrude(
+    case_dir: str, read_text: ReadText | None, inst: Installation | None,
+    findings: list[Finding],
+) -> None:
+    """``system/extrudeMeshDict`` as the installation in use reads it.
+
+    The releases disagree about where the model's settings go (see
+    ``foam/extrude_model.py``), so a dictionary copied from another release's
+    tutorial is the usual way in. Nothing is said without a known
+    installation, or about a file an include or macro could complete.
+    """
+    if inst is None:
+        return
+    rel = os.path.join("system", "extrudeMeshDict")
+    text = _read(os.path.join(case_dir, rel), read_text)
+    root = parse_or_none(text) if text is not None else None
+    if root is None or extrude_model.unreadable(root):
+        return
+    model = extrude_model.resolve(root, inst.fork, inst.version)
+    if model is None:
+        return
+    for problem in model.problems:
+        line = problem.node.source_line if problem.node is not None else 0
+        args = dict(problem.args)
+        args["release"] = _release_name(inst)
+        findings.append(Finding(_EXTRUDE_CODES[problem.code], ERROR, rel, line, args))
+
+
+def _release_name(inst: Installation) -> str:
+    """``OpenFOAM v2606`` / ``OpenFOAM-12`` / ``OpenFOAM-dev``."""
+    if inst.fork == FORK_FOUNDATION:
+        version = "dev" if math.isinf(inst.version) else _number(inst.version)
+        return f"OpenFOAM-{version}"
+    return f"OpenFOAM v{_number(inst.version)}"
+
+
 # ── overset ──────────────────────────────────────────────────────────────────
 
 # OpenCFD's overset solvers: overPimpleDyMFoam, overInterDyMFoam, overSimpleFoam…
@@ -1029,6 +1089,8 @@ def check_case(
 
     _check_control(ctl, start[0] if start is not None else None, findings)
     _check_decomposition(case_dir, read_text, findings)
-    _check_dictionaries(case_dir, ctl, installation_info(installation), findings)
+    inst = installation_info(installation)
+    _check_dictionaries(case_dir, ctl, inst, findings)
+    _check_extrude(case_dir, read_text, inst, findings)
     _check_overset(case_dir, ctl, read_text, etc, findings)
     return CaseCheck(tuple(findings), tuple(skipped))

@@ -6,24 +6,24 @@
 
 | 動画 | シーン | ケース | 長さ | 公開先 |
 |---|---|---|---|---|
-| 1 — 編集し、見て、実行する | `damBreak-end-to-end` | 同梱 `tutorials/damBreak` | 約 94 秒 | https://vimeo.com/1218332419?texttrack=ja |
-| 2 — 辞書が絵になる | `topoSet-overlay-tour` | 同梱 `tutorials/topoSetShapes` | 約 68 秒 | https://vimeo.com/1218336381?texttrack=ja |
-| 3 — ケースをまたいで作業する | `cavity-boundary-and-compare` | 同梱 `tutorials/cavity` | 約 43 秒 | https://vimeo.com/1218342697?texttrack=ja |
-| 4 — 表面のまわりにメッシュを切る | `motorBike-snappy-overlay` | `{cases}/motorBike`（**同梱ではない**） | 約 73 秒 | https://vimeo.com/1218350862?texttrack=ja |
-| 5 — 3 つのファイル、1 つのビュー | `sampling-three-files-one-view` | 同梱 `tutorials/samplingShapes` | 約 50 秒 | https://vimeo.com/1218352171?texttrack=ja |
-| 6 — 5 つのメッシュ、1 つのケース | `multiRegion-five-meshes-one-case` | 同梱 `tutorials/snappyMultiRegionHeater` | 約 28 秒 | https://vimeo.com/1218352881?texttrack=ja |
-| 7 — ワークフロー全体 | `cavity-full-workflow` | 同梱 `tutorials/cavity` | 約 3 分 41 秒 | https://vimeo.com/1217899060?texttrack=ja |
-| 8 — そのモデルが何であるか | `pitzDaily-turbulence-notes` | 同梱 `tutorials/pitzDaily` | 約 64 秒 | https://vimeo.com/1218354126?texttrack=ja |
-| 9 — ケースはどこにあるのか | `case-browser-find-and-organise` | 同梱 `tutorials/cavity` + `damBreak` + `pitzDaily` | 約 59 秒 | https://vimeo.com/1225897573?texttrack=ja |
-| 10 — 辞書を知らなくてもできる後処理 | `damBreak-function-objects` | 同梱 `tutorials/damBreak` | 約 56 秒 | https://vimeo.com/1244300225?texttrack=ja |
-| 11 — FoDE より長く続く計算 | `damBreak-background-run` | 同梱 `tutorials/damBreak` | 約 85 秒 | https://vimeo.com/1244300224?texttrack=ja |
-| 12 — 並列で計算する | `damBreak-parallel-run` | 同梱 `tutorials/damBreak` | 約 100 秒 | https://vimeo.com/1244516337?texttrack=ja |
-| 13 — ログから Allrun を作る | `damBreak-create-allrun` | 同梱 `tutorials/damBreak` | 約 80 秒 | https://vimeo.com/1247139406?texttrack=ja |
-| 14 — ログがないときの Allrun | `damBreak-create-allrun-fresh` | 同梱 `tutorials/damBreak` | 約 60 秒 | https://vimeo.com/1247139407?texttrack=ja |
-| 15 — 逐次と並列の Allrun | `cavity-create-allrun-parallel` | 同梱 `tutorials/cavity/cavity` | 約 95 秒 | https://vimeo.com/1247139405?texttrack=ja |
-| 16 — 実行が書いたものをプロットする | `pitzDaily-plot-results` | `tools/stage_plot_cases.sh` で作る 2 つの `pitzDaily` の実行 — **同梱ではありません** | 約 122 秒 | https://vimeo.com/1249931669?texttrack=ja |
-| 17 — 自分の作業から教える | `damBreak-lesson-recording` | 同梱 `tutorials/damBreak` | 約 168 秒 | https://vimeo.com/1251160973?texttrack=ja |
-| 18 — 2 つのケースで 1 つの設定 | `floatingBody-related-cases` | 同梱 `tutorials/floatingBody` | 約 86 秒 | https://vimeo.com/1251689632?texttrack=ja |
+| 1 — 編集し、見て、実行する | `damBreak-end-to-end` | 同梱 `tutorials/damBreak` | 約 119 秒 | https://vimeo.com/1251997886?texttrack=ja |
+| 2 — 辞書が絵になる | `topoSet-overlay-tour` | 同梱 `tutorials/topoSetShapes` | 約 94 秒 | https://vimeo.com/1251997845?texttrack=ja |
+| 3 — ケースをまたいで作業する | `cavity-boundary-and-compare` | 同梱 `tutorials/cavity` | 約 75 秒 | https://vimeo.com/1251997847?texttrack=ja |
+| 4 — 表面のまわりにメッシュを切る | `motorBike-snappy-overlay` | `{cases}/motorBike`（**同梱ではない**） | 約 104 秒 | https://vimeo.com/1251997914?texttrack=ja |
+| 5 — 3 つのファイル、1 つのビュー | `sampling-three-files-one-view` | 同梱 `tutorials/samplingShapes` | 約 82 秒 | https://vimeo.com/1251997938?texttrack=ja |
+| 6 — 5 つのメッシュ、1 つのケース | `multiRegion-five-meshes-one-case` | 同梱 `tutorials/snappyMultiRegionHeater` | 約 83 秒 | https://vimeo.com/1251997915?texttrack=ja |
+| 7 — ワークフロー全体 | `cavity-full-workflow` | 同梱 `tutorials/cavity` | 約 4 分 30 秒 | https://vimeo.com/1252646658?texttrack=ja |
+| 8 — そのモデルが何であるか | `pitzDaily-turbulence-notes` | 同梱 `tutorials/pitzDaily` | 約 84 秒 | https://vimeo.com/1251997936?texttrack=ja |
+| 9 — ケースはどこにあるのか | `case-browser-find-and-organise` | 同梱 `tutorials/cavity` + `damBreak` + `pitzDaily` | 約 96 秒 | https://vimeo.com/1251997844?texttrack=ja |
+| 10 — 辞書を知らなくてもできる後処理 | `damBreak-function-objects` | 同梱 `tutorials/damBreak` | 約 72 秒 | https://vimeo.com/1251997887?texttrack=ja |
+| 11 — FoDE より長く続く計算 | `damBreak-background-run` | 同梱 `tutorials/damBreak` | 約 99 秒 | https://vimeo.com/1251997868?texttrack=ja |
+| 12 — 並列で計算する | `damBreak-parallel-run` | 同梱 `tutorials/damBreak` | 約 108 秒 | https://vimeo.com/1251997893?texttrack=ja |
+| 13 — ログから Allrun を作る | `damBreak-create-allrun` | 同梱 `tutorials/damBreak` | 約 96 秒 | https://vimeo.com/1251997864?texttrack=ja |
+| 14 — ログがないときの Allrun | `damBreak-create-allrun-fresh` | 同梱 `tutorials/damBreak` | 約 68 秒 | https://vimeo.com/1251997867?texttrack=ja |
+| 15 — 逐次と並列の Allrun | `cavity-create-allrun-parallel` | 同梱 `tutorials/cavity/cavity` | 約 102 秒 | https://vimeo.com/1251997843?texttrack=ja |
+| 16 — 実行が書いたものをプロットする | `pitzDaily-plot-results` | `tools/stage_plot_cases.sh` で作る 2 つの `pitzDaily` の実行 — **同梱ではありません** | 約 136 秒 | https://vimeo.com/1251997920?texttrack=ja |
+| 17 — 自分の作業から教える | `damBreak-lesson-recording` | 同梱 `tutorials/damBreak` | 約 176 秒 | https://vimeo.com/1251997888?texttrack=ja |
+| 18 — 2 つのケースで 1 つの設定 | `floatingBody-related-cases` | 同梱 `tutorials/floatingBody` | 約 99 秒 | https://vimeo.com/1251997909?texttrack=ja |
 
 ## 何を見せるかの選定
 
@@ -33,7 +33,7 @@
 
 各シーンは、OpenFOAM インストール側のケースよりリポジトリ自身の `tutorials/` のケースを優先します。同梱ケースであれば**リポジトリを clone した誰もが同じ動画を再生できます**し、収録も再現可能になります。ドライバは収録のたびにケースをスクラッチディレクトリへコピーするので、`blockMesh` を実行する動画は毎回メッシュのないケースから始まります。
 
-## 動画 1 — 編集し、見て、実行する（`damBreak`、約 94 秒）
+## 動画 1 — 編集し、見て、実行する（`damBreak`、約 116 秒）
 
 **シーン:** `damBreak-end-to-end`。**ケース:** 同梱の `tutorials/damBreak`。**主張:** 辞書と、それが記述する形状と、それを読み込むツールは 1 つのループであり、FoDE はそのループを閉じる — 編集から計算の完了まで、ウィンドウを離れずに。
 
@@ -59,7 +59,7 @@
 
 各ステップの `then`（表示時間）はナレーションの長さに合わせ、読み上げられる速度を目安にしています。3 文のナレーションが付くステップ（setFields ダイアログ）は 8 秒、`ファイルを保存します。` は 2 秒です。Run Solver ダイアログの並列実行の注記はあえて残しています。[動画 12](#動画-12--並列で計算するdambreak約-100-秒) がそこを引き継ぐからです。
 
-## 動画 2 — 辞書が絵になる（`topoSetShapes`、約 68 秒）
+## 動画 2 — 辞書が絵になる（`topoSetShapes`、約 91 秒）
 
 **シーン:** `topoSet-overlay-tour`。**ケース:** 同梱の `tutorials/topoSetShapes`。**主張:** 何も実行しないうちから、辞書が何を言っているかを見られる。実際この動画では何も実行しないので、OpenFOAM が入っていないマシンでも再生できる。
 
@@ -80,7 +80,7 @@
 
 守るべきは **0:15〜0:34**。形状のチェックを外し、メニューを閉じて結果を見て、また戻す。オーバーレイが絵ではなく道具であることを示すのはここだけです。なお、結果を見せる前にメニューを閉じているのは意図的です。メニューは十分に背が高く、変更対象の形状を覆ってしまうため、開いたままではこのショットの眼目そのものが隠れます。
 
-## 動画 3 — ケースをまたいで作業する（`cavity`、約 43 秒）
+## 動画 3 — ケースをまたいで作業する（`cavity`、約 72 秒）
 
 **シーン:** `cavity-boundary-and-compare`。**ケース:** 同梱の `tutorials/cavity/cavity` を `tutorials/cavity/cavityGrade` と比較。**主張:** FoDE はファイルを開くためではなく、ケースに対して作業するためのもの。
 
@@ -96,7 +96,7 @@
 
 `cavity` が小さなケースなのは承知の上で、表のショットのナレーションはそれを隠さずに認めています。2 フィールド 3 パッチなら手で読めます。主張しているのは、そうでなくなったときの話です。
 
-## 動画 4 — 表面のまわりにメッシュを切る（`motorBike`、約 73 秒）
+## 動画 4 — 表面のまわりにメッシュを切る（`motorBike`、約 101 秒）
 
 **シーン:** `motorBike-snappy-overlay`。**ケース:** 収録マシンの run ディレクトリ（`{cases}`）にある `motorBike`。ケースが同梱されていないため、clone しただけの状態では再現できない唯一の動画です。**主張:** `snappyHexMeshDict` の大半は目に見えないものへの参照であり、FoDE はそれを描く。
 
@@ -118,7 +118,7 @@
 
 `motorBike` にはサンプリング辞書 `system/cuttingPlane` もあり、FoDE はこれを領域全体を貫く平面として描きます。この動画が扱う形状を平面が覆い隠さないよう、シーンではサンプリングのオーバーレイをオフにしています（`"overlays": {"sampling": false}`）。サンプリング側の題材は、同梱でそのために作られた `tutorials/samplingShapes` です。
 
-## 動画 5 — 3 つのファイル、1 つのビュー（`samplingShapes`、約 50 秒）
+## 動画 5 — 3 つのファイル、1 つのビュー（`samplingShapes`、約 79 秒）
 
 **シーン:** `sampling-three-files-one-view`。**ケース:** 同梱の `tutorials/samplingShapes`。**主張:** サンプリングは、定義が仕様上あちこちのファイルに散らばる唯一のオーバーレイであり、パネルはそれを、どこに書いたかを覚えていなくても 1 つに組み立て直す。
 
@@ -136,7 +136,7 @@
 
 締めのショットがこの動画の中で最も地味なのは意図的です。40 秒かけて積み上げてきた 3D ビューではなく、ツリーとエディタで終えること自体が主張になっています。あの絵はこの 3 つのファイルから来ていて、これがそのうちの 1 つです。
 
-## 動画 6 — 5 つのメッシュ、1 つのケース（`snappyMultiRegionHeater`、約 28 秒）
+## 動画 6 — 5 つのメッシュ、1 つのケース（`snappyMultiRegionHeater`、約 80 秒）
 
 **シーン:** `multiRegion-five-meshes-one-case`。**ケース:** 同梱の `tutorials/snappyMultiRegionHeater`。**主張:** マルチリージョンのケースでは、ファイル一覧はもはや一覧ではなく地図になる。この一連の中で最も短く、3D ビューがまったく出てこない唯一の動画。
 
@@ -152,11 +152,11 @@
 
 本来の導入は `constant/regionProperties`（5 つのリージョンを文字どおり列挙しているエントリ）が自然でしたが、シーンを書いた時点ではこのファイルが解析できませんでした。そのリスト形式（`regions ( fluid (…) solid (…) );`）は、`regions` というキーが setFieldsDict の名前付き辞書形式に無条件で割り当てられていたため、名前のない琥珀色の `unknown_raw_entry` の行 2 つになっていました。この動画を撮ったことがきっかけで見つかり、その後修正済みです。現在は `regions` の 1 行として解析されます。シーンは引き続き heater の `thermophysicalProperties` から始まります。公開済みのテイクがそうなっていますし、1 つのファイルではなく*ファイル一覧*についての動画としては、そちらの方が導入に適しているからです。将来の再編集では regionProperties から始めてもよいでしょう。
 
-## 動画 7 — ワークフロー全体（`cavity`、約 3 分 41 秒）
+## 動画 7 — ワークフロー全体（`cavity`、約 4 分 27 秒）
 
-**シーン:** `cavity-full-workflow`。**ケース:** 同梱の `tutorials/cavity/cavity`。**主張:** 他の 6 本がそれぞれ切り出して見せているものは、実際には 1 つの連続した作業であり、それが 1 つのウィンドウに収まる。これは [SoftwareX 論文の Appendix A](https://doi.org/10.1016/j.softx.2026.102852)（icoFoam で解くリッドドリブンキャビティ）を、A.2 から A.7 までショットごとにそのまま撮ったものです。
+**シーン:** `cavity-full-workflow`。**ケース:** 同梱の `tutorials/cavity/cavity`。**主張:** 他の 6 本がそれぞれ切り出して見せているものは、実際には 1 つの連続した作業であり、それが 1 つのウィンドウに収まる。これは [SoftwareX 論文の Appendix A](https://doi.org/10.1016/j.softx.2026.102852)（icoFoam で解くリッドドリブンキャビティ）を、A.2 から A.7 までショットごとにそのまま撮ったものです。ただし 1 か所だけ違います。論文では **Add files** で `blockMeshDict.m4` を一覧に加えますが、現在の FoDE はこのファイルを最初から一覧に表示する（`blockMeshDict` の派生ファイルとして淡色で）ため、動画ではそれを指し示すだけにしています。
 
-論文の付録がそうしているため、この動画は `blockMesh` と `icoFoam` を Terminal に入力しています。同じ手順は今では Tools メニューにあり、[動画 1](#動画-1--編集し見て実行するdambreak約-94-秒) と [動画 12](#動画-12--並列で計算するdambreak約-100-秒) で見られます。この動画は更新せず、論文の記述どおりに残しています。
+論文の付録がそうしているため、この動画は `blockMesh` と `icoFoam` を Terminal に入力しています。同じ手順は今では Tools メニューにあり、[動画 1](#動画-1--編集し見て実行するdambreak約-116-秒) と [動画 12](#動画-12--並列で計算するdambreak約-100-秒) で見られます。この動画は更新せず、論文の記述どおりに残しています。
 
 レイアウトは 3D ビューなし。代わりに詳細パネルに実際の幅を与えます（畳んでいません）。スキーマのドロップダウンがショットの 1 つだからです。ウィンドウは**ケースを何も開いていない状態**で始まります。他のシーンにはない開き方で、最初の一幕がケースの到着そのものだからです。
 
@@ -164,31 +164,29 @@
 |---|---|---|---|
 | 0:00 | 空のウィンドウ | 何も読み込まれておらず、Tools メニューは正しく無効 | これは FoDE の論文にある実例です。リッドドリブンキャビティを icoFoam で解きます。何もない状態から結果まで、エディタを離れずに。 |
 | 0:08 | ケースライブラリ | **Case > Duplicate from Case Library…**、チュートリアルのツリーを開いたファイル選択 | ケースは他のケースの複製から始まります。ケースライブラリはチュートリアルの置き場所で、そこから複製すれば元は手つかずのままです。 |
-| 0:14 | Duplicate Case ダイアログ | コピー元、コピー先、リアルタイムのプレビュー、2 つのコピーモード | ダイアログが訊くのは、どこへ置くか、何という名前にするか、どこまでコピーするか — ディレクトリ全体か、FoDE が認識する辞書だけか。 |
-| 0:19 | 名前を付ける | `cavity_copy` → `cavity`、1 打ごとに追随するプレビュー | 既定では元の名前に copy が付きます。その接尾辞を外して、作業用ケースはただの cavity にします。 |
-| 0:28 | 開く | コピーが FoDE で開く。確認ダイアログには **Yes** と答える | そして、開きます。 |
-| 0:34 | ケースを構成する辞書 | `system`、`constant`、`0` にグループ分けされたファイル一覧 | ケース全体が 1 つのペインに出ています。system の controlDict、blockMeshDict、fvSchemes、fvSolution、constant の transportProperties、0 の速度・圧力場。3 つのディレクトリを歩いて回らなくても、ケースの中身が分かります。 |
-| 0:41 | `[+]` マーカー | `system` ヘッダを右クリック → **Add files from 'system'…** → `blockMeshDict.m4` | プラス付きのディレクトリには、既定では表示していないファイルがあります。 |
-| 0:44 | ファイルを出す | **Add files from 'system'…** を選択。ピッカーに `blockMeshDict.m4` が並ぶ | 出すよう指示すれば、このケースの分が出てきます。blockMeshDict.m4 です。出荷されている blockMeshDict の元になった m4 のソースです。 |
-| 0:50 | 一覧に加わる | **Select All**、**Add Selected**。ファイル一覧に `blockMeshDict.m4` が加わる | これで他のファイルと並んで一覧に入りました。 |
-| 0:55 | ツリーの controlDict | ツリーの行を選択、下のエディタが 29 行目までスクロールして強調 | controlDict をツリーに解析したところ。下のエディタは同じファイルをテキストとして持ち、ツリーに追随します。エントリを選ぶと、その元の行が強調されます。 |
-| 1:00 | スキーマ駆動の詳細パネル | `writeControl` 選択時の Key Help、Key Supported In、Key Note、Choices、Choice Help | writeControl を選ぶと、右の詳細パネルがそれを説明します。何をするキーで、どのディストリビューションが対応し、どんな値を取るのか。 |
-| 1:09 | 文書化された選択肢 | 開いたドロップダウン: `timeStep`、`runTime`、`adjustableRunTime`、`cpuTime`、`clockTime` | 選択肢は覚えておくものではなくドロップダウンで、timeStep、runTime、adjustableRunTime と、それぞれに注記が付きます。 |
-| 1:19 | ツリーのコンテキストメニュー | `fvSchemes` の `ddtSchemes` 上で: 値のコピー／貼り付け、追加、複製、コメントアウト、削除 | エントリはツリー上でそのまま編集できます。値のコピーと貼り付け、エントリの追加や複製、コメントアウトと後からの復元、削除まで。 |
-| 1:27 | 境界条件の表 | `p` と `U` を `fixedWalls` / `frontAndBack` / `movingWall` に対して並べた表 | 境界条件は場ごとのファイルにあるので、まとめて読むには全部開くことになります。Boundary タブはそれを 1 枚の表にします。すべてのパッチ、すべての場、そして各組に与えられたタイプ。壁は滑りなし、前後は empty です。これは 2 次元のケースだからです。 |
-| 1:39 | セルあたりの行数 | スピンボックスを 3 に。`fixedValue` の下に `value  uniform (1 0 0)` が現れる | セルあたりの行数を上げるとエントリも付いてくるので、名前だけでなく値も見えます。動く壁は上辺に沿って毎秒 1 メートルの一様な速度を持ちます。 |
-| 1:45 | セルと、その出どころ | `U` / `movingWall` セルを選択、`0/U` が 23 行目で開き、ステータスバーに *Parsed successfully* | セルを選ぶと、その出どころのファイルが該当エントリを強調した状態で開くので、修正は、それを見つけた表から 1 クリックです。 |
-| 1:51 | 転置 | **Transpose**。パッチとフィールドの軸が入れ替わる | パッチを縦に、あるいは場を縦に。考えやすいほうの向きで。 |
-| 1:55 | ターミナル | Terminal タブ。すでにケースディレクトリにいる | ケースは実行できる状態で、ターミナルはすでにそのディレクトリにいます。 |
-| 2:02 | blockMesh | 手入力し `log.blockMesh` に tee。ファイル一覧に `constant/polyMesh: 400 cells` が現れる | blockMesh が blockMeshDict からメッシュを作ります。辞書を編集したのと同じウィンドウの中で走り、ファイル一覧は書き出されたメッシュを拾います。 |
-| 2:13 | icoFoam | 残差が流れ、ファイル一覧に `Results: 0.1 0.2 0.3 0.4 0.5` が現れる | 続いて icoFoam が 0.5 秒まで解を進めます。400 セルなので、始まったと思えば終わっています。書き出される時間ディレクトリは、できた端から一覧に現れます。 |
-| 2:24 | 実行結果の要約 | `log.blockMesh` と `log.icoFoam` に対する **Tools > View Log Summary…** | 実行が残したログを、FoDE が要約します。何が走ったか、どこまで進んだか、最後の残差、そして途中で出たすべての警告。 |
-| 2:38 | ParaView | **Tools > Open Mesh in ParaView…**。開いているケースに対する `paraFoam -case` | そして結果は ParaView へ。開いているケースに対して、他と同じメニューから。ケースディレクトリで開き、メッシュとすべての場はすでに見つかっています。 |
-| 3:07 | Apply | ParaView で **Apply**。レンダービューにキャビティが現れる | Apply を押すと、キャビティがそこにあります。 |
-| 3:18 | 最終時刻 | VCR ツールバーの Last Frame ボタン。ビューが 0.5 秒へ飛ぶ | 最後に書き出された時刻へ飛びます。実行が終わった 0.5 秒です。 |
-| 3:29 | 速度の大きさ | `U` の magnitude で着色。上辺が赤く、その下に渦 | 速度の大きさで着色すれば、リッドドリブンキャビティがそこにあります。壁が上辺に沿って流体を引きずり、その下で主渦が回っています。1 つのケース、1 つのウィンドウ、空のエディタからここまで。 |
+| 0:17 | Duplicate Case ダイアログ | コピー元、コピー先、リアルタイムのプレビュー、2 つのコピーモード | ダイアログが訊くのは、どこへ置くか、何という名前にするか、どこまでコピーするか — ディレクトリ全体か、FoDE が認識する辞書だけか。 |
+| 0:28 | 名前を付ける | `cavity_copy` → `cavity`、1 打ごとに追随するプレビュー | 既定では元の名前に copy が付きます。その接尾辞を外して、作業用ケースはただの cavity にします。 |
+| 0:37 | 開く | コピーが FoDE で開く。確認ダイアログには **Yes** と答える | そして、開きます。 |
+| 0:43 | ケースを構成する辞書 | `system`、`constant`、`0` にグループ分けされたファイル一覧 | ケース全体が 1 つのペインに出ています。system の controlDict、blockMeshDict、fvSchemes、fvSolution、constant の transportProperties、0 の速度・圧力場。3 つのディレクトリを歩いて回らなくても、ケースの中身が分かります。 |
+| 1:01 | 一覧にある派生ファイル | `system` グループの `blockMeshDict.m4` をクリック。行は淡色表示で、テキストとして開く | blockMeshDict.m4 は最初から一覧にあり、淡色で表示されています。出荷されている blockMeshDict の元になった m4 のソースです。FoDE は辞書の派生ファイルを自動で一覧に加えます。OpenFOAM がこれを読むのは、コマンドで名前を指定したときだけです。 |
+| 1:16 | ツリーの controlDict | ツリーの行を選択、下のエディタが 29 行目までスクロールして強調 | controlDict をツリーに解析したところ。下のエディタは同じファイルをテキストとして持ち、ツリーに追随します。エントリを選ぶと、その元の行が強調されます。 |
+| 1:26 | スキーマ駆動の詳細パネル | `writeControl` 選択時の Key Help、Key Supported In、Key Note、Choices、Choice Help | writeControl を選ぶと、右の詳細パネルがそれを説明します。何をするキーで、どのディストリビューションが対応し、どんな値を取るのか。 |
+| 1:36 | 文書化された選択肢 | 開いたドロップダウン: `timeStep`、`runTime`、`adjustableRunTime`、`cpuTime`、`clockTime` | 選択肢は覚えておくものではなくドロップダウンで、timeStep、runTime、adjustableRunTime と、それぞれに注記が付きます。 |
+| 1:47 | ツリーのコンテキストメニュー | `fvSchemes` の `ddtSchemes` 上で: 値のコピー／貼り付け、追加、複製、コメントアウト、削除 | エントリはツリー上でそのまま編集できます。値のコピーと貼り付け、エントリの追加や複製、コメントアウトと後からの復元、削除まで。 |
+| 1:57 | 境界条件の表 | `p` と `U` を `fixedWalls` / `frontAndBack` / `movingWall` に対して並べた表 | 境界条件は場ごとのファイルにあるので、まとめて読むには全部開くことになります。Boundary タブはそれを 1 枚の表にします。すべてのパッチ、すべての場、そして各組に与えられたタイプ。壁は滑りなし、前後は empty です。これは 2 次元のケースだからです。 |
+| 2:15 | セルあたりの行数 | スピンボックスを 3 に。`fixedValue` の下に `value  uniform (1 0 0)` が現れる | セルあたりの行数を上げるとエントリも付いてくるので、名前だけでなく値も見えます。動く壁は上辺に沿って毎秒 1 メートルの一様な速度を持ちます。 |
+| 2:24 | セルと、その出どころ | `U` / `movingWall` セルを選択、`0/U` が 23 行目で開き、ステータスバーに *Parsed successfully* | セルを選ぶと、その出どころのファイルが該当エントリを強調した状態で開くので、修正は、それを見つけた表から 1 クリックです。 |
+| 2:33 | 転置 | **Transpose**。パッチとフィールドの軸が入れ替わる | パッチを縦に、あるいは場を縦に。考えやすいほうの向きで。 |
+| 2:37 | ターミナル | Terminal タブ。すでにケースディレクトリにいる | ケースは実行できる状態で、ターミナルはすでにそのディレクトリにいます。 |
+| 2:44 | blockMesh | 手入力し `log.blockMesh` に tee。ファイル一覧に `constant/polyMesh: 400 cells` が現れる | blockMesh が blockMeshDict からメッシュを作ります。辞書を編集したのと同じウィンドウの中で走り、ファイル一覧は書き出されたメッシュを拾います。 |
+| 2:55 | icoFoam | 残差が流れ、ファイル一覧に `Results: 0.1 0.2 0.3 0.4 0.5` が現れる | 続いて icoFoam が 0.5 秒まで解を進めます。400 セルなので、始まったと思えば終わっています。書き出される時間ディレクトリは、できた端から一覧に現れます。 |
+| 3:06 | 実行結果の要約 | `log.blockMesh` と `log.icoFoam` に対する **Tools > View Log Summary…** | 実行が残したログを、FoDE が要約します。何が走ったか、どこまで進んだか、最後の残差、そして途中で出たすべての警告。 |
+| 3:21 | ParaView | **Tools > Open Mesh in ParaView…**。開いているケースに対する `paraFoam -case` | そして結果は ParaView へ。開いているケースに対して、他と同じメニューから。ケースディレクトリで開き、メッシュとすべての場はすでに見つかっています。 |
+| 3:50 | Apply | ParaView で **Apply**。レンダービューにキャビティが現れる | Apply を押すと、キャビティがそこにあります。 |
+| 4:01 | 最終時刻 | VCR ツールバーの Last Frame ボタン。ビューが 0.5 秒へ飛ぶ | 最後に書き出された時刻へ飛びます。実行が終わった 0.5 秒です。 |
+| 4:12 | 速度の大きさ | `U` の magnitude で着色。上辺が赤く、その下に渦 | 速度の大きさで着色すれば、リッドドリブンキャビティがそこにあります。壁が上辺に沿って流体を引きずり、その下で主渦が回っています。1 つのケース、1 つのウィンドウ、空のエディタからここまで。 |
 
-再編集で残す価値があるのは 3 つです。**1:09** は、論文がもっとも紙幅を割いていて、かつ静止画では伝えにくいスキーマのドロップダウン。**1:45** は、境界条件の表がファイルと*行*まで出してくるところで、集約が元を取る瞬間。そして **2:13** は、ソルバーがまだ出力している最中にファイル一覧が時刻ディレクトリの行を生やすところで、「1 つのウィンドウで」という主張がさりげなく、しかし反論の余地なく示されます。
+再編集で残す価値があるのは 3 つです。**1:36** は、論文がもっとも紙幅を割いていて、かつ静止画では伝えにくいスキーマのドロップダウン。**2:24** は、境界条件の表がファイルと*行*まで出してくるところで、集約が元を取る瞬間。そして **2:55** は、ソルバーがまだ出力している最中にファイル一覧が時刻ディレクトリの行を生やすところで、「1 つのウィンドウで」という主張がさりげなく、しかし反論の余地なく示されます。
 
 FoDE 以外のアプリケーションを操作する唯一のシーンでもあります。ParaView は我々のウィンドウではないので意味的には何も解決できず、4 回のクリックは `point` ステップ — リハーサルのスクリーンショットから読み取ったピクセル座標です。収録がウィンドウマネージャのない既知のサイズのディスプレイ上で行われ、ParaView が毎回原点に 1280×800 で開くので成立しています。前提が変われば最初に壊れるのもここで、直すにはリハーサルとスクリーンショットを撮り直します。
 
@@ -218,7 +216,7 @@ FoDE 以外のアプリケーションを操作する唯一のシーンでもあ
 
 この収録は、ついでに「読むだけならコストがない」ことの検証にもなっています。`DetailPanel` は `currentTextChanged` からヘルプを更新するだけで、ノードを書き換えるのは **Apply Value** のときだけ。どのステップもそれを押していません。最後のフレームは、その保証ではなく証拠です。
 
-## 動画 9 — ケースはどこにあるのか（`cavity`、約 59 秒）
+## 動画 9 — ケースはどこにあるのか（`cavity`、約 93 秒）
 
 **シーン:** `case-browser-find-and-organise`。**ケース:** 同梱の `tutorials/cavity/{cavity,cavityGrade,cavityClipped}`・`tutorials/damBreak`・`tutorials/pitzDaily` を 1 つのスクラッチディレクトリへコピーし、閲覧できるケース群を作ります。**主張:** FoDE は開いている 1 つのケースのためだけでなく、手持ちのケース全体を扱う場所である。
 
@@ -459,14 +457,47 @@ LIBGL_ALWAYS_SOFTWARE=1 DISPLAY=:1 python3 tools/demo_driver.py cavity-full-work
 
 **それぞれの隣にある `<scene>.ja.srt` が日本語の字幕トラックです。** 英語のキューの時刻をそのまま使い、各行は本書の対応する行から取ります。`tools/make_ja_srt.py` が英語の各キューを [DEMO_SCRIPTS.md](DEMO_SCRIPTS.md) の表から一字一句一致で探し、同じ位置にある本書の行を使います。撮り直しやナレーションの編集の後には再実行してください。日本語のトラックが古いままだと `tests/tools/test_demo_specs.py` が失敗し、どの行とも一致しないキューは推測せずに拒否します。
 
-**公開版は Vimeo に置きます。** README や issue、リリースノートからリンクすべきなのはそちらです。GitHub は Markdown 内でリポジトリ相対の `.mp4` を再生しないので、動画を管理下に置いてもリンク以上の利点はありません。
+**公開版は Vimeo に置きます。** ナレーション付きで、言語ごとに 1 つのショーケースにまとめてあります（[英語](https://vimeo.com/showcase/12521790)、[日本語](https://vimeo.com/showcase/12521793)）。上の表は日本語版にリンクしています。README や issue、リリースノートからリンクすべきなのはそちらです。GitHub は Markdown 内でリポジトリ相対の `.mp4` を再生しないので、動画を管理下に置いてもリンク以上の利点はありません。
 
 収録は、起動元のデスクトップではなく**収録専用のネストされたディスプレイ**（Xephyr）上で行われます。ステップは実際のマウス・キーボード入力なので、使用中のデスクトップでは別のウィンドウが最前面に上がってクリックを奪い、入力はフォーカスの移った先へ流れてしまいます。設定は不要で、これが既定の動作です。例外は `--stage` で、シーンの開始状態でウィンドウを開いて停止し、目の前のディスプレイ上で手作業収録に使えるようにします。
 
-収録のたびに、動画の横に `.srt` が書き出されます。ナレーションが対応するフレームに合わせてタイミング付けされたもので、読み上げ用の台本であり、同梱する字幕トラックではありません。ツール自身が音声を出すことはありません。
+収録のたびに、動画の横に `.srt` が書き出されます。ナレーションが対応するフレームに合わせてタイミング付けされたものです。ドライバ自身は音声を出しません。音声はその同じファイルから後で付けます — [ナレーション](#ナレーション) を参照してください。
 
 **動画に収録者の名前を映してはいけません。** ギャラリーと同じ規則であり、シーンがケースをその場で開かず `/tmp` にコピーする理由でもあります。Log Summary ダイアログはログファイルからケースのパスをそのまま表示し、このリポジトリはホームディレクトリ以下にあるからです。
 
 この規則にはもう 1 つ手当てが必要でした。テイクは**ファイル選択ダイアログ**も開き、Qt 自身の選択ダイアログはサイドバーに **Home** のショートカットを出すため、そこから名前がフレームに入っていました。現在テイクは `XDG_CONFIG_HOME` を自身のスクラッチディレクトリへリダイレクトし、サイドバーをそのディレクトリで初期化します。これで全シーンのすべての選択ダイアログが一度に修正されます。また、以前は自身の `history` を残していた実際の `~/.config/QtProject.conf` を、収録が書き換えることもなくなりました。`$HOME` を意図的に触らない理由は [デモの収録](../DEVELOPER_ja.md#デモ動画の収録) を参照してください。
 
 撮り直しを公開する前には、**選択ダイアログが開いているフレーム**を確認してください。等間隔のサンプリングでは不十分です — この規則が対象としているのはまさにその瞬間です。
+
+### ナレーション
+
+`tools/narrate.py` は、字幕ファイルから動画に読み上げ音声を付けます。字幕がそのまま台本なので、別の原稿を持つ必要はありません。音声合成エンジンに各字幕を読ませ、字幕が出る時刻から話し始めるように並べて、`docs/demo/narrated/<scene>.mp4`（英語）と `<scene>.ja.mp4`（日本語）を、それぞれに合わせた字幕ファイルと一緒に書き出します。このフォルダは管理しません。中身はすべて、動画と字幕ファイルから作り直せます。
+
+```bash
+python3 tools/narrate.py floatingBody-related-cases     # 両言語
+python3 tools/narrate.py --all --lang en                # 全動画、英語
+```
+
+**声を収録に合わせるのではなく、収録を声に合わせます。** ステップの待ち時間は読む速さに合わせてあり、話す方が遅いので、そのままの収録に声を重ねると、次の場面が始まってもまだ前の字幕を話しています。`narrate.py` はその区間の映像を、両方が同時に終わるまで遅くします。1.5 倍程度までなら気になりませんが、それを超えるとスローモーションに見えます。解決策は、ドライバに各字幕を、読み上げにかかる時間だけ保持させることです:
+
+```bash
+python3 tools/narrate.py damBreak-end-to-end --durations /tmp/need.json
+DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --record --narration /tmp/need.json
+python3 tools/make_ja_srt.py
+python3 tools/narrate.py damBreak-end-to-end
+```
+
+`--durations` は字幕ごとに 2 言語の長い方を取ります。1 つの収録を両方で使うからです。`--narration` は、シーンの字幕が 1 つでも欠けているファイルを拒否します。古い台本に対して計った時間だからです。こうして収録した動画は引き延ばしが要らず、`narrate.py` は "slowest scene" の数値を表示しません。
+
+**使う声と、その一方が求めるクレジット。** 声は、音より先に利用条件で選びます。無料で入手できて音の良い声のいくつかは、非商用限定であったり、学習に使った録音のライセンスが示されていなかったりします。
+
+| 言語 | エンジンと声 | 利用条件 | クレジット |
+|---|---|---|---|
+| 英語 | [Piper](https://github.com/OHF-Voice/piper1-gpl)、`en_US-norman-medium`、元の速さより 15 % 遅く | 録音はパブリックドメイン | 不要 |
+| 日本語 | [VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/)、男声1（スタイル 10001）、元の速さ | **クレジットを表記すれば**商用・非商用問わず利用可（[利用規約](https://voicevox.hiroshiba.jp/nemo/term/)） | **VOICEVOX Nemo** |
+
+**日本語の動画には必ず「VOICEVOX Nemo」のクレジットを入れてください。** `narrate.py` は日本語の動画の最後に「音声：VOICEVOX Nemo」と書いた 3 秒のカードを付けるので、動画がどこに埋め込まれても転載されても、クレジットはファイルと一緒に残ります。アップロードするときは、同じ表記を動画の概要欄にも書いてください。VOICEVOX がまず求めているのはそちらです。同じ規約は、音声を機械学習に使うことも禁じています。
+
+どちらのエンジンもこのリポジトリには含まれません。`NARRATE_PIPER` で Piper のコマンドを、`NARRATE_PIPER_VOICE` で声のファイルを指定し、`VOICEVOX_URL` で起動中の VOICEVOX エンジンを指します（既定は localhost の Nemo エンジン自身のポート）。音声は声・速さ・文ごとに `docs/demo/narrated/cache/` にキャッシュされるので、撮り直しの後の再実行でエンジンが要るのは、変わった字幕の分だけです。
+
+**単語の読みは推測ではなく、表で決めます。** 英語の規則は `narrate.py` にあります（`SAY_EN`: `controlDict` は "control dict"、`fvSchemes` は "F V schemes" など。残った camelCase は単語に分けます）。日本語のエンジンは知らない英単語を 1 文字ずつ読んでしまうので、日本語字幕に出てくる英単語はすべて、カタカナの読みを `tools/narration_readings_ja.tsv` に持っています。読みを変えるにはこのファイルを編集してください。表にない単語が字幕にあると `tests/tools/test_narrate.py` が失敗します。ほかに気づく手段がなく、動画がそこで意味のない音を出すだけになるからです。アクセントはエンジン任せで、表にはありません。新しい動画は公開前に聞いて確かめてください。

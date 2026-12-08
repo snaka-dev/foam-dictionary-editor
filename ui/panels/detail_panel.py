@@ -24,6 +24,7 @@ from schemas import (
     KeySchema,
     choice_for_value,
     has_unmeasured_successor,
+    legacy_fallback,
     schema_for_file_key,
     supported_in_text,
 )
@@ -51,6 +52,26 @@ def _qualified_supported_in(schema_or_choice: object) -> str:
     if has_unmeasured_successor(tags):
         return f"{text} {tr('(newer releases not yet measured)')}"
     return text
+
+
+def _legacy_fallback_text(file_path: str | None, schema: KeySchema | None) -> str:
+    """The line a key of a renamed-but-still-read file needs under its tags.
+
+    `turbulenceProperties`' keys are tagged `Foundation v7`, which on its own
+    reads to a Foundation 12 user as "not read here" -- yet Foundation 8 on
+    still read the file whenever `momentumTransport` is missing. Only for keys
+    that Foundation reads at all; an OpenCFD-only key needs no such line.
+    """
+    hit = legacy_fallback(file_path)
+    if hit is None or schema is None:
+        return ""
+    if not any(t.startswith("Foundation") for t in schema.supported_in):
+        return ""
+    new, version = hit
+    return tr(
+        "Foundation {version} and later read this file only when "
+        "constant/{new} is missing: a legacy fallback that still works."
+    ).format(version=version, new=new)
 
 
 def _if_omitted_text(schema: KeySchema | None) -> str:
@@ -270,6 +291,9 @@ class DetailPanel(QWidget):
         self._apply_provenance(schema)
 
         key_supported_in = _qualified_supported_in(schema)
+        legacy = _legacy_fallback_text(file_path, schema)
+        if key_supported_in and legacy:
+            key_supported_in = f"{key_supported_in}\n{legacy}"
         self._key_supported_in_label.setText(key_supported_in)
         self._key_supported_in_label.setVisible(bool(key_supported_in))
 

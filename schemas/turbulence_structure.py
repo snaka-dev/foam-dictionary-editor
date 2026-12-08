@@ -62,6 +62,19 @@ from schemas._delta_models import MODEL_DOCS as DELTA_MODEL_DOCS
 from schemas._laminar_models import MODEL_DOCS as LAMINAR_MODEL_DOCS
 from schemas._turbulence_coeffs import MODEL_DOCS
 
+#: A dictionary Foundation renamed but never stopped reading under its old
+#: name: old name -> (new name, the first Foundation release that reads the
+#: old one only as a fallback). `momentumTransportModel::readModelDict` reads
+#: `constant/momentumTransport` and, when that has no header, falls back to
+#: `constant/turbulenceProperties` -- in every release v8-v14 (read in v8, v11
+#: and v14's momentumTransportModel.C; foamlore's sweep measures the file READ
+#: v7-v14). FoDE shows it as a legacy fallback that still works, not as
+#: support: the keys keep their `Foundation v7` tags, and the Detail pane and
+#: the file list say the rest. OpenCFD reads only the old name.
+LEGACY_FALLBACKS: dict[str, tuple[str, int]] = {
+    "turbulenceProperties": ("momentumTransport", 8),
+}
+
 TARGET_FILES = ("turbulenceProperties", "momentumTransport")
 
 # These dictionaries have structural keys of their own, but OpenFOAM's

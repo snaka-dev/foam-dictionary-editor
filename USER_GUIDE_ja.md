@@ -125,6 +125,7 @@ FoDE に同梱されている damBreak チュートリアル（`tutorials/damBre
   - [setFieldsDict オーバーレイ](#setfieldsdict-オーバーレイ)
   - [サンプリングオーバーレイ](#サンプリングオーバーレイ)
   - [関連ケースのオーバーレイ](#関連ケースのオーバーレイ)
+  - [extrudeMesh のプレビュー](#extrudemesh-のプレビュー)
   - [オーバーレイのクリップ表示](#オーバーレイのクリップ表示)
   - [境界面の色分け](#境界面の色分け)
   - [頂点テーブル](#頂点テーブル)
@@ -439,10 +440,11 @@ OpenFOAM は辞書のキーを折に触れて改名しており、2 つのフォ
 
 - **改名されたキー**には *Historical name — OpenFOAM reads '<新しい名前>' in <バージョン>* と表示されます。たとえば `convertToMeters` は `scale` に、`minMedianAxisAngle` は v1712 に `minMedialAxisAngle` へ改名されました。後者は Foundation 系では現在も受け付けられますが OpenCFD は v2212 で削除したため、同じ 1 行でも使用中の OpenFOAM によって挙動が変わります。
 - **効果のないエントリ**は警告色で *Has no effect — OpenFOAM reads '<別のキー>' instead* と表示されます。公式チュートリアルには現れるものの、どの OpenFOAM リーダも読まないキーであり、書いても何も変わりません。代表例は `meshQualityControls` の `minFlatness` です。motorBike チュートリアルが OpenFOAM-2.3.x 以来、両フォークでこのキーを出荷し続けている一方、実際に読まれるのは `minFaceFlatness` です。motorBike を出発点にしたケース（非常に多くのケースがそうです）では、その 1 行は無効なまま残っています。
+- **改名されても今も動くファイル。** Foundation は OpenFOAM 8 で `constant/turbulenceProperties` を `momentumTransport` に改名し、そのキーの説明は *Foundation v7* と示します。しかしそれ以降のどの Foundation リリースも、`momentumTransport` がないときは `turbulenceProperties` を読みます。そのためペインはキーのリリースの下に *Foundation 8 and later read this file only when constant/momentumTransport is missing: a legacy fallback that still works* を加え、ファイル一覧のそのファイルのツールチップも同じことを伝えます。OpenCFD が読むのは `turbulenceProperties` だけです。
 
 ### カバー範囲
 
-これらのヘルプ情報はスキーマモジュールから提供されます。組み込みスキーマは `controlDict`、`fvSchemes`、`fvSolution`、`blockMeshDict`、`snappyHexMeshDict`、`turbulenceProperties`／`momentumTransport` のエントリの大半をカバーしており、`div(phi,U)` や特定フィールドのソルバーブロックのように、ケース側の名前が付いたエントリも含みます。OpenFOAM は巨大なので、その他の辞書はまだ対象外です。スキーマのないキーでも詳細ペインにはキー名・型・値が表示されますが、ヘルプ欄は空白になります。不足している設定のスキーマは、独自のスキーマモジュール（Python ファイル）を作成し、**Settings > Manage Schema Modules…** から実行時に読み込むことで補完できます。
+これらのヘルプ情報はスキーマモジュールから提供されます。組み込みスキーマは `controlDict`、`fvSchemes`、`fvSolution`、`blockMeshDict`、`snappyHexMeshDict`、`turbulenceProperties`／`momentumTransport`、輸送物性・物理物性、そしてユーティリティの辞書 `decomposeParDict`、`topoSetDict`、`setFieldsDict`、`createPatchDict`、`createBafflesDict`、`refineMeshDict`、`extrudeMeshDict`、`meshQualityDict`、`surfaceFeatureExtractDict`／`surfaceFeaturesDict`、`fvConstraints`、`regionProperties`、`g` のエントリの大半をカバーしており、`div(phi,U)` や特定フィールドのソルバーブロックのように、ケース側の名前が付いたエントリも含みます。OpenFOAM は巨大なので、その他の辞書はまだ対象外です。スキーマのないキーでも詳細ペインにはキー名・型・値が表示されますが、ヘルプ欄は空白になります。不足している設定のスキーマは、独自のスキーマモジュール（Python ファイル）を作成し、**Settings > Manage Schema Modules…** から実行時に読み込むことで補完できます。
 
 新しいリリースに同梱されたモジュールは、一覧に自動的に追加されます。以前に削除したモジュールは削除されたままになります。
 
@@ -1162,6 +1164,7 @@ xterm ターミナルがアクティブな間は **⊞** ボタンが無効化�
 | **snappyHexMesh ▾** | `snappyHexMeshDict` オーバーレイ用のドロップダウンメニューで、構成は **topoSet ▾** と同じです: マスタートグル、**Show all shapes** / **Hide all shapes**、カテゴリカラーの凡例、シェイプごと・保持点ごとの表示切替、**Non-geometric sources (N)** サブメニュー（「[snappyHexMeshDict オーバーレイ](#snappyhexmeshdict-オーバーレイ)」参照）。 |
 | **setFields ▾** | `setFieldsDict` オーバーレイ用のドロップダウンメニューで、構成は **topoSet ▾** と同じです: マスタートグルの **Show setFields regions**、**Show all shapes** / **Hide all shapes**、領域カラーの凡例、描画可能な領域ごとの表示切替、**Non-geometric sources (N)** サブメニュー（「[setFieldsDict オーバーレイ](#setfieldsdict-オーバーレイ)」参照）。 |
 | **sample ▾** | サンプリングオーバーレイ — `controlDict` の `functions {}` ブロックまたはスタンドアロンのサンプリング辞書に定義されたプローブ点・サンプル線・サンプル平面 — 用のドロップダウンメニューで、構成は **topoSet ▾** と同じです（「[サンプリングオーバーレイ](#サンプリングオーバーレイ)」参照）。 |
+| **extrude ▾** | [extrudeMesh のプレビュー](#extrudemesh-のプレビュー)のドロップダウンメニュー。`extrudeMeshDict` が作るもの — 押し出した元のパッチに、wedge の軸と円弧、または直線押し出しの矢印を添えたもの — です。 |
 | **cases ▾** | [関連ケースのオーバーレイ](#関連ケースのオーバーレイ)のドロップダウンメニュー。開いているケースと組になっているケース（重合格子のメインケースとメッシュ用ケース）のブロックメッシュです。単独のケースでは空です。 |
 | **Refresh** | 現在のツリーからジオメトリを再抽出して再描画します。プレビューモード中はすべてのプレビュー編集を破棄してツリーの値に戻します。 |
 | **Preview** | `vertices` ブロックに変数参照（`$varName`）が含まれる場合のみ表示されます。このボタンはメインツールバーではなく **Vertices** パネル内（テーブルの上部）に表示されます。クリックするとプレビューモードになり、テーブルセルが編集可能になって各変更が即座に 3D ビューへ反映されますが、ツリーとファイルは変更されません。プレビューモード中は黄色いバナーが表示されます。**Refresh** をクリックするとプレビューモードを終了して元の値に戻ります。 |
@@ -1277,6 +1280,14 @@ xterm ターミナルがアクティブな間は **⊞** ボタンが無効化�
 **cases ▾** メニューには、関連ケースごとの行と色見本、**Show all** / **Hide all**、マスタースイッチがあります。描かれるのは相手のケース自身の `system/blockMeshDict`（変数と `#include` は解決済み）で、描画のためだけに読みます。相手のケースを開いたり変更したりはせず、その頂点をここから編集することもできません。ファイルリストを再読み込みするたび（**⟳** ボタン）に読み直すので、相手のケースで保存した変更はそのときに反映されます。
 
 表示しないものが 3 つあります。`blockMeshDict` のないケース（たとえばサーフェスから `extrudeMesh` で作るメッシュ）は何も描きません。輪郭は辞書に書かれたとおりのブロックで、そのケースが後から実行する `topoSet`/`subsetMesh` や `snappyHexMesh` の前の形です。メッシュから切り抜かれる物体は、輪郭からは切り抜かれません。位置も辞書のとおりで、メッシュの移動には追従しません。辞書のオーバーレイと違い、関連ケースのメッシュは開いているケースのメッシュで[クリップ](#オーバーレイのクリップ表示)されず、STL エクスポートの対象にもなりません。同じフォルダのスクリプトから実行されるだけで、間に `mergeMeshes` のないケースは描きません。
+
+### extrudeMesh のプレビュー
+
+**extrude ▾** メニューは、`system/extrudeMeshDict` が作るものを、何も実行せずにビューに重ねて表示します。元のパッチを、選んだモデルが動かすとおりに押し出した形をオリーブ色で描き、元の面は塗りつぶします。`wedge`・`sector`・`cyclicSector` では軸を赤い線で、パッチの中央を通る円弧を赤で添え、どちら向きにどれだけ回すかを示します。`linearNormal`・`linearDirection` の押し出しでは矢印を添えます。辞書や、パッチの元の blockMeshDict を編集するとすぐに描き直します — wedge の `angle` を 1 から 30 に変えると開いた形が見えます。
+
+パッチは、このケースまたは `sourceCase` が指すケース（`"<case>"`、`"$FOAM_CASE"`、または `"../cavity"` のような相対パス）の `blockMeshDict` から取ります。`constructFrom surface` では表面ファイルそのもの（`.stl`・`.obj`・`.vtk`、圧縮の有無を問わず）を読みます。設定をどこから読むかは、[Check Case](#check-case) と同じく、実行する OpenFOAM に従います。OpenFOAM が書かれたとおりには読まない `extrudeMeshDict` は、Check Case への案内付きで **Non-geometric sources** の下に並びます。
+
+描かないもの（理由は行に表示）: `snappyHexMesh` で作る元メッシュ、`extrudeMesh` の前に `transformPoints`（または `rotateMesh`・`mirrorMesh`）を実行するスクリプトのあるケース（パッチがもう blockMeshDict の位置にないため）、ほかの変数で書かれた `sourceCase`、そして `radial`・`sphericalRadial`・`cylindricalRadial`・`sigmaRadial`・`polyline`・`offsetSurface`・`path` の各モデル。パッチは書かれたとおりのブロックから描くので、曲線エッジは直線になります。プレビューは STL エクスポートの対象になりません。
 
 ### オーバーレイのクリップ表示
 
@@ -1491,6 +1502,7 @@ OpenCFD の `visualization/surfaces` テンプレートは入れ子のリスト�
 - **decomposeParDict**: `simple` と `hierarchical` 法では `n` の積が `numberOfSubdomains` と一致しないと、`decomposePar` が "Wrong number of … divisions" で停止します。`numberOfSubdomains` と食い違う `processor*` ディレクトリも報告します。
 - **ソルバーが読む辞書**（よく使う非圧縮性ソルバー: `icoFoam`、`simpleFoam`、`pimpleFoam`、`pisoFoam` とその派生、および Foundation の `foamRun` + `incompressibleFluid`）: `transportProperties`/`physicalProperties` と `turbulenceProperties`/`momentumTransport`。`physicalProperties` のように OpenFOAM Foundation の名前しかないケースは、旧名しか読まない OpenCFD 版 OpenFOAM では報告します。Foundation は両方を読みます。
 - **重合格子の設定**（OpenCFD の `over…Foam` ソルバー。「[組になっているケース](#組になっているケース)」参照）: `fvSchemes` に `oversetInterpolation` 辞書がない、または開始時刻・`0.orig/`・`constant/` のどこにも `zoneID` の場がない（どちらが欠けても、ソルバーは起動時に停止します）。ケースのスクリプトの `mergeMeshes . ../case` の行が指すケースのフォルダがない（背景ケースだけをコピーするとこうなります）。そして、2 つの `blockMeshDict` から読み取れる、どんな設定でもあり得ない位置関係が 2 つ: 取り込むメッシュがこのケースのメッシュにまったく触れていない、または 10 倍以上の大きさで全体を含んでいる（たいていは、片方のファイルがミリメートルで書かれ `scale` がない場合です）。背景の外にはみ出しているだけのメッシュは正しい設定なので、報告しません。
+- **extrudeMeshDict**。実行する OpenFOAM が読むとおりに読みます。モデルの設定を書く場所はフォークとリリースで違うため、別のバージョンのチュートリアルから写した辞書がよくある原因です: そのリリースにない押し出しモデル（`radial` が Foundation 12 で `sphericalRadial` になったように改名だけなら、そこでの名前も示します）、単語を読むリリースに辞書として書いた `extrudeModel { … }`、別のリリースでの辞書名の下にある設定（Foundation 13 以降が `wedgeCoeffs` を読む所の `sectorCoeffs`）、Foundation が `axisPt` を読む所にある OpenCFD の `point`、そして設定の欠落やリリースが見ない場所への記述（Foundation 14 は `nLayers` と `expansionRatio` をモデルの辞書の中に求めます）。OpenFOAM のインストールが分かっているときだけ確認します。
 
 しないこと: 確信が持てないときは何も言いません。たどれない `#include` や `$macro` を使う場、メッシュが `snappyHexMesh` などで作られまだ生成されていないケース、各リージョンのメッシュができる前のマルチリージョンのケースはチェックせず、一覧の下の注記でそのことを伝えます。メッシュ生成の後にもう一度 Check Case を実行してください。ファイルを変更することはありません。
 
@@ -1728,6 +1740,8 @@ FoDE が認識できるエラーでログが終わっている場合は、タブ
 **凡例。** **Legend** の横のリストで位置を選びます。**Best**（matplotlib がいちばん空いている隅を選びます）、四隅や各辺、またはプロットの外側の **Outside right**（線が混んでいて中に置く場所がないときに）です。凡例はマウスでドラッグして動かすこともできます。離した位置にとどまり（プロットの内側。外側に置くには **Outside right** を使います）、リストは **Where dragged** になり、保存する画像やエクスポートするスクリプトでも同じ位置に置かれます。gnuplot には「best」に当たる配置がないため、gnuplot では **Best** は gnuplot の既定の右上になります。
 
 **線ごとの設定。** チェックした列を右クリックして **Line Settings…** を選ぶと、その線の凡例の文字（空欄なら自動）、サンプリングラインならその **Sample time**（**Latest** なら実行中のケースに追従します）、プロットする相手の列（たとえばサンプリングラインの `k` を位置ではなく `U_x` に対して）、色、線種、マーカー、線幅を設定できます。色、線種、マーカー、線幅には matplotlib の選択に従う **Default** があり、触らなかった線は順に次の色を使い続けます。保存する画像やエクスポートするスクリプトでも、線は同じように描かれます。データセットのすべての線を一度に別の列に対してプロットするには（たとえばサンプリングラインの `U_x`、`U_y`、`p` を `y` に対して）、データセットを右クリックして **Plot Against**（またはチェックした列を右クリックして **Plot Data Set Against**）を選び、列を選んでください。後からチェックした線もそれに従い、**…（既定）** でデータセット自身の既定に戻ります。1 本の線だけを変えるには、これまでどおり **Line Settings…** を使います。位置を縦軸にして断面を立てて描くには **Swap X and Y** をチェックします。
+
+**線の正規化とずらし。** **Line Settings…** の **Transform** 欄では、各値を *(値 − shift) ÷ scale* として描きます。線の値と X の列で別々に設定できます。位置なら `(x − x₀)/D`、圧力係数なら `(p − p_ref)/(½ρU²)`、ミリメートルにするなら scale に `0.001` です。空欄の部分は変えません。欄には数値のほか、`0.5*1.2*10^2`、`(1+2)/3`、`2*pi` のような四則演算の式も書けます（それ以外は書けません）。欄が数値として読めないとき、または scale が 0 のときは OK を押せません。**Use this transform for every plotted line** をチェックすると、プロットのすべての線に同じ変換を使います。自動の軸ラベルは、入力したとおりの変換を `(p - 101325) / (0.5*1.2*10^2)` のように表示します。整えたいときはラベルを自分で入力してください。変換は軸ではなくデータに付くので、**Swap X and Y** でもいっしょに移ります。保存する画像、エクスポートするスクリプト、gnuplot のスナップショット、アニメーションのコマ、**Export Data** はどれも変換後の値を使います。Export Data では列見出しと `.source.txt` にそのことが書かれます。**Save as CSV**、**Copy as Table**、**Open File** はファイルのままのデータを表示します。列どうしの計算（`p` と `U` の列から Cp を求めるなど）はできません。
 
 **見えているのは保存する画像です。** プロットは **Image size** の大きさで描かれます。**Save Image…** が書くファイルと同じ形、プロットに対して同じ文字の大きさ、同じ目盛り、同じ凡例の位置で描き、ウィンドウに収まるよう拡大・縮小します。形が違う部分は灰色の余白になり、横の *78 % でプレビュー* が表示の倍率を示します。そのため、小さな図で長い凡例が軸ラベルに重なるなら、ここでも先に重なって見え、幅、高さ、文字の大きさを変えるとその効果がすぐに見えます。文字は描く大きさで測られるので、プレビューとファイルは 1 ピクセル程度違うことがあります。図ではなくデータを見たいときは、**Fit to window** にチェックを入れると、プロットがウィンドウいっぱいに表示されます。
 
@@ -2216,9 +2230,10 @@ This offering is not approved or endorsed by OpenCFD Limited, producer and distr
 ## 謝辞
 
 - [PySide6 (Qt for Python)](https://doc.qt.io/qtforpython/) — GUI フレームワーク（LGPL v3）。
-- [pyVista](https://pyvista.org/) / [VTK](https://vtk.org/) — 辞書の 3D ビューア（BSD-3-Clause、オプション）。
+- [pyVista](https://pyvista.org/) / [pyvistaqt](https://qtdocs.pyvista.org/) / [VTK](https://vtk.org/) — 辞書の 3D ビューア（BSD-3-Clause、pyvistaqt は MIT、オプション）。
+- [Matplotlib](https://matplotlib.org/) — Plot Results（PSF ベースの Matplotlib License、オプション）。
 - [xterm.js](https://xtermjs.org/) — ターミナルパネルで使用するターミナルエミュレータ（MIT）。初回起動時に jsDelivr から自動ダウンロードされ `ui/xterm/` にキャッシュされます。
-- [pytest](https://pytest.org/) / [pytest-qt](https://pytest-qt.readthedocs.io/) — テストフレームワーク（開発時のみ）。
+- [gnuplot](http://www.gnuplot.info/) / [ParaView](https://www.paraview.org/) — インストールされていれば FoDE から利用できる別のプログラム：gnuplot は foamMonitor のプロットと Plot Results が書き出すスクリプトの描画に、ParaView はケースの表示に使用。
 - [PyInstaller](https://pyinstaller.org/) — スタンドアロン実行ファイルのビルドに使用。
 
 [OpenFOAM Foundation](https://openfoam.org/) および [OpenCFD / ESI Group](https://www.openfoam.com/) をはじめ、OpenFOAM をフリーのオープンソース CFD ソフトウェアとして開発・維持してきたすべての貢献者の方々に深く感謝いたします。

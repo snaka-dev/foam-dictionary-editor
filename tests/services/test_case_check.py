@@ -578,4 +578,67 @@ def test_every_code_is_declared():
         cc.STOP_AT_LEFT, cc.DECOMPOSITION_PRODUCT, cc.PROCESSOR_COUNT, cc.MISSING_DICTIONARY,
         cc.OTHER_FORK_DICTIONARY, cc.OVERSET_NO_INTERPOLATION, cc.OVERSET_NO_ZONE_ID,
         cc.MERGE_CASE_MISSING, cc.OVERSET_NO_OVERLAP, cc.OVERSET_ENCLOSES,
+        cc.EXTRUDE_MODEL_UNKNOWN, cc.EXTRUDE_MODEL_DICT, cc.EXTRUDE_KEY_MISSING,
+        cc.EXTRUDE_KEY_MISPLACED, cc.EXTRUDE_COEFFS_MISNAMED,
     } == cc.FINDING_CODES
+    assert cc.EXTRUDE_CODES <= cc.FINDING_CODES
+
+
+# ── extrudeMesh ──────────────────────────────────────────────────────────────
+
+F12_WEDGE = header("dictionary", "extrudeMeshDict") + """
+constructFrom patch;
+sourceCase "$FOAM_CASE";
+sourcePatches (front);
+exposedPatchName back;
+extrudeModel wedge;
+sectorCoeffs
+{
+    axisPt (0 0 0);
+    axis (0 -1 0);
+    angle 1;
+}
+flipNormals false;
+mergeFaces false;
+"""
+
+
+class TestExtrude:
+    def test_as_written_for_its_release(self, cavity: Path, tmp_path: Path):
+        write(cavity / "system" / "extrudeMeshDict", F12_WEDGE)
+        assert codes(cc.check_case(str(cavity), installation=installation(tmp_path, "12"))) == []
+
+    def test_another_release(self, cavity: Path, tmp_path: Path):
+        write(cavity / "system" / "extrudeMeshDict", F12_WEDGE)
+        result = cc.check_case(str(cavity), installation=installation(tmp_path, "13"))
+        assert [(f.code, f.severity, f.path, f.line) for f in result.findings] == [
+            (cc.EXTRUDE_COEFFS_MISNAMED, cc.ERROR, os.path.join("system", "extrudeMeshDict"), 8),
+        ]
+        assert result.findings[0].args["release"] == "OpenFOAM-13"
+        assert result.findings[0].args["want"] == "wedgeCoeffs"
+
+    def test_release_names(self, cavity: Path, tmp_path: Path):
+        write(cavity / "system" / "extrudeMeshDict", F12_WEDGE.replace(
+            "extrudeModel wedge;", "extrudeModel { type wedge; }"))
+        for version, name in (("v2606", "OpenFOAM v2606"), ("12", "OpenFOAM-12")):
+            result = cc.check_case(str(cavity), installation=installation(tmp_path, version))
+            assert codes(result) == [cc.EXTRUDE_MODEL_DICT]
+            assert result.findings[0].args["release"] == name
+
+    def test_silent_without_installation(self, cavity: Path):
+        write(cavity / "system" / "extrudeMeshDict", F12_WEDGE)
+        assert codes(cc.check_case(str(cavity))) == []
+
+    def test_silent_when_an_include_could_supply_keys(self, cavity: Path, tmp_path: Path):
+        write(cavity / "system" / "extrudeMeshDict",
+              F12_WEDGE.replace("flipNormals false;", '#include "extra"\nflipNormals false;'))
+        assert codes(cc.check_case(str(cavity), installation=installation(tmp_path, "13"))) == []
+
+    def test_unsaved_buffer_counts(self, cavity: Path, tmp_path: Path):
+        path = write(cavity / "system" / "extrudeMeshDict", F12_WEDGE)
+        fixed = F12_WEDGE.replace("sectorCoeffs", "wedgeCoeffs")
+        result = cc.check_case(
+            str(cavity), installation=installation(tmp_path, "13"),
+            read_text=lambda p: fixed if p == str(path) else None,
+        )
+        assert codes(result) == []

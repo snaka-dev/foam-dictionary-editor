@@ -1346,6 +1346,9 @@ class PlotResultsDialog(QDialog):
             return
         if dialog.exec() == QDialog.DialogCode.Accepted:
             dialog.apply_to(series)
+            if dialog.transform_all:
+                for other in self._series:
+                    dialog.apply_transform_to(other)
             self._schedule_replot()
         dialog.deleteLater()
 
@@ -2042,6 +2045,7 @@ class PlotResultsDialog(QDialog):
                 label=r.label, source=src, table=table, column=s.column,
                 time=s.time if src.kind == "profile" else None, files=r.files,
                 x_column=r.x_name,
+                x_shift=s.x_shift, x_scale=s.x_scale, shift=s.shift, scale=s.scale,
             ))
         return out
 

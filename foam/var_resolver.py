@@ -14,7 +14,15 @@ from collections.abc import Iterator
 
 from foam.nodes import FoamNode
 
-_EVAL_VALUE_RE = re.compile(r'^#eval\s*\{\s*([^}]+)\}')
+# An `#eval` and its expression, in either spelling: `#eval{ … }` or the
+# verbatim `#eval #{ … #}` the OpenCFD tutorials use. The expression is group
+# 1 or group 2; `eval_body` picks whichever matched.
+EVAL_RE = re.compile(r'#eval\s*(?:#\{(.*?)#\}|\{([^}]+)\})', re.DOTALL)
+
+
+def eval_body(m: re.Match) -> str:
+    """The expression an EVAL_RE match holds, whichever spelling it used."""
+    return m.group(1) if m.group(1) is not None else m.group(2)
 
 # The functions and constants an #eval expression may name. OpenFOAM's own
 # expression grammar is far larger, but these are the ones that appear in
@@ -144,6 +152,35 @@ def _candidates(
         yield child
 
 
+def _seed_scoped(
+    root: FoamNode, skip_keys: frozenset[str], var_map: dict[str, str]
+) -> None:
+    """Add the number entries of top-level dictionaries under their scoped
+    names, ``$!dict/key`` (Foundation), ``$/dict/key`` (OpenCFD) and
+    ``$dict/key`` (``domain { xMin -4; }`` gives ``!domain/xMin``). Literal
+    numbers only: a ``$x`` inside a dictionary is looked up from that
+    dictionary outwards, which this flat map cannot do, and a wrong value is
+    worse than none.
+    """
+    def walk(node: FoamNode, prefix: str, depth: int) -> None:
+        for child in node.children or []:
+            if not child.name:
+                continue
+            scoped = f"{prefix}/{child.name}" if prefix else child.name
+            if child.node_type == "dictionary":
+                if depth < 4:
+                    walk(child, scoped, depth + 1)
+            elif prefix and child.node_type in ("scalar", "int"):
+                var_map.setdefault(scoped, str(child.value))
+                var_map.setdefault("!" + scoped, str(child.value))
+                var_map.setdefault("/" + scoped, str(child.value))
+
+    for child in root.children:
+        if child.node_type == "dictionary" and child.name and child.name not in skip_keys \
+                and child.name != "FoamFile":
+            walk(child, child.name, 1)
+
+
 def build_var_map(
     root: FoamNode,
     skip_keys: frozenset[str] = frozenset(),
@@ -163,6 +200,7 @@ def build_var_map(
     for child in _candidates(root, skip_keys):
         if child.node_type in ("scalar", "int"):
             var_map[child.name] = str(child.value)
+    _seed_scoped(root, skip_keys, var_map)
 
     for _ in range(len(root.children) + 1):
         prev_len = len(var_map)
@@ -176,13 +214,13 @@ def build_var_map(
                     var_map[child.name] = var_map[ref]
 
         for child in _candidates(root, skip_keys, var_map):
-            if child.node_type not in ("word", "compound"):
+            if child.node_type not in ("word", "compound", "code"):
                 continue
             val_str = str(child.value).strip()
-            m = _EVAL_VALUE_RE.match(val_str)
+            m = EVAL_RE.match(val_str)
             if not m:
                 continue
-            result = eval_foam_expr(substitute_vars(m.group(1), var_map))
+            result = eval_foam_expr(substitute_vars(eval_body(m), var_map))
             if result is not None:
                 var_map[child.name] = result
 
@@ -190,7 +228,7 @@ def build_var_map(
             if child.node_type not in ("word", "compound"):
                 continue
             val_str = str(child.value).strip()
-            if _EVAL_VALUE_RE.match(val_str):
+            if EVAL_RE.match(val_str):
                 continue
             substituted = substitute_vars(val_str, var_map)
             result = eval_foam_expr(substituted)

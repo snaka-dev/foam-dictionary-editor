@@ -30,6 +30,8 @@ from services.plot_spec import (
     font_kwargs,
     legend_kwargs,
     style_kwargs,
+    transform_of,
+    transformed_name,
 )
 
 READER_PATH = Path(__file__).resolve().parent / "plot_data" / "_reader.py"
@@ -76,6 +78,9 @@ def python_script(
             f"        \"column\": {s.series.column!r},\n"
             f"        \"x_column\": {s.x_name!r},\n"
             f"        \"style\": {style_kwargs(s.series)!r},\n"
+            # (shift, scale): each value drawn as (value - shift) / scale.
+            f"        \"x_transform\": {transform_of(s.series.x_shift, s.series.x_scale)!r},\n"
+            f"        \"transform\": {transform_of(s.series.shift, s.series.scale)!r},\n"
             "        \"files\": [\n"
             + "".join(f"            {f!r},\n" for f in s.files)
             + "        ],\n"
@@ -117,7 +122,16 @@ def python_script(
         '    xs, ys = table.column(s["x_column"]), table.column(s["column"])',
         "    # Points where either coordinate is missing are dropped, joining the line.",
         "    keep = [(a, b) for a, b in zip(xs, ys) if not (math.isnan(a) or math.isnan(b))]",
-        "    return [a for a, _ in keep], [b for _, b in keep]",
+        "    return (scaled([a for a, _ in keep], s[\"x_transform\"]),",
+        "            scaled([b for _, b in keep], s[\"transform\"]))",
+        "",
+        "",
+        "def scaled(values, transform):",
+        '    """*values* as (value - shift) / scale; unchanged when *transform* is None."""',
+        "    if transform is None:",
+        "        return values",
+        "    shift, scale = transform",
+        "    return [(v - shift) / scale for v in values]",
         "",
         "",
         "def draw(fig):",
@@ -305,7 +319,8 @@ def gnuplot_data(resolved: Resolved) -> str:
     for i, s in enumerate(resolved.series):
         lines = [f"# index {i}: {_one_line(s.label)}"]
         lines += [f"# from {_one_line(f)}" for f in s.files]
-        names = (s.x_name, s.series.column)
+        names = (transformed_name(s.x_name, s.series.x_shift, s.series.x_scale),
+                 transformed_name(s.series.column, s.series.shift, s.series.scale))
         lines.append("# " + "\t".join(reversed(names) if resolved.swap_axes else names))
         lines += [f"{x!r}\t{y!r}" for x, y in zip(s.x, s.y)]
         blocks.append("\n".join(lines))

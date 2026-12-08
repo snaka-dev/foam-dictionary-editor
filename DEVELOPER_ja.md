@@ -161,6 +161,8 @@ GitHub のリポジトリにはブランチが 2 つあります:
 - **`main`** — リリースごとに 1 コミット（`Release vX.Y.Z`）で、軽量タグ `vX.Y.Z` と GitHub の Release を付けます。既定のブランチです。
 - **`dev`** — 機能が 1 つ仕上がるたびに 1 コミット（`Dev snapshot YYYY-MM-DD`）。タグも Release も付けません。リリースの後で `main` を `dev` にマージし、`dev` を追う人が force-push に出会わないようにします。
 
+<https://snaka-dev.github.io/foam-dictionary-editor/> のドキュメントサイトは、これらと同じ Markdown ファイルです。`.github/workflows/pages.yml` が `main` への push ごとに MkDocs Material（`mkdocs.yml`、`tools/site_hooks.py`）でビルドして GitHub Pages に公開するので、リリースでサイトが更新され、`dev` スナップショットでは更新されません。新しいページは `mkdocs.yml` の `nav` に追加してください。そこに挙げたページだけが配置されます。ローカルでのプレビューは `pip install -r requirements-docs.txt && mkdocs serve` です。ビルドは `#variants-1` / `#バリアント-1` について 2 件のアンカー警告を出しますが、想定どおりです（MkDocs が確認した後にフックがそのリンクを直す）。そのためワークフローは `--strict` を使いません。リポジトリの Settings > Pages > Source は **GitHub Actions** にしておく必要があります。
+
 ### パッケージのビルド
 
 `build_linux.sh` は `requirements-packaging.txt` をインストールし、`build/` と `dist/` を掃除して、`foam-dictionary-editor.spec` を onedir モードで PyInstaller に掛け、README と実行時メモを `dist/foam-dictionary-editor/` に追加します。`foam_dict_editor.spec` と `main.spec` は参考用に残してある以前の spec です。xterm.js のターミナル資産は同梱しません。`package.json`（と `package-lock.json`）は、ターミナルが実行時にダウンロードするパッケージを正確なバージョンで記録しています。実際に使う URL と SHA-256 チェックサムは `ui/widgets/_xterm_widget.py` の `_XTERM_FILES` にあり、両者のバージョンが食い違うと `tests/ui/test_xterm_download.py` が失敗します。
@@ -179,12 +181,15 @@ GitHub のリポジトリにはブランチが 2 つあります:
 - `tools/demo_driver.py` — `tools/demo_specs.json` をもとに `docs/DEMO_SCRIPTS.md` の動画を操作・収録する。開始状態はスクリーンショット spec と同じ `WindowState` で、その後を実際の X 入力（xdotool）で操作し、収録専用のネストされたディスプレイ上で ffmpeg により収録する（「デモ動画の収録」参照）。
 - `tools/demo_paraview_profile/` — 収録時の ParaView 設定。Qt はこの状態を全部まとめて復元するため手書きではなく `make_paraview_demo_profile.sh` で生成する。初回起動の ParaView がウィンドウ全面に出す Getting Started スプラッシュを抑止する。
 - `tools/make_ja_srt.py` — `docs/demo/<scene>.ja.srt` を書く。英語のキューの時刻を使い、各行は `docs/DEMO_SCRIPTS_ja.md` の対応する行から取る。`--check` は古いトラックを報告し、デモ spec のテストがこれを実行する。
+- `tools/narrate.py` — 字幕ファイルから動画に読み上げ音声を付ける。各字幕を音声合成エンジン（英語は Piper、日本語は起動中の VOICEVOX Nemo。どちらもこのリポジトリには含まれない）に読ませ、字幕が出る位置に並べて `docs/demo/narrated/` に書き出す。`--durations` は各字幕の読み上げにかかる時間を書き出し、`demo_driver.py --narration` がそれを使って各場面をその長さだけ保持する。日本語の声の利用規約は「VOICEVOX Nemo」のクレジットを求めており、ツールが最後のカードに入れる（`docs/DEMO_SCRIPTS_ja.md` の「ナレーション」を参照）。
+- `tools/narration_readings_ja.tsv` — 日本語ナレーションが字幕中の英単語をどう読むか。1 行に単語とカタカナ。表にない単語が字幕にあると `tests/tools/test_narrate.py` が失敗する。
 - `tools/make_paraview_demo_profile.sh` — 上記プロファイルを使い捨ての ParaView を操作して再生成する。ParaView のバージョンが変わったときに必要: 設定ファイル名にバージョンが入るため、別のビルドは他バージョンが書いたものを無視する。
 - `tools/demo_specs.json` — 動画のシーン一覧。シーンごとの開始状態と、それを操作する steps・ナレーション・表示時間。
 - `tools/generate_foam_keywords.py` — `app_config/keyword_generator.py` の CLI ラッパー。`--dir` でインストールルートを指定（デフォルト: source 済み環境）。
 - `tools/gen_reader_paths.py` — `tools/fode-reader-paths.json` を出力する。バージョンタグ・オラクルの FoDE 側: 各スキーマ辞書のキーがどこで読まれるかを示し、foamlore が `supported_in` を測定できるようにする。
 - `tools/scan_foundation14_keys.py` — まとめてタグ付けされた Foundation のキーを新しいチェックアウトに対して差分スキャンする — `FOUNDATION_SERIES` を延長する根拠となる測定。
 - `tools/roundtrip_corpus.py` — インストール済み tutorials の全辞書を parse+write してバイト単位で一致した件数を数える。リリースノートのラウンドトリップ数値の測定元。
+- `tools/site_hooks.py` — ドキュメントサイトを支える MkDocs フック（[公開リポジトリ](#公開リポジトリ)参照）。`mkdocs.yml` が挙げるページを `.site-src/` へコピーし、サイト外のファイル（`LICENSE`）へのリンクを GitHub に向け、GitHub の重複見出しアンカー `#見出し-1` を MkDocs の `#見出し_1` に対応付けます。
 
 ### 用語集
 
@@ -355,12 +360,15 @@ foam-dictionary-editor/
 │   ├── demo_paraview_profile/        # 収録時の ParaView 設定（生成物）
 │   ├── make_paraview_demo_profile.sh  # 上記プロファイルを使い捨ての ParaView で再生成
 │   ├── make_ja_srt.py                 # 日本語の字幕トラックを、英語のキューと DEMO_SCRIPTS_ja から作る
+│   ├── narrate.py                     # 字幕ファイルから動画に読み上げ音声を付ける
+│   ├── narration_readings_ja.tsv      # 日本語ナレーションでの英単語の読み
 │   ├── demo_specs.json               # 動画のシーン一覧（開始状態・手順・ナレーション）
 │   ├── generate_foam_keywords.py     # app_config/keyword_generator.py の CLI ラッパー
 │   ├── gen_reader_paths.py           # fode-reader-paths.json（バージョンタグ・オラクルの FoDE 側）を出力
 │   ├── fode-reader-paths.json        # その対応表（生成物。テストがレジストリと同期を保つ）
 │   ├── scan_foundation14_keys.py     # 集合タグ付き Foundation キーの差分スキャン
-│   └── roundtrip_corpus.py           # tutorials を parse+write してバイト一致数を数える
+│   ├── roundtrip_corpus.py           # tutorials を parse+write してバイト一致数を数える
+│   └── site_hooks.py                 # MkDocs フック: ドキュメントサイト用にマニュアルを .site-src/ へ配置
 ├── tutorials/                        # 同梱サンプルケース（GPL-3.0、tutorials/README.md 参照）
 ├── main.py
 ├── pyproject.toml                    # ruff・mypy の設定
@@ -369,6 +377,10 @@ foam-dictionary-editor/
 ├── requirements.txt
 ├── requirements-dev.txt
 ├── requirements-packaging.txt
+├── requirements-docs.txt             # ドキュメントサイト用の MkDocs Material
+├── mkdocs.yml                        # ドキュメントサイト: ページ一覧とテーマ（.github/workflows/pages.yml がビルド）
+├── .site-src/                        # tools/site_hooks.py がビルド時にページを配置する場所（追跡するのは .gitignore のみ）
+├── .github/workflows/pages.yml       # main への push ごとにサイトをビルドして GitHub Pages に公開
 ├── build_linux.sh                    # foam-dictionary-editor.spec による PyInstaller ビルド
 ├── foam-dictionary-editor.spec, foam_dict_editor.spec, main.spec  # PyInstaller の spec ファイル
 ├── package.json, package-lock.json   # ターミナルが実行時にダウンロードする xterm.js パッケージのバージョン指定（同梱はしない）
@@ -406,6 +418,8 @@ foam-dictionary-editor/
 │   ├── var_resolver.py               # $var と #eval{} の共通解決: build_var_map()
 │   ├── shapes.py                     # SourceShape: 各抽出器の形状クラスの共通基底
 │   ├── related_mesh.py               # 別のケースの blockMeshDict を 3D ビュー用の輪郭として読む（重合格子の提供ケース）
+│   ├── extrude_model.py              # 押し出しモデルと、各リリースが設定を読む場所（Check Case・3D ビュー）
+│   ├── extrude_preview.py            # extrudeMeshDict が作るもの: 3D ビュー用の押し出した元パッチとグリフ
 │   ├── topo_set_extractor.py         # topoSetDict の action_entry から描画用ジオメトリを抽出
 │   ├── set_fields_extractor.py       # setFieldsDict の regions ( … ) から領域ジオメトリを抽出
 │   ├── sampling_extractor.py         # controlDict／サンプリング辞書からプローブ・線・平面を抽出
@@ -450,6 +464,23 @@ foam-dictionary-editor/
 │   ├── turbulence_properties_viscosity.py  # 生成物: turbulenceProperties の viscosityModel 係数
 │   ├── momentum_transport_viscosity.py  # 生成物: momentumTransport の viscosityModel 係数
 │   ├── momentum_transport.py         # 生成物: constant/momentumTransport 用（Foundation v8 以降）
+│   ├── mesh_quality_dict.py          # system/meshQualityDict: snappy の meshQualityControls の表をトップレベルに付け替えたもの
+│   ├── decompose_par_dict.py         # system/decomposeParDict: method/decomposer、各フォークの綴りの係数ブロック、constraints
+│   ├── g.py                          # constant/g: dimensions と value
+│   ├── _topo_set_sources.py          # topoSet のソースとそのパラメータ。次の 2 つで共有
+│   ├── topo_set_dict.py              # system/topoSetDict: actions、セット種別、ソース（Foundation 7〜13、OpenCFD）
+│   ├── set_fields_dict.py            # system/setFieldsDict: regions 形式と Foundation 13〜14 の zones 形式
+│   ├── _zone_generators.py           # Foundation 13〜14 のゾーンジェネレータ。setFieldsDict・createPatchDict・fvConstraints で共有
+│   ├── _patch_dict.py                # パッチ自身の boundary ファイル用キー。次の 2 つで共有
+│   ├── create_patch_dict.py          # system/createPatchDict: 作るパッチ、patchInfo、constructFrom（両フォーク）
+│   ├── create_baffles_dict.py        # system/createBafflesDict: 選択とそのパッチ。3 通りの綴りすべて
+│   ├── fv_constraints.py             # system/fvConstraints: 制約の型とセル選択（Foundation 9〜14）
+│   ├── _surface_features.py          # 特徴線抽出のキー。次の 2 つで共有
+│   ├── surface_feature_extract_dict.py  # system/surfaceFeatureExtractDict: OpenCFD、Foundation 7
+│   ├── surface_features_dict.py      # system/surfaceFeaturesDict: Foundation の後継、7〜14
+│   ├── refine_mesh_dict.py           # system/refineMeshDict: セルの選択と分割方向、3 通りの形式すべて
+│   ├── region_properties.py          # constant/regionProperties: 複数リージョンのケースのリージョン一覧
+│   ├── extrude_mesh_dict.py          # system/extrudeMeshDict: 押し出す対象、押し出しモデルと各リリースがその設定を読む場所
 │   ├── snappy_hex_mesh_dict/         # パッケージ: サブドメイン別に分割（geometry, castellated mesh, snap, layers, mesh quality）
 │   │   ├── __init__.py               # 各サブモジュールの SCHEMAS を統合し、TARGET_FILE を再エクスポート
 │   │   ├── _common.py                # 共有 SWITCH_CHOICES
@@ -694,6 +725,7 @@ foam-dictionary-editor/
 | `raw_list` | `str`（内側テキスト） | `(…)` — 混在またはネストしたコンテンツ |
 | `box_pair` | `list[list[float]]`（2×3） | `(x y z) (x y z)` — `box` キーにのみ生成 |
 | `valueless` | `None` | キーの直後が `;` のもの — `fluxRequired { p; pcorr; }`、`cache { grad(U); }` など。OpenFOAM は名前の集合として読み、キーそのものが意味を担う。`_classify_value` より前に `_parse_entry` で判定し、`key;` として書き戻す |
+| `code` | `str` | `#{ … #}` ブロックを含む値 — `code #{ … #};` の C++ や `#eval #{ … #}` の式 — を改行も含めて書かれたとおりに保持する。行を連結するとコード中の `//` が残りを飲み込むため。レキサの `VERBATIM` トークンから `_parse_entry` が `_classify_value` より前に決めるので、中の括弧でベクトルやリストになることはない。ツリーでは 1 行で表示し、そこでは編集できない（テキストで編集する）。`build_var_map`/`resolve_scalar` は `#eval #{ … #}` を `#eval{ … }` と同じように評価する |
 
 **構造型** — `_parse_entry` / `_parse_dictionary_entry` / `_parse_named_dict_block` によって設定されます。
 
@@ -706,7 +738,7 @@ foam-dictionary-editor/
 | `region_entry` | `region_block` 内の名前付き `{ … }` エントリ |
 | `boundary_block` | `blockMeshDict` の `boundary ( … );` |
 | `boundary_entry` | `boundary_block` 内の名前付き `{ … }` エントリ。`boundary_block` は `directive_entry` の子ノードを持つこともある: パッチの代わりに置かれた `#include`（`boundary ( #include "…caseBoundary" outlet { … } );`）はブロック全体を失敗させずに独立した子ノードとしてパースされるため、その前後のパッチは構造的パースを維持する |
-| `action_list` | `topoSetDict` の `actions ( … );`; `value=None`、子ノードは `action_entry` |
+| `action_list` | `topoSetDict` の `actions ( … );`、および `createPatchDict` の `patches ( { … } … );`（後者は `(` の後に `{` が続くと先読みで判定した場合のみ。単語リスト `patches (inlet outlet);` は `raw_list` のまま）; `value=None`、子ノードは `action_entry` |
 | `action_entry` | `action_list` 内の無名 `{ … }` ブロック; `name=""`、子ノードは辞書エントリ |
 | `named_dict_list` | 名前付き辞書の丸括弧リスト（省略可能な構文）— `sets ( y0.1 { … } … );` / `surfaces ( … );`（従来の sampleDict スタイル）。`(` の後に `name {` が続く場合のみ先読みで生成されるため、単純な単語リスト（`sets (setA setB);`）は従来どおり `raw_list` として解析される |
 | `named_dict_entry` | `named_dict_list` 内の名前付き `{ … }` エントリ |
@@ -727,16 +759,17 @@ foam-dictionary-editor/
 5. **空白を含む** — `nonuniform List…` で始まる場合は `nonuniform_list`、それ以外は `compound`。
 6. 単一トークン: `int` → `scalar` → `bool`（`BOOL_WORDS` 内のトークン）→ `word`（フォールバック）。
 
-`_classify_value` の前に、`key ( … );` 形式のエントリはまず `_try_parse_special_parenthesized_entry`が処理を試みます。エントリの形ごとに 4 つのテーブルを順に参照します。
+`_classify_value` の前に、`key ( … );` 形式のエントリはまず `_try_parse_special_parenthesized_entry`が処理を試みます。エントリの形ごとに 5 つのテーブルを順に参照します。
 
 | テーブル | エントリの形 | 先読み |
 |---|---|---|
 | `_NAMED_BLOCK_PARAMS` | `name { … }` | なし — キーのみで決定 |
 | `_ANONYMOUS_BLOCK_PARAMS` | `{ … }` | なし |
+| `_OPTIONAL_ANONYMOUS_BLOCK_PARAMS` | `{ … }` | あり — `_looks_like_anonymous_dict_list` |
 | `_OPTIONAL_NAMED_BLOCK_PARAMS` | `name { … }` | あり — `_looks_like_named_dict_list` |
 | `_POSITIONAL_BLOCK_PARAMS` | `hex ( … ) ( … ) simpleGrading ( … )` | あり — `_looks_like_block_list` |
 
-2 つの先読みはトークンを消費しません（`finally` で `self.index` を復元します）。そのため不採用となったエントリは何も消費しないまま通常の値解析経路に落ちます。`sets` や `blocks` があるファイルでは構造化ブロック、別のファイルでは単なる `raw_list` になれるのはこのためです。
+3 つの先読みはトークンを消費しません（`finally` で `self.index` を復元します）。そのため不採用となったエントリは何も消費しないまま通常の値解析経路に落ちます。`sets`・`blocks`・`patches` があるファイルでは構造化ブロック、別のファイルでは単なる `raw_list` になれるのはこのためです。`patches` には二重に必要です。createPatchDict のトップレベルにある辞書のリストは、各エントリの中に独自の `patches (inlet outlet);` という単語リストを持っています。
 
 ### 再パースのトリガー
 
@@ -748,6 +781,8 @@ foam-dictionary-editor/
 キーストロークやファイル保存では自動再パースは行われません。テキストエディタを手動編集すると、ツリーはテキストの内容を表さなくなります。この状態は、テキストからツリーをパースし直すか、ツリーをテキストへ書き出すまで「Auto-scroll editor (stale)」というラベルで示されます。
 
 ### エラーリカバリ
+
+**エラーにしないもの。** OpenFOAM が受け付ける次の 3 つの形は、リカバリではなく通常どおりパースします。辞書を閉じる余分な `;`（`divSchemes { … };`）、`;` のない単独の `$macro`、そして `)` の後に `;` のない `boundary`/名前付き辞書・無名辞書・`fieldValues` のリスト（`_expect_closing_semicolon`。Foundation 7〜9 の dsmcFoam `freeSpaceStream` と `supersonicCorner` は `boundary ( … )` をこう閉じており、v2606 の blockMesh はすべてのパッチ付きでメッシュを作ります）。`blocks` のリストは `;` を必須のままにします。`_scan_block_segments` は `;` が続くリストだけを受け付けるので、`blocks ( hex … ) tail;` は値のままです。ローカルの 15 のチュートリアルツリーで測ったところ、省略可能な `;` によってパース結果が変わるのはこの 6 ファイルだけで、すべてのファイルは 1 バイトも変わらず書き戻されます。最後の発生源がなくなったため、`block_mesh_extractor.py` の生テキストによる境界のフォールバックは削除しました（2026-12-04）。
 
 `_parse_entry` が `ParseError` を送出すると、パーサは `start_index` まで巻き戻し、エラーを `self.errors` に記録して `_parse_unknown_raw_entry` を呼び出します。このメソッドは次の `;` または行末までトークンを消費し、生テキストを `unknown_raw_entry` ノードにラップしてパースを継続します。ファイルは引き続き利用可能で、生テキストは保存時にそのまま書き戻されます。パース完了後、`OpenFoamParser.errors` にすべてのリカバリイベントが格納され、呼び出し元がステータスバーに「N unrecognized entries」として件数を報告します。
 
@@ -855,7 +890,7 @@ SCHEMAS = {
 
 `SCHEMAS` のキーは単純なもの（`"startFrom"`）か、ドット付きの接頭辞で修飾したもので、サブ辞書ごとの同名キーが衝突しないようにします。`"snapControls.nRelaxIter"` はノードの直接の親が `snapControls` のときに一致します。親の名前がユーザー定義の場合（`refinementSurfaces`・`refinementRegions`・`layers` 内のエントリ）は、接頭辞を祖父母にします: `"refinementSurfaces.level"`、`"layers.nSurfaceLayers"`。ワイルドカードと閉じた名前空間の規則を含む完全な検索順序は [SchemaRegistry](#schemaregistry) にあります。
 
-**組み込みモジュール。** `schemas/builtin.py` の `get_default_schema_config()` が既定で読み込むモジュールを列挙します。順に `control_dict`・`fv_schemes`・`fv_solution`・`block_mesh_dict`・`snappy_hex_mesh_dict/` パッケージ・`turbulence_structure`、そして生成物の `turbulence_properties`・`momentum_transport`・`transport_properties`・`physical_properties` と 2 つの `*_viscosity` モジュールです。`schema_config.json` はユーザーが選んだリストを記録します。スキーマ設定を初めて変更したとき（または設定をリセットしたとき）に作られ、それまでは既定値がディスクへ書かずにメモリから提供されます。形式は次の通りです。
+**組み込みモジュール。** `schemas/builtin.py` の `get_default_schema_config()` が既定で読み込むモジュールを列挙します。順に `control_dict`・`fv_schemes`・`fv_solution`・`block_mesh_dict`・`snappy_hex_mesh_dict/` パッケージ・`mesh_quality_dict`・`decompose_par_dict`・`g`・`topo_set_dict`・`set_fields_dict`・`create_patch_dict`・`create_baffles_dict`・`fv_constraints`・`surface_feature_extract_dict`・`surface_features_dict`・`refine_mesh_dict`・`region_properties`・`extrude_mesh_dict`・`turbulence_structure`、そして生成物の `turbulence_properties`・`momentum_transport`・`transport_properties`・`physical_properties` と 2 つの `*_viscosity` モジュールです。`schema_config.json` はユーザーが選んだリストを記録します。スキーマ設定を初めて変更したとき（または設定をリセットしたとき）に作られ、それまでは既定値がディスクへ書かずにメモリから提供されます。形式は次の通りです。
 
 ```json
 {
@@ -981,6 +1016,8 @@ laminar セレクタは `_laminar_models.MODEL_DOCS`（`docs/foamlore-schema-spe
 3. `f"{parent_key}.*"` — ワイルドカード。子の名前がケース依存で列挙できない辞書のためのものです（`divSchemes { div(phi,U) … }`、`relaxationFactors { equations { U 0.7; } }`、`residualControl { p 1e-3; }`）。意図的に**直接の親のみ**に限定しています。祖父母からもワイルドカードを照合すると 1 階層行き過ぎてしまい、関数オブジェクト 1 つを説明する `functions.*` がその**中身**のすべてのキーにも答えてしまうためです。`*` サフィックスは接頭辞を名前空間として登録しますが、所有キー集合からは除外されます。含めると 5 のガードがファイル全体に対して発動してしまいます。
 4. プレーンな `key_name` — フラットフォールバック。ただし 5 が抑止する場合を除く。
 5. ドット区切りの接頭辞は**閉じた名前空間**です。あるモジュールが `kOmegaSSTCoeffs` の下にキーを 1 つでも修飾した時点で、そこに修飾されていないキーはその辞書のキーではなく、3 が代わりに答えてはいけません。したがってフラットフォールバックは、親（または祖父母）がそのファイルで宣言済みの接頭辞であり、**かつ**そのキーが別の接頭辞の下に修飾されている場合に抑止されます。どの接頭辞にも属さないキーは影響を受けず、これまでどおりどのコンテキストからでもフォールバックします。`snappyHexMeshDict` の 9 つの名前空間（いずれのキーもフラットな双子を持ちません）が従来どおり解決されるのはこのためです。このルールが必要なのは、係数が OpenFOAM の `optionalSubDict` 経由で読まれるため、各係数が修飾形とフラット形の 2 通り（`kOmegaSSTCoeffs.beta1` と、`RAS { beta1 …; }` という書き方のための `beta1`）で登録されているからです。これがないと、そのモデルが読まない係数を紛れ込ませた `kOmegaSSTCoeffs { C1 1.44; }` がフラットな `C1` で解決され、kOmegaSST の辞書の中で kEpsilon の係数を表示してしまいます。
+
+6. `"*"` — **トップレベル**のキーに限り、上記すべての後に試します。トップレベルのエントリ名をユーザーが付けるファイルのための受け皿で、`fvConstraints`（`limitp { type limitPressure; … }`）、`surfaceFeatureExtractDict`（曲面ファイルごとに 1 つの辞書、`motorBike.obj { … }`）、`surfaceFeaturesDict` の名前付き形式、`refineMeshDict` のテンプレート（`xBox { … }`。ゾーンに `$xBox` で写す）です。トップレベルかどうかは呼び出し側が使う 2 通りの書き方のどちらでも判定します — Detail ペインは親としてルート自身の名前（`"root"`、`node.parent.name`）を渡し、カバレッジ走査と Lesson Recording は `None` を渡します — パーサのルート名をテーブルのキーにすることはしません。
 
 `_build_qualified_index` は 2 つの集合（そのファイルが宣言する接頭辞と、そのいずれかの下に修飾されたサフィックス）をキーテーブル自体から導出します。したがってモジュールはドット区切りキーを使うだけでこのルールの対象になります。
 
@@ -1424,6 +1461,8 @@ Qt 非依存の `services/allrun_create.py` がステップを提案します。
 
 検証は関数オブジェクトのときと同じ方法です: 各指摘を v2606 の cavity のコピーで起こし、実際の `icoFoam`/`decomposePar` を走らせてエラー文を確かめました（writeInterval や deltaT が終了時刻を越えると何も書かずに終了コード 0 で終わり、`endTime` に達していると即座に `End` を出します）。`tests/services/test_case_check.py` にはそれぞれのケースがあります。誤検出の防波堤は `tests/services/test_case_check_corpus.py` です: v2606 と Foundation-12 のツリーのすべてのチュートリアルを `restore0Dir` 後の状態として見て、レビュー済みの 5 件 — 意図的な `stopAt writeNow` の設定 4 件と、本物の潜在バグ 1 件（v2606 の interIsoFoam/standingWave は `n (2 1 2)` で 1 分割を求めており、`decomposePar` は停止します）— 以外に何も出してはなりません。ローカルの 13 ツリーすべて（v2212–v2606、Foundation 7–12 と dev）でも一度計測して同じ結果を得ました。また、メッシュが blockMeshDict だけで決まる v2606 の 199 チュートリアルで実際の `blockMesh` を走らせても、追加の指摘はなく、推定したパッチは書き出された `boundary` と 198 件で一致しました（残る 1 件は `empty` パッチを見落としていましたが、これは指摘を生みません）。
 
+- extrudeMeshDict の規則（`_check_extrude`、中身は `foam/extrude_model.py`）は、使用中のインストールと同じように `system/extrudeMeshDict` を読みます。そのためインストールが分かっている必要があり、`#include`・`$dict;` の差し込み・コードブロックを含むファイルについては何も言いません。モデルの設定をどこに書くかはリリースごとに違い、別のリリースのチュートリアルから写した辞書が初心者のつまずく所です。OpenCFD と Foundation 7–12 は `extrudeModel <単語>` を読み、設定は `<クラス>Coeffs`（`plane` → `linearNormalCoeffs`、`wedge`/`cyclicSector` → `sectorCoeffs`）か最上位から読みます。Foundation 13 は `extrudeModel { type …; }` も受け付け、係数は*選んだ*名前の下（`wedgeCoeffs`）から読みます。Foundation 14 はモデル自身の辞書（`extrudeModel {}`、なければ `<model> {}`、なければ `<model>Coeffs`、なければ最上位）を読み、単層の `plane` と `wedge` 以外では `nLayers`/`expansionRatio` をそこに必須とします。報告するのは、未知のモデル（`radial`/`sphericalRadial` の改名は名前を示す）、単語を読むリリースでの辞書形式のモデル、別リリースの Coeffs 名の下にある設定（キーごとではなく「改名する」の 1 件）、Foundation が `axisPt` を読む所にある OpenCFD の `point`、必須キーの欠落またはリリースが見ない場所への記述です。各レイアウトは Foundation 12・13・14 で実際に `extrudeMesh` を実行して確かめました（F12 の `sectorCoeffs` は 13 と 14 で "keyword axisPt is undefined" で失敗、F13 の `wedgeCoeffs` は 12 で失敗、`linearNormalCoeffs` の横の最上位 `nLayers` は 13 と 14 で失敗、`extrudeModel {}` は 12 で異常終了）。手元の 19 のツリーのチュートリアルは、自分のリリースの下では 1 つも指摘されません（`tests/foam/test_extrude_model.py` のコーパステスト）。これらはメッシュ生成の段階の指摘なので、Run Solver の事前確認には含めません（`EXTRUDE_CODES`）。
+
 チェックを追加するには: `case_check.py` にコード（と `FINDING_CODES`）、`case_check_text.py` にその文と `i18n/ja.py` の項目、サービスのテストに指摘を起こすケース、そしてコーパスでの実行です — 壊していないチュートリアルでの新しい指摘は、それが正しい理由をレビュアーが確かめられるまでは誤検出です。
 
 #### Plot Results
@@ -1532,7 +1571,7 @@ Qt 非依存の `services/allrun_create.py` がステップを提案します。
 - `services/plot_animation.py` — Plot Results のアニメーション。`frame_times` はサンプリング（profile）の線の出力時刻の和集合を数値順に並べたもの（2 つの実行が時刻を共有することはまれで、共通部分では何も残らないことが多いため）。`frame_spec` は各サンプリングラインをコマの時刻までで最新の時刻に置き（最初の時刻より前は描かない）、すべての線がそろったときの位置の `C<n>` に色を固定して線が欠けても色の順がずれないようにし、`fixed_ranges`（ユーザーが空にした Min/Max ごとに、全コマのデータに matplotlib の 5 % の余白を付けたもの）を適用して軸を動かさないようにします。`draw(…, stamp=)` はコマの時刻を軸の右上の角の上に書きます。ウィンドウの `shown_spec()` は表示しているプロット（コマのときはそのコマ）で、すべての出力はこれから作ります（Save/Copy Image、`python_script(…, stamp)` と `gnuplot_script(…, stamp)` — `set label` と、gnuplot が知らない `C<n>` の色を tab10 の16進に変換 —、Export Data）。Save Settings は `spec()` を保存します。`data_set_time()`（コマの時刻、なければ Line Settings で線が選んだ時刻、なければ最新）を Open File、Save as CSV、ツールチップが使います。データごとの時刻はもうありません。サンプリングラインの時刻は Line Settings で設定する `Series.time` です。`AnimationWriter` は RGBA のコマを書き出し先の横の一時ファイル/フォルダーに集め、`finish` で名前を変えて置きます（GIF は Pillow でパレット画像として、MP4 は `ffmpeg` のパイプで偶数の大きさに埋めて、PNG は `<名前>_frames/` に。既存のフォルダーには書きません）。結果には一時ファイルの非公開の権限ではなく通常の権限を与え、`abort` はすべてを消します。
 - `services/plot_export.py` — データを見出し付きの表にします。`table_csv`（見出しは 1 行、`#` 行なし — コメント行は表計算ソフトでは不要な 1 行目になります — 欠けた値は空、数値は `repr` で書いて正確に読み戻せ、整数値は `.0` なし）、クリップボード用の `table_tsv`（表計算ソフトは貼り付け時に CSV の引用符を解釈しません）、`<名前>.source.txt` 用の `source_note`（つないだ順のファイル、サンプル時刻、`Table.naming` — 見出しがファイル自身のものか、名前から推定したか、ログのフィールドか、番号か）、`free_csv_path`（CSV *か*説明ファイルのどちらかがある名前は飛ばします）、Export Data… 用の `plotted_table`/`plotted_note`（1 つのデータの線はその x 列を共有し、そうでなければ線ごとに `<凡例の項目>: <列>` を見出しにした x/y の組を持ち、短いほうを空で埋めます。補間はしません）、`is_our_note`（説明ファイルの 1 行目は `NOTE_MARKER`。置き換える CSV のために FoDE が書いた説明ファイルはいっしょに置き換え、それ以外は確認します。保存ダイアログは CSV の名前しか確かめていないためです）。
 - `services/plot_output.py` — Plot Results が書き込んでよい場所: `refusal(path, protected)` は、OpenFOAM が持つケースのディレクトリ（`system`、`constant`、`postProcessing`、時刻、`processor*` など）の中、ケース最上位の既存のログ・`All*`・隠しファイル・`.foam`、プロット中のファイル、のいずれかならコードを返します（シンボリックリンクは両端で判定）。確認ではなく拒否にしているのは、「上書きしますか?」がユーザーが読まずに押してしまう箱だからで、gnuplot のエクスポートは `.dat` の名前をスクリプトから決めるため、forces のファイルの横に `force.gp` を置くと `force.dat` を置き換えてしまうところでした。`write_atomically` は同じフォルダーの一時ファイルに書いて `os.replace` し、置き換えたファイルのモードを保ちます。
-- `ui/dialogs/line_settings_dialog.py` — `LineSettingsDialog`: チェックした列の Line Settings…。凡例の文字、X の列、色、線種、マーカー、線幅。既定の状態は空の値として書くので、保存したプロットは自動の凡例や matplotlib の色の順に従い続け、固定されません。線種を「なし」にしてマーカーもない線には、何も描かれなくならないようマーカーを付けます。
+- `ui/dialogs/line_settings_dialog.py` — `LineSettingsDialog`: チェックした列の Line Settings…。凡例の文字、X の列、色、線種、マーカー、線幅、そして **Transform**。Transform は `Series.shift`/`scale`/`x_shift`/`x_scale` で、入力した文字のまま保持し、`plot_spec.parse_number`（数値、`+ - * / ** ^`、括弧、`pi` だけを読む AST の走査。`eval` は使いません）で読みます。`resolve()` で `finite_pairs` の後、`swap_axes` の前に適用するので、`Resolved` から作るすべての出力に自動的に届きます。エクスポートする Python スクリプトは線ごとに評価済みの `(shift, scale)` を持ち、Export Data は `PlottedLine.values()`/`x_values()` で変換して `transformed_name` で名前を付け、Save as CSV と Copy as Table は変換しないデータセットのままです。既定の状態は空の値として書くので、保存したプロットは自動の凡例や matplotlib の色の順に従い続け、固定されません。線種を「なし」にしてマーカーもない線には、何も描かれなくならないようマーカーを付けます。
 - `ui/dialogs/data_file_viewer.py` — `DataFileViewer`: それらのファイルの 1 つを非モーダル・読み取り専用で表示し、Reload と Show in Folder を備えます。メインのエディタを使わないのは、エディタが開いているケースに属し、ファイルを辞書として解析してしまうためで、Plot Results は複数のケースを扱います。`read_for_view()` は 16 MB を超えるファイルを最初の 200 行（列名）と最後の 4 MB（最新の値）で表示し、gzip も展開して読みます。
 - `ui/dialogs/processor_delete_dialog.py` — `ProcessorDeleteDialog`: Delete `processor*` の確認ダイアログ。選択肢が 2 つ（最新の時刻を残す、圧縮ファイルを最後まで読む）あり、`QMessageBox` には 1 つ分しか場所がないため `QDialog`。
 - `ui/dialogs/run_tool_dialog.py` — `RunToolDialog`: `services/tool_options.TOOL_SPECS` から構築される Tools メニュー「Run *」の汎用オプションダイアログ — 主要フラグのウィジェット、自由記述の追加オプション、ライブコマンドプレビュー、任意のプレフライト警告とシェルプレフィックスチェックボックス。サブクラス用フック `_build_extra_sections/_resolved_spec/_run_prefix/_parallel_np`。
@@ -1681,7 +1720,7 @@ BlockMesh 3-D パネルは `blockMeshDict` を描画し、他の *viewer diction
 1. **ディスパッチ。** `ui/viewer_dicts.py` の `viewer_dict_kind(path, root)` が、ファイル名、次に `FoamFile` の `object` エントリ、（サンプリングは）最後に内容によって、ファイルがどのオーバーレイを供給するかを答えます。[同じ辞書が複数あるケース](#同じ辞書が複数あるケース)を参照してください。`_model_ops._prime_viewer` は、ケース読み込み時とファイルリストの再読み込みのたびに、オーバーレイを供給する `system/`・`constant/` のファイルを、開かずにすべて送り込みます。
 2. **抽出。** `foam/block_mesh_extractor.py`・`topo_set_extractor.py`・`set_fields_extractor.py`・`snappy_hex_mesh_extractor.py`・`sampling_extractor.py` が `FoamNode` ツリーを素のデータクラスに変換し、各形状クラスは `foam/shapes.SourceShape` を継承します。ジオメトリのリゾルバ（box・sphere・cylinder・cone・平面）は `foam/tree_utils.py` で、`$var`/`#eval{}` の値は `foam/var_resolver.py` で共有されます。`blockMeshDict` では、`_update_block_mesh_viewer` がまず `foam/include_expand.expand_includes` を実行し、インクルード先で定義された変数を解決します。[3-D ビューア向けのインクルード展開](#3-d-ビューア向けのインクルード展開)を参照してください。
 3. **描画。** `ui/panels/block_mesh_panel.py` は Qt 層で、VTK アクタの設定はすべて `RenderSettings` データクラスを介して `block_mesh_renderer.BlockMeshRenderer` に委譲します。形状のジオメトリは Qt 非依存の `shape_mesh.make_shape_mesh` が、常にクリップ前の完全な形状から作ります。レンダラはその後、ブロックメッシュの境界ボックスを各軸 10% 拡げた範囲で表示専用のクリップを行い（形状メッシュは中空の面なので `_clip_capped` が各切断面を塞ぎ、平面ディスクのように体積のない形状は `clip_box` が扱います）、ラベルには ASCII のみで「(clipped)」や「(outside block mesh)」を付けます（[テキストを描画するのは Qt ではなく VTK](#テキストを描画するのは-qt-ではなく-vtk) を参照）。
-4. **メニュー。** 各ソースに切り替え可能なメニュー（`topoSet ▾`・`snappyHexMesh ▾`・`setFields ▾`・`sample ▾`・`STL ▾`）があり、すべて `_ShapeOverlayMenu` で作られ、形状ごとのチェックボックス、Show all / Hide all、描画できないエントリ用の「Non-geometric sources (N)」サブメニューを持ちます。`STL ▾` メニューは STL/OBJ の参照オーバーレイ（`block_mesh_renderer.LoadedSurface`）を一覧にし、`ExportStlDialog` を開く **Export Shapes as STL…** を提供します。サンプリング形状はエクスポートから除外されます。
+4. **メニュー。** 各ソースに切り替え可能なメニュー（`topoSet ▾`・`snappyHexMesh ▾`・`setFields ▾`・`sample ▾`・`extrude ▾`・`STL ▾`）があり、すべて `_ShapeOverlayMenu` で作られ、形状ごとのチェックボックス、Show all / Hide all、描画できないエントリ用の「Non-geometric sources (N)」サブメニューを持ちます。`STL ▾` メニューは STL/OBJ の参照オーバーレイ（`block_mesh_renderer.LoadedSurface`）を一覧にし、`ExportStlDialog` を開く **Export Shapes as STL…** を提供します。サンプリング形状はエクスポートから除外されます。
 
 **Save Image。** `ui/panels/_view_image_export.py` は描画されたシーンを `plotter.screenshot(path)` で書き出します。プロッタのネイティブ子ウィンドウでは `QWidget.grab()` が黒を返すため、使いません。`writable_image_path` は pyvista が拒否する拡張子を補正します（pyvista 自身の `SUPPORTED_FORMATS` の判定は大文字小文字を区別するので、`.JPG` は小文字化され、`.txt` には `.png` が付きます）。どちらの補正もファイルダイアログが衝突を確認した名前を変えるため、追加の上書き確認が出ます。ダイアログのフィルタは形式ごとではなく `_IMAGE_SUFFIXES` から導出した 1 つの統合フィルタです。GNOME では Qt がネイティブの GTK チューザに委譲し、GTK は名前フィルタを表示用フィルタとして扱って名前を書き換えないため、形式ごとのエントリでは JPEG を選んでも `.png` の名前のままで PNG が書かれてしまいます。受け付ける形式は、Qt の gtk3 ヘルパがネイティブフィルタのラベルに `(` より前のテキストを使い、パターン部分を捨てるため、フィルタの*名前*の `(` の前に書いてあります。`save_image_action` は View メニューが同じ `QAction` を追加するため公開されており、pyvista がない場合は `None` です。
 
@@ -1690,8 +1729,10 @@ BlockMesh 3-D パネルは `blockMeshDict` を描画し、他の *viewer diction
 #### ビューアの背後のモジュール
 
 - `foam/block_mesh_extractor.py` — `blockMeshDict` の `FoamNode` ツリーから頂点・ブロック・境界を抽出。`_HEX_FACE_VERTICES` + `_expand_compact_faces` がコンパクト (`blockIdx`, `faceIdx`) 境界エントリを 4 頂点リストに展開。`_compute_default_faces` は、どのパッチにも割り当てられていない外部ブロック面（`blockMesh` の暗黙の `defaultFaces` — 擬似 2D ケースが boundary に列挙しない面）を `BlockMeshData.default_faces` に収集。`parse_vertices()` はパブリック API。変数解決は `var_resolver` に委譲。
-- `foam/var_resolver.py` — 共有の変数解決ロジック: `build_var_map(root, skip_keys)` が任意の深さの $変数（`-$xMax` のような否定マクロ word ノードを含む）と `#eval{}` チェーンを反復的に解決。`substitute_vars()` と `eval_foam_expr()` は両エクストラクタが使うパブリックヘルパー。`eval_foam_expr()` は文字クラスの正規表現ではなく AST 走査（`_EVAL_NODES`）で `#eval` の*文法*を、固定の名前表（`_EVAL_NAMES`: `round`/`floor`/`ceil`/`sqrt`/`min`/`max`/`mag`/`pow`/`abs`、三角関数一式、`exp`/`log`/`log10`、`degToRad`/`radToDeg`、pi）で許可する。これにより `round($x/$y)` を通しつつ、属性アクセスや添字を構造的に拒否できる。
+- `foam/var_resolver.py` — 共有の変数解決ロジック: `build_var_map(root, skip_keys)` が任意の深さの $変数（`-$xMax` のような否定マクロ word ノードを含む）と `#eval{}` チェーンを反復的に解決。`substitute_vars()` と `eval_foam_expr()` は両エクストラクタが使うパブリックヘルパー。`eval_foam_expr()` は文字クラスの正規表現ではなく AST 走査（`_EVAL_NODES`）で `#eval` の*文法*を、固定の名前表（`_EVAL_NAMES`: `round`/`floor`/`ceil`/`sqrt`/`min`/`max`/`mag`/`pow`/`abs`、三角関数一式、`exp`/`log`/`log10`、`degToRad`/`radToDeg`、pi）で許可する。これにより `round($x/$y)` を通しつつ、属性アクセスや添字を構造的に拒否できる。最上位の辞書にある数値の項目は、スコープ付きの名前 — `$!dict/key`（Foundation）、`$/dict/key`（OpenCFD）、`$dict/key` — でもシードします。数値そのものだけで、辞書の中の `$x` はその辞書から外へ向かって探されるため、平たいマップでは推測になるからです。これを使うチュートリアルの blockMeshDict（v2606 で 6 個、Foundation 14 で 11 個）のうち 5 個と 10 個 — aerofoilNACA0012、rotorDisk、multiphaseEuler の wall boiling 一式など — が描けるようになりました。以前はどれも何も描けないか、壊れたブロックを描いていました（2026-12-05 測定）。
 - `foam/shapes.py` — `SourceShape`: すべてのエクストラクタ形状クラス（`TopoShape`、`SnappyShape`、`SetFieldsShape`、`SamplingShape`）が共有する `label/kind/geometry` の基底データクラス — 表示名 + ジオメトリ/ソースのキーワード + 解析済みジオメトリ dict。`BlockMesh` パネル/レンダラーと Export-STL コードが利用する。各サブクラスは独自の追加フィールド（action、`category/level/mode`、`source_file`）のみを宣言する。
+- `foam/extrude_model.py` — `resolve(root, fork, version)` -> `ExtrudeModel | None`: `extrudeMeshDict` が選ぶモデルと、リリースが設定（`settings`）と `nLayers`/`expansionRatio`（`model_dict`）を読む辞書、それに Check Case が文にする `Problem` コード。`models(fork, version)` はリリースごとのモデル一覧、`unreadable(root)` は include や差し込みが見えない項目を足しうるかどうか。「Check Case」を参照。
+- `foam/extrude_preview.py` — `extrude ▾` オーバーレイの Qt を使わない側。`plan_extrusion(root, case_dir, fork=, version=, etc_dirs=, read_text=)` がモデル（インストールが読むとおり、分からなければファイルを問題なく読める最初のリリースのレイアウト）とその数値（`Params`）、押し出す面を求めます。面は、このケースまたは `sourceCase` が指すケース（`<case>`/`$FOAM_CASE`/相対パス。ほかの変数は推測しない）の blockMeshDict にある `sourcePatches` で、メッシュの境界面と同じく各面をブロックの外向きにそろえます。`constructFrom surface` ではファイル（`.gz` の兄弟も可）だけを返し、パネルが pyvista で読んで `surface_patch` で戻します。`build_shape` は各モデル自身の `operator()`（描くモデルでは両フォークとも同一 — `linearNormal`/`plane`、`linearDirection`、`linearRadial`、セクター系。セクター系は単層なら `-angle/2…+angle/2`）で面を動かし、押し出し形状の輪郭（元の面、先端の面、開いた辺に沿う側面。セクターは 5° ごとに 1 周）とグリフを返します。グリフはパッチで長さを決めたセクターの軸と重心を通る円弧、または直線押し出しの矢印で、法線がそろわないとき（環状）は矢印を出しません。押し出さないもの（`reason` コード付き）: `snappyHexMeshDict` のある元ケース、`extrudeMesh` の前に `transformPoints`/`rotateMesh`/`mirrorMesh` を実行するスクリプト（aerofoil のチュートリアルはこの方法でメッシュを平らにする）、見つからない元、`Function1` 半径のモデル、`sigmaRadial`、`polyline`、`offsetSurface`、`path`。実際の `extrudeMesh` 実行（v2606 の climbingRod・waterChannel・`.vtk` からの cylinderMesh、Foundation 14 の wallBoiling・wave）と照合し、輪郭の範囲はできたメッシュの範囲と一致しました。書かれたとおりのブロックから描くので、曲線エッジは直線で、Foundation 12 以降の `units [mm];` は適用しません（ブロックメッシュの描画も無視します）。
 - `foam/related_mesh.py` — `read_related_mesh(case_dir, label, kind, etc_dirs)` -> `RelatedMesh | None`: 別のケースの `system/blockMeshDict`（include 解決済み、上限 1 MB）を、ブロックと `overset` パッチの面として読む。ビューアの cases ▾ オーバーレイ用。`LoadedSurface` と同じく、`SourceShape` の `label`/`kind`/`source_file` をサブクラス化せずになぞる。`source_file` は空のままで、オーバーレイのメニューがパスを出すことはない。失敗はすべて None。「ケースグループ」を参照。
 - `foam/topo_set_extractor.py` — `topoSetDict` の `action_entry` ノードから描画可能なジオメトリ（box〈`min/max`・複数ボックス boxes 形式を含む〉、rotated box、sphere〈origin エイリアスと `innerRadius` を含む〉、cylinder、cone、点セット〈`nearestTo*/insidePoints/nearPoint`〉、`planeToFaceZone` の平面）を抽出。
   - `raw_list` / マクロ形式のジオメトリ値内の `$var` と `#eval` を `var_resolver` 経由で解決し、`TopoSetData(shapes=[TopoShape(...)])` を返す。
@@ -1717,7 +1758,7 @@ BlockMesh 3-D パネルは `blockMeshDict` を描画し、他の *viewer diction
 - `ui/panels/_shape_overlay_menu.py` — 形状ごとのチェック可能なオーバーレイメニュー（`_ShapeOverlayMenu`、`_StaysOpenMenu` と共有ヘルパー）。`block_mesh_panel.py` から分離。パネルを一切参照せず、渡された shape のみに依存。
 - `ui/panels/_view_image_export.py` — Save Image ダイアログと画像書き出し。`block_mesh_panel.py` から分離。親ウィジェット・プロッタ・初期パスだけを必要とするため、コントローラではなく関数として切り出している（STL オーバーレイ側はパネルの状態を持つ機構なのでそのまま残してある）。
 - `ui/panels/block_mesh_panel.py` — `blockMeshDict` 用 3D ビューア（`pyVista/VTK`、遅延初期化）。
-  - `topoSetDict`（`topoSet` ▾ メニュー）、`snappyHexMeshDict`（`snappyHexMesh` ▾ メニュー）、`setFieldsDict` の領域（`setFields` ▾ メニュー）、サンプリング定義（sample ▾ メニュー。`controlDict` の functions {} とスタンドアロンの `system/sample` 系辞書の合算を `_sampling_by_file` に元ファイル名ごとに保持）のジオメトリもそれぞれシェイプ単位の表示切替・Show `all/Hide` all アクション・描画不能エントリ用の「Non-geometric sources (N)」サブメニュー付きで重ねて表示する。
+  - `topoSetDict`（`topoSet` ▾ メニュー）、`snappyHexMeshDict`（`snappyHexMesh` ▾ メニュー）、`setFieldsDict` の領域（`setFields` ▾ メニュー）、サンプリング定義（sample ▾ メニュー。`controlDict` の functions {} とスタンドアロンの `system/sample` 系辞書の合算を `_sampling_by_file` に元ファイル名ごとに保持）、extrudeMesh のプレビュー（extrude ▾ メニュー。`_extrude_by_file` に加え、元の blockMeshDict が変わったとき `refresh_extrude` で描き直すための `_extrude_inputs`、変更ごとに 1 回だけ読んだ表面の `_extrude_surfaces`）のジオメトリもそれぞれシェイプ単位の表示切替・Show `all/Hide` all アクション・描画不能エントリ用の「Non-geometric sources (N)」サブメニュー付きで重ねて表示する。
   - アクター構築は `block_mesh_renderer.BlockMeshRenderer` に委譲。
   - STL ▾ メニューには読み込み済み `STL/OBJ` サーフェス用の同じファイル別の行（`block_mesh_renderer.LoadedSurface`。1 ファイル 1 色、Unload サブメニュー付き）があり、「Export Shapes as STL…」は `dialogs/export_stl_dialog.ExportStlDialog` を開く。
   - Save Image… ボタンは描画されたシーンそのものを `plotter.screenshot()` で書き出す（このネイティブ子ウィンドウに対して `QWidget.grab()` は黒画像を返すため）。
@@ -2075,6 +2116,7 @@ spec は `light` で撮影し、`system` は使いません。system テーマ�
 python3 tools/demo_driver.py --list                                            # spec に定義されたシーン一覧
 DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end                    # リハーサル: 操作のみ、収録なし
 DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --record out.mp4   # 収録
+DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --record --narration need.json  # ナレーションの長さに合わせた収録
 DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            # 開始状態にしてウィンドウを手渡す
 ```
 
@@ -2142,20 +2184,22 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 - `test_version.py` — `_version.get_version()` の整形: リリースのコミット上、タグより先、未コミット変更あり、ハッシュのみ、git がない場合のフォールバック、そして別バージョンのタグ（タグを取得しないクローンの古いタグや、同じコミット上の別のタグ）ではハッシュだけを付けて `__version__` を表示すること。
 
 **`tests/foam/`**
-- `test_block_mesh_extractor.py` — `extract_block_mesh_data` の出力: 境界面の抽出（パッチの間に置かれた `#include` によって `outlet` が名前と面を失っていたリグレッションを含む）、`#include` を含む `blocks` リストおよび先読みが `raw_list` に落としたリストからの hex 抽出、`default_faces`（境界が全面を占有 → 空、未割り当ての外部面の収集、任意の頂点回転での占有判定、ブロック間で共有される内部面の除外）など。
+- `test_block_mesh_extractor.py` — `extract_block_mesh_data` の出力: 境界面の抽出（パッチの間に置かれた `#include` によって `outlet` が名前と面を失っていたリグレッション、および閉じる `;` のない境界が唯一の経路でビューアに届くことを含む）、`#include` を含む `blocks` リストおよび先読みが `raw_list` に落としたリストからの hex 抽出、`default_faces`（境界が全面を占有 → 空、未割り当ての外部面の収集、任意の頂点回転での占有判定、ブロック間で共有される内部面の除外）など。
 - `test_boundary_patch.py` — `find_rename_targets()`: `blockMeshDict` 内の `boundary_entry` ノードおよび `boundaryField` ブロック内のパッチ `dictionary` ノードの検出、無関係な辞書への誤検出なし、空入力のエッジケース。
 - `test_diff.py` — `diff_trees`/`diff_trees_reverse`: 同一ツリー、値の変更、片方のみに存在するキー、ネストした辞書、匿名ノードのスキップ、`field_value_block` エントリ、両関数の対称性。
 - `test_gzip_files.py` — gzip での `read_foam_file`/`write_foam_file`: 名前ではなく内容で展開すること、CRLF が通常のファイルと同じに読めること、壊れたアーカイブが `OSError` を出すこと、名前または `compress=` で圧縮して書くこと、大きな圧縮辞書をログと取り違えないこと。
-- `test_lexer.py` — `foam.lexer.OpenFoamLexer` の `//` 挙動: 引用符付き文字列内の二重スラッシュはコメントにならないこと、空白の後の二重スラッシュは直前の word を飲み込まずに `LINE_COMMENT` を開始すること、単独行の `//` は先頭トークンからコメントとして扱われること。加えて `${…}` 形式の波括弧付きマクロ参照: 参照全体が 1 つの WORD になること（スコープパス付き、および入れ子の波括弧が釣り合うこと）、その後続トークンが影響を受けないことなど。
-- `test_parser_block_mesh_dict.py` — `boundary_block`/`boundary_entry` の構造的パース（パッチ数・名前・型・面）、ライタの round-trip。パッチ名と波括弧の間、および `vertices` 内のインライン `//`・`/* */` コメントがノード型を壊さないこと。
+- `test_lexer.py` — `foam.lexer.OpenFoamLexer` の `//` 挙動: 引用符付き文字列内の二重スラッシュはコメントにならないこと、空白の後の二重スラッシュは直前の word を飲み込まずに `LINE_COMMENT` を開始すること、単独行の `//` は先頭トークンからコメントとして扱われること。加えて `${…}` 形式の波括弧付きマクロ参照: 参照全体が 1 つの WORD になること（スコープパス付き、および入れ子の波括弧が釣り合うこと）、その後続トークンが影響を受けないことなど。 また `#{ … #}` が 1 つの `VERBATIM` トークンになること（中の C++ の波括弧・`;`・引用符・`//` を含む）、最初の `#}` で終わること、閉じていなければ末尾まで続くこと、文字列やコメントの中では読まれないこと。
+- `test_parser_block_mesh_dict.py` — `boundary_block`/`boundary_entry` の構造的パース（パッチ数・名前・型・面）、ライタの round-trip。パッチ名と波括弧の間、および `vertices` 内のインライン `//`・`/* */` コメントがノード型を壊さないこと。`)` の後に `;` のないリストが構造的にパースされ、変更なしならそのまま書き戻され、編集すると `;` が付くこと。
 - `test_parser_control_dict.py` — `controlDict` のパース: FoamFile ヘッダー、int/scalar/word の値、`#directives`、`functions` サブ辞書、パース失敗時に空の root へフォールバックすること。
 - `test_parser_fv_schemes.py` — `fvSchemes` のパース: compound 値、`ddtSchemes`/`divSchemes`/`interpolationSchemes`/`snGradSchemes` ブロック、すべてのトップレベルブロックの存在、round-trip 書き込み、辞書を閉じる余分な `;`（`divSchemes { … };`）が解析エラーとして数えられずに独立したノードになること。
 - `test_parser_fv_solution.py` — `fvSolution` のパース: マクロおよび正規表現パターンのソルバーキー、`PIMPLE` ブロック、ソルバーの `tolerance`/`smoother` エントリ、round-trip 書き込み。
 - `test_parser_block_list.py` — `blockMeshDict` の `blocks ( … );` の展開: `hex` のみのリストが匿名・1 行の `block_list`/`block_entry` として解析されること、先読みにより空リスト・単純なマクロ単語リスト・ディレクティブのみのリスト・`hex` 以外の先頭形状（`hex2D`、`prism`）が通常の `raw_list` パスに留まることなど。
 - `test_parser_named_dict_list.py` — 省略可能な名前付き辞書リスト構文: `sets`/`surfaces` の名前付き辞書の丸括弧リストが `named_dict_list`/`named_dict_entry` として解析されること（トップレベルとファンクションオブジェクト辞書内の入れ子の両方）、先読みにより単純な単語/文字列リスト（`sets (setA setB);`）や空リストが通常の値パスに留まること、未変更時のラウンドトリップがバイト単位で一致すること、エントリ変更時に兄弟エントリの名前が保持されること。
 - `test_parser_region_properties.py` — 無関係な 2 つの辞書が同じ `regions` というキーを使っている問題: `setFieldsDict` の名前付き辞書はこれまでどおり `region_block`/`region_entry` として解析され、`constant/regionProperties` の 名前と単語リストの組は、以前のような名前のない `unknown_raw_entry` ノード 2 つ ではなく `raw_list` に落ちること。いずれも解析エラーがなく、バイト単位の ラウンドトリップが一致することを確認します。
+- `test_parser_create_patch_dict.py` — createPatchDict の `patches ( { … } … )` が `action_list`/`action_entry` として解析される一方、単語リスト（トップレベルでもエントリ内でも）、空リスト、名前付きエントリの辞書は従来の形を保つこと。リスト形式と実際の propeller チュートリアルのバイト単位のラウンドトリップ、1 つのエントリを編集しても隣のエントリとコメントが変わらないこと。
 - `test_parser_set_fields_dict.py` — `setFieldsDict` のパース: `defaultFieldValues`/`regions` のフィールド値エントリ（ベクトル値を含む）、`box_pair` のパース、編集後の round-trip 書き込み。
 - `test_parser_topo_set_dict.py` — `action_list`/`action_entry` の構造的パース: ノード型、エントリ数、名前付き子ノードの値、`box_pair` 座標、ソースなしエントリ、round-trip 書き込み、`_diff_action_list` による位置ベースの差分検出。
+- `test_parser_verbatim.py` — `#{ … #}` ブロック: `coded` 関数オブジェクトの `codeExecute` が行と `//` コメントを保ったまま 1 つの `code` ノードになり、その後のエントリもパースされること、手を付けていないファイルが変わらず書き戻されること、兄弟の編集や再生成された `code` ノードでもテキストが保たれること、`#eval #{ … #}` と `#codeStream { code #{ … #}; }` の値、ツリーで 1 行表示・編集不可であること。
 - `test_snappy_hex_mesh_extractor.py` — `extract_snappy_hex_mesh_data`: `geometry` の box/sphere（スカラーおよびベクトル/だ円体 radius）/cylinder/cone の抽出、`name` による上書き解決（`geom.stl { name geom; }`）など。
 - `test_source_lines.py` — すべてのノード型に対する `source_line` および `source_end_line` の設定。
 - `test_source_spans.py` — `foam/source_spans.py`: パース時の行をそのまま範囲とすること、削除・追加の後に範囲が書き出したテキストに追従しノード自身の行は変わらないこと、コメントアウトしたエントリには範囲がつかず他をずらさないこと、値の型が変わっても対応づくこと、長すぎる・パースできないテキストでは None、`deepest_at`（最も内側のエントリ、エントリの間では外側、どのエントリにもない行は None、バウンダリのリストの中）。
@@ -2164,6 +2208,8 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 - `test_topo_set_extractor.py` — `extract_topo_set_data`: box・sphere・cylinder の 3 種類すべてに対するプレーンな型付き値、ベクトルとスカラーでの `$var` 解決、`raw_list` 内の `#eval{...}`、連鎖した変数/eval 解決、解決不能な変数のスキップ、すべての face/point ソースバリアント。
 - `test_include_resolver.py` — `parse_include_directive`/`resolve_include`: 5 つのディレクティブ種別、オプション扱い（`#sinclude`/`#includeIfPresent`）の判定、末尾 `;`・コメント・引用符の除去、`#includeFunc mag(U)` のベース名への還元、拡張子とトークン全体の山括弧による C++ ヘッダー除外（`<constant>/…` は意図的に残ること）など。
 - `test_sampling_extractor.py` — `extract_sampling_data`: `functions {}` ブロック内の probes、辞書形式 `sets {}` の line/cloud メンバーと、丸括弧リスト形式（`functions {}` ブロック内とファイルルートの sampleDict スタイルの両方）、`plane`/`cuttingPlane`/`patch` サーフェスメンバー、トップレベルの `singleGraph` スタイル `start`/`end`、スタンドアロンの `sample`/`probes` ファイルなど。
+- `test_extrude_model.py` — `foam/extrude_model.py`: 各レイアウトが自分のリリースで書かれたとおりに読めること（F12/OpenCFD の wedge、OpenCFD の `point`、F13 の単語形式と辞書形式、F14 の層あり）、リリースをまたいだ破綻（13 での F12 の `sectorCoeffs` を 1 件の改名として、12 での F13 の `wedgeCoeffs`、Foundation での OpenCFD の `point`、13 より前の辞書形式、F14 の層の置き場所違いや欠落）、単層モデル、`radial`/`sphericalRadial`、未知のモデル、最上位の設定の横にある古い Coeffs、そしてコーパステスト: 7 つのツリーのチュートリアルの `extrudeMeshDict` がすべて自分のリリースで問題なく読めること。
+- `test_extrude_preview.py` — `foam/extrude_preview.py`: ブロックから外向きの linearNormal（front と back）、`flipNormals`、`linearDirection`、正規表現の `sourcePatches`、ないパッチ。パッチに対称な wedge、パッチから始まる層ありの sector、OpenCFD の `point`、パッチのない軸。兄弟の `sourceCase`、推測しない変数パス、snappy の元、押し出し前のメッシュ移動（後なら数えない）、未保存の blockMeshDict、`.gz` の兄弟を通した表面。描かないモデル、読めない設定、リリースが読めない場合、インストールなしでのレイアウト推定、`linearRadial`、環状では矢印なし。そして 3 つのチュートリアルを実際の `extrudeMesh` の結果の範囲と照合。
 - `test_related_mesh.py` — `foam/related_mesh.py`: ブロックと `overset` パッチの面だけを取ること、スケール済みの頂点、存在しない頂点を指すブロックを除くこと、描くものがない場合、空の `source_file`。ケースの `blockMeshDict` を変数と `#include` を解決して読むこと、辞書のないケース、解析できないファイルや大きすぎるファイル、同梱の floatingBody の 2 ケース。
 - `test_set_fields_extractor.py` — `extract_set_fields_data`: box/sphere/cylinder 領域の抽出（エントリ名がソースタイプ）、`fieldValues` のラベル要約（スカラー値とベクトル値）、ジオメトリを持たないソースの分類（`zoneToCell`）、`$var` の解決、解決不能なジオメトリックソースのケース。
 - `test_topo_set_shapes_tutorial.py` — 同梱の `tutorials/topoSetShapes` ケースに対する `extract_topo_set_data`: すべてのジオメトリソースが抽出され、すべての形状がドメイン内に収まっていること。
@@ -2173,7 +2219,7 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 - `test_utils_file_format.py` — `write_foam_file`/`disk_text_format`/`is_binary_foam_file`: 未編集の Shift-JIS・Latin-1・CRLF・UTF-8 ファイルがバイト単位で同じに書き戻されること（gzip の中も）、CRLF ファイルへの編集が CRLF を保つこと、元の文字コードで表せないテキストは UTF-8 になること、新規ファイルが `like=` の形式を引き継ぐこと。保存が inode とモードを保ち一時ファイルを残さないこと、開始できない書き込みがファイルに触れないこと、失敗した書き換えが一時コピーから完了すること、シンボリックリンクはリンク先に書くこと。バイナリ判定は `format binary` ヘッダーの下に生のバイトがあること（gzip の中も）が必要で、ヘッダーだけでは判定しないこと。
 - `test_value_parse.py` — `parse_parenthesized_numbers`/`parse_text_for_node_type`/`set_node_value` を Qt なしで直接検証: int の受理・拒否と浮動小数点風文字列での scalar への昇格、scalar の受理・拒否、vector/int_list/scalar_list/box_pair の受理・拒否、raw_list の括弧除去、bool の大文字小文字を区別しない受理・拒否、word/string/macro/compound のそのまま通過など。
 - `test_include_expand.py` — `expand_includes`: トップレベルの差し込みと記述順（後の定義が先の定義を隠すこと）、インクルード先の `FoamFile` ヘッダーの除去、元のツリーが変更されないこと、インクルードの無いファイルが*ルートオブジェクトそのもの*を返すこと、辞書の内側のインクルード、再帰的展開と深さ上限、解決できないインクルードがその場に残り報告される一方で `#sinclude` は報告されないこと、自己参照と相互参照の循環が断ち切られること、`#includeFunc` が対象外であることなど。
-- `test_var_resolver.py` — `build_var_map`、`substitute_vars`、`eval_foam_expr`: スカラー/整数のシード、マクロチェーン、`#eval` 式、否定マクロ word ノード、解決不能な変数が値を持たないままになること、`skip_keys` による除外など。
+- `test_var_resolver.py` — `build_var_map`、`substitute_vars`、`eval_foam_expr`: スカラー/整数のシード、マクロチェーン、`#eval` 式、否定マクロ word ノード、解決不能な変数が値を持たないままになること、`skip_keys` による除外など。 また逐語形式 `#eval #{ … #}` を `#eval{ … }` と並べて扱うこと、スコープ付きの名前（`$!dict/key`・`$/dict/key`・`$dict/key`）を数値そのものからだけシードすること。
 - `test_variants.py` — `foam/variants.py`: `variant_base` が区切りと一致する `FoamFile` の `object` を要すること（最長の基本名が優先、兄弟ファイルに include される断片は除外）、ヘッダのメモがファイル自身の stat に従うこと。
 - `test_writer_roundtrip.py` — `write_root`/`write_node` 全般: 未変更ノードが `raw_text` で再現されること、変更された word/int/scalar/vector ノードが再生成されること、directive/unknown_raw/macro エントリが保持されること、ネストした辞書、空行の連続がそのまま保持されること、`field_value_block`/`region_block` の round-trip（リージョン内のフィールド値編集を含む）など。
 - `test_writer_closing_comments.py` — 再生成されたブロックが、どのエントリにも属さないコメントを保持すること: 閉じ括弧の前のコメント（編集した辞書とそれを囲む各辞書、および括弧で囲んだ辞書のリスト）、パッチ名と括弧の間のコメント、エントリが追加された空の辞書のコメント。括弧の前が空白だけの場合は保持しないこと。
@@ -2245,7 +2291,7 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 - `test_foam_highlighter.py` — `FoamHighlighter`: コメント、文字列、`#directives`、`$macro` 参照、予約キーワード、数値（`wall0`/`inlet-1` のような識別子内の数字を色付けしない lookaround ガードを含む）、同じガードを共有するキーワードルール（`y0.1` や `off.1`、シェルの `config.fi` のようなドット付き識別子が分割されない）など。
 - `test_keyboard_shortcuts_dialog.py` — **Help > Keyboard Shortcuts** が実態と一致し、かつ画面に収まり続けることの検証。この一覧は手書きの表なので、ウィンドウが実際に登録しているショートカットとずれても何も止めるものがなかった — `Ctrl+S` はメニュー項目もこの一覧の記載も無いまま数リリース登録され続けていた。
 - `test_log_advice_ui.py` — すべての助言コードにタイトルと説明があること、その分岐、ダイアログの欄と `open:N` リンク、メインウィンドウがリンク先のファイルを該当行で開くこと。
-- `test_plot_results_ui.py` — Plot Results: データの一覧、チェックで列がプロットされること、残差で対数軸になること、ケースの比較（「すべてのケース」、ケースを外す）、Line Settings で選ぶ線のサンプル時刻（Open File もそれに従うこと）、設定がプロットに届くこと、Use Current View、画像サイズでのコピー、保存とエクスポートがファイルを書くこと、補正した名前で上書き前に確認すること、Reload、自動更新（変化があったときだけ描き直し、オフや非表示では動かず、ズームを保ち、新しい時刻やデータを拾うこと）、凡例の位置（選んだ位置と、ドラッグした位置にそのまま描き直されること）、データのツールチップと Open File / Show in Folder（ファイルごとに 1 つのウィンドウ、リスタートの区間ごとのメニュー項目）、Time の行がコマをプレビューし（軸の固定、時刻表示）、すべての出力 — 画像、スクリプト、Export Data、Open File — が表示中のコマに従うことPlay が最後で止まること、Save Animation が時刻ごとに 1 コマを書くこと、ビューが保存する画像と同じ配置になること（と Fit to window）、文字の大きさがプロットに届き、本当の既定値から増減すること、Line Settings…（チェックした列にだけ表示。凡例、色、マーカーのみ、線幅が線に届くこと）、設定を保存して新しいウィンドウにそのまま読み込めること、なくなったケースの報告、メニューの配線と matplotlib がないときのメッセージ、Clear Plot（線の設定は残り、なくなったデータの線は外れる）、Reset Plot Settings（プロットする内容と残差の対数軸は残る）、ウィンドウを狭くすると行が折り返し、互いの下に描かれないこと。
+- `test_plot_results_ui.py` — Plot Results: データの一覧、チェックで列がプロットされること、残差で対数軸になること、ケースの比較（「すべてのケース」、ケースを外す）、Line Settings で選ぶ線のサンプル時刻（Open File もそれに従うこと）、設定がプロットに届くこと、Use Current View、画像サイズでのコピー、保存とエクスポートがファイルを書くこと、補正した名前で上書き前に確認すること、Reload、自動更新（変化があったときだけ描き直し、オフや非表示では動かず、ズームを保ち、新しい時刻やデータを拾うこと）、凡例の位置（選んだ位置と、ドラッグした位置にそのまま描き直されること）、データのツールチップと Open File / Show in Folder（ファイルごとに 1 つのウィンドウ、リスタートの区間ごとのメニュー項目）、Time の行がコマをプレビューし（軸の固定、時刻表示）、すべての出力 — 画像、スクリプト、Export Data、Open File — が表示中のコマに従うことPlay が最後で止まること、Save Animation が時刻ごとに 1 コマを書くこと、ビューが保存する画像と同じ配置になること（と Fit to window）、文字の大きさがプロットに届き、本当の既定値から増減すること、Line Settings…（チェックした列にだけ表示。凡例、色、マーカーのみ、線幅が線に届くこと。変換が線、軸ラベル、Export Data に届き、不正な値では OK を押せず、すべての線に同じ変換を使えること）、設定を保存して新しいウィンドウにそのまま読み込めること、なくなったケースの報告、メニューの配線と matplotlib がないときのメッセージ、Clear Plot（線の設定は残り、なくなったデータの線は外れる）、Reset Plot Settings（プロットする内容と残差の対数軸は残る）、ウィンドウを狭くすると行が折り返し、互いの下に描かれないこと。
 - `test_lesson_ops.py` — メインウィンドウでの Lesson Recording（ケース切り替えでの続ける/止める/取り消し、移動したフォルダ、拒否された移動、開いているケースの削除、閉じるときの通知、メモの画像の選択、ログ要約と Check Case の view ステップを含む）: 記録に追従するメニュー項目とバッジ、保存・`_run_in_terminal` 経由のコマンド・メモが期待どおりのイベントとツリー画像を生むこと、`save_all_files` も記録すること、ケースの切り替えでは記録を止めるか移すか先に尋ね、閉じると止まること（再読み込みでは止まらない）、記録側が失敗しても保存が無事なこと、Continue / Start Over、Generate Guide が伏せ字済みの `guide.md` を書きケース内のフォルダを拒否すること、手順書のキーパスがツリーの行に解決されること、`LessonText` が `LessonWording` の全メソッドと全アクション種別（未知の種別も）を両スタイルで実装していること、`_write_function_object` が外部編集なしの 1 つのアクションを記録すること、Plot Results の `file_saved` と 3D の `image_saved` がアーティファクトを作ること、コマンドがメニューキーを持ち 3D 画像を付けないこと、ファイルリスト操作、両スタイルでの Generate Guide、Review Steps: 1 つだけのモードレスなウィンドウ（再度選ぶと前面に出る）、Start（その Cancel は両方をそのまま残す）とケースを閉じる操作が先に閉じること、メニューの Generate Guide… がそれを通じて保存し、その上で尋ねること。
 - `test_lesson_review_dialog.py` — Review Steps ウィンドウ: 一覧と選んだステップのプレビュー、Hide による番号の振り直しと行の表示、Move/Merge/Split、見出し（ステップ番号のないプレースホルダー）・コメント・メモの本文（記録された本文を打ち直しても編集にならない）、メモの追加と削除、Save がガイドに使われる編集を書きウィンドウを開いたままにすること、1 つずつの Undo（1 つの欄への入力は 1 段、Reset All Edits も含む）と新しい変更までの Redo、保存していない編集があるときだけ Save / Close without Saving / Cancel を尋ねる Close、先に保存する Generate Guide…、OpenFOAM のみのスタイルが省くアクションの表示。 ステップ一覧の右クリックメニュー（`_build_step_context_menu`）: その行に使える操作だけを出し、記録中のメモには Hide があって Remove Note はないこと。
 - `test_data_file_viewer.py` — Plot Results のデータファイル表示ウィンドウ: 小さいファイルは全体、大きいファイルは先頭と行単位の末尾、gzip の展開、一部だけ表示しているときの注記、Reload、読めないファイル。
@@ -2267,7 +2313,7 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 - `test_tree_color_lexer_dispatch.py` — `unknown_raw_entry` の琥珀色表示、パーサの括弧ブロック用ディスパッチテーブル（`_FIELD_VALUE_KEYS`・`_NAMED_BLOCK_PARAMS`・`_OPTIONAL_NAMED_BLOCK_PARAMS`）と、どのキーが同じハンドラを共有するか。
 - `test_tree_copy_paste.py` — ツリーの Copy/Paste Value: コピーした値の round-trip、異なる型のノード間でのペースト、サポート対象外のノード型を拒否するガード。
 - `test_tree_undo_redo.py` — スナップショット方式のツリー Undo/Redo: インライン編集の Undo が値・エディタテキスト・クリーンなダーティフラグを復元すること（Redo で再適用）、複数ステップの Undo、新しい編集による Redo ブランチのクリア、拒否された編集の迷子スナップショットのスキップ、削除/エントリ追加の往復、1 つの CRUD 操作がちょうど 1 つのスナップショットを生むこと（シグナルによる二重チェックポイントなし）、複数ファイルのスナップショットが全ファイルを復元すること、ケース再読み込みでのスタッククリアなど。
-- `test_update_viewer_panels.py` — `MainWindow._update_viewer_panels`: ファイル名から 3D ビューアへのディスパッチを、オーバーレイを駆動する各辞書についてパラメータ化して検証し、無関係な辞書では何もディスパッチされないこと、そして Apply Text to Tree が snappyHexMesh オーバーレイを更新することを確認します。最後の 1 つがこのヘルパーの存在理由です: ディスパッチは読み込み・保存・ツリー編集の各パスにコピー&ペーストされておりなど。
+- `test_update_viewer_panels.py` — `MainWindow._update_viewer_panels`: ファイル名から 3D ビューアへのディスパッチを、オーバーレイを駆動する各辞書についてパラメータ化して検証し、無関係な辞書では何もディスパッチされないこと、そして Apply Text to Tree が snappyHexMesh オーバーレイを更新することを確認します。最後の 1 つがこのヘルパーの存在理由です: ディスパッチは読み込み・保存・ツリー編集の各パスにコピー&ペーストされておりなど。また blockMeshDict の更新のあとで extrude のプレビューが描き直されること。
 - `test_tree_inline_edit_dirty.py` — Tree パネルのインラインセル編集がファイルをダーティにしエディタテキストを再生成すること、拒否された編集はファイルをクリーンなままにすること。
 - `test_view_log_summary_action.py` — `_on_view_log_summary_clicked`: ダイアログを閉じた後の再表示（閉じても破棄はされず非表示になるだけなので、キャッシュ済みインスタンスは再度 raise するのではなく show し直す必要がある）、ケースディレクトリ未設定時の no-op、ケース切り替えへの追従（`_load_case_dir` が次のメニュークリックを待たず、開いたままのダイアログへ `set_case_dir()` で即座に新しいディレクトリを反映する）。
 - `test_window_state.py` — `ui/window_state.py` とそこへ渡すスクリーンショット spec: 全フィールドの JSON ラウンドトリップ、未知キーと不正なカメラ値の拒否、デフォルトのマージ（`side_by_side` が必要とする、`False` が `True` のデフォルトを上書きする挙動を含む）、名前によるキーパス指定と匿名エントリの行番号指定、実際の `MainWindow` からのキャプチャなど。
@@ -2276,8 +2322,10 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 - `test_action_toolbar.py` — 上部アクションツールバー: `addToolBar` で配置される実体としての `QToolBar` であり `centralWidget()` の子ではないこと、アイコンサイズが `icon_pixel_size()` に追従すること、`createPopupMenu()` が `None` を返すこと（Qt 標準の「このツールバーを隠す」メニューには元に戻す手段がないため）、ツールバーへ移動した後も現在ケース/現在ファイルのラベルが更新され続けることなど。
 - `test_session_restore.py` — `ui/session_restore.py`: 終了時に正しいキーでレイアウトが保存されること、設定オフでは何も保存しないこと、適用対象がないときに restore が正直に報告すること、壊れた blob（改名されたフィールド、形の変わったフィールド、切り詰められたカメラ、移動したケース、別言語のタブラベル）で例外を出さないこと、そして実際の `MainWindow` から別の `MainWindow` へケース・開いているファイル・選択ツリー行が往復すること。
 - `test_multi_dict_overlays.py` — 1 つのオーバーレイに複数のファイルが入る場合（`topoSetDict-slices` と `topoSetDict-background`）: 最後に読んだものが前のものを置き換えるのではなく両方が描かれること、複数のファイルが寄与するときだけ行にファイル名が付くこと、別ファイルの編集後も形状ごとの表示切替が保たれること。
+- `test_extrude_overlay.py` — extrude ▾ オーバーレイ: 辞書ごとに元ファイル付きの 1 行、描けないものは Non-geometric sources の下、編集した blockMeshDict に `refresh_extrude` が追従すること、`forget_file` と `clear()`、STL エクスポートに出ないこと、プレビューがレンダラに届くこととマスタースイッチ。表面は変更ごとに 1 回だけ読むこと。記録用プロッタを通したレンダラの輪郭・元の面・矢印・ラベル、wedge の軸と円弧。
 - `test_related_mesh_overlay.py` — cases ▾ オーバーレイ: ケースごとに 1 行と 1 色、変わらないリストではメニューを作り直さないこと、隠した行はメッシュが変わっても隠れたままであること、マスタースイッチと `VIEW_OVERLAYS`、`clear()`、STL エクスポートに出ないこと。記録用プロッタを通したレンダラの輪郭・overset 面・ラベルと、開いているケースより大きい関連メッシュがクリップされないこと。ウィンドウでは、メインケースに提供ケースが、提供ケースにメインケースが出ること、単独のケースと、スクリプトだけのグループでは出ないこと、ディスク上で編集した提供ケースが次の再読み込みで反映されること。
 - `test_supported_in_caveat.py` — 測定が止まったところで終わる `supported_in` の範囲に対する Detail パネルの注記。すべての範囲が測定済みになったため `OPEN_ENDED_SERIES` は空で、現在この注記が付くラベルはありません。
+- `test_legacy_fallback.py` — 今も動く旧来のフォールバックとしての `constant/turbulenceProperties`: `schemas.legacy_fallback` がファイル名でそれを認識すること（相の接尾辞も引き継ぐ）、Detail ペインが Foundation のタグを持つキーの区間の下にフォールバックの行を加え、OpenCFD 専用のキーや `momentumTransport` には加えないこと、キーが `Foundation v7` のタグを保つこと、ファイル一覧のツールチップがそれを伝えること。
 - `test_viewer_dicts.py` — `ui/viewer_dicts.viewer_dict_kind`: まず既定の名前、次に手で名付けた派生（`topoSetDict-slices`、`topoSetDict.1`）に対する `FoamFile` の `object` ヘッダ。`blockMeshDict.resolvedBlocks` のようなヘッダのない `#include` 断片はどのオーバーレイにも送らないこと。
 - `test_viewer_priming.py` — `MainWindow._prime_viewer`（3D パネルは記録用の代役）: ケースを開くと blockMeshDict、topoSetDict、サンプリングファイル、controlDict がどれも開かずに描画されること（バッファなし、編集済みなし、現在のファイルなし）。controlDict の `#sinclude` で取り込まれるファイルは単独では描画されず、取り込みをやめると描画されること。
 - `test_viewer_kind_override.py` — **Show in 3-D view as** による上書き: 自動判定より優先されること、手で編集した設定の未知のキーは無視されること、選択が `.foam-editor-files.json` にケース相対で保存されること、Automatic に戻すとその行がすぐ消えること、ケース外のファイルは拒否されること。
@@ -2290,7 +2338,7 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 - `test_allrun_group.py` — `read_group_allrun`/`group_states`: 同梱の floatingBody の 2 ケースがフォルダのスクリプトの順に並び、各ステップが自分のケースのスクリプトとログを持つこと。素の `cd` 行と複数行のサブシェル。変数を回すループはたどらないこと。ほかのコマンドはログなしの行になること。スクリプトがない場合、ケースに届かない場合。Allrun-parallel。各行が自分のケースのログを読むこと。merge の後で作り直した提供ケースが merge を古いと表示させること（1 ケースの中だけでは何も問題に見えない）。提供ケースの失敗したステップが相手のケースに及ぶこと。Running がケースごとに判定されること。v2606 の重合格子グループ 3 件。
 - `test_allrun_corpus.py` — v2606 と Foundation-12 のすべてのチュートリアルの Allrun が読めること（計測値を固定）。damBreak のステップとログ。
 - `test_allrun_create.py` — `allrun_create`: ヘッダー（除くオプション、括弧のつなぎ直し、フルパス）、開始時刻と終了時刻による順序、`runParallel` と `-np`、サフィックスと FoDE の part ログ、失敗と読むだけの行のチェック外し、reconstructPar の移動、ログの一覧へ合流する辞書からの提案と骨組み（並列は processor ディレクトリがあるときだけ）、フォークごとの復元の行、メッシュを残す場合を含む Allclean の形、引用、`sh -n`、ファイルを決して置き換えないこと、書いた Allrun が同じログとして読み戻せること。並列実行の後だけの reconstructPar、cavity 型とログのある並列ケースの分割（各スクリプトに `sh -n`）、チェックの入ったソルバーやサブドメインがなければ分割しないこと、ソルバーより前に何もなければ Allrun.pre を作らないこと、入力したコマンド。
-- `test_case_check.py` — `case_check`: 各指摘を起こすケースと、起こしてはならないケース — 正規表現・グループ・`setConstraintTypes` によるカバー、項目のない `empty` パッチ、たどる／飛ばす include、point 場、`patchType`、メッシュ生成前の `blockMeshDict` からの推定とそれを止める条件、マルチリージョン、controlDict と decomposeParDict のしきい値、フォークを考慮した辞書の規則。
+- `test_case_check.py` — `case_check`: 各指摘を起こすケースと、起こしてはならないケース — 正規表現・グループ・`setConstraintTypes` によるカバー、項目のない `empty` パッチ、たどる／飛ばす include、point 場、`patchType`、メッシュ生成前の `blockMeshDict` からの推定とそれを止める条件、マルチリージョン、controlDict と decomposeParDict のしきい値、フォークを考慮した辞書の規則、extrudeMeshDict の指摘（自分のリリース向けの記述、別のリリース、リリース名、インストールなしや include の先では黙ること、未保存のバッファが数えられること）。
 - `test_case_check_corpus.py` — 誤検出の防波堤: v2606 と Foundation-12 のすべてのチュートリアルが `restore0Dir` 後にレビュー済みの指摘しか出さないこと。ツリーがなければスキップ。
 - `test_case_check_overset.py` — 重合格子の規則を、同梱の floatingBody の 2 ケースのコピーで、テストごとに 1 か所だけ壊して確かめる: `oversetInterpolation` なし（未保存のテキストでも。たどれない include の先にあるなら黙る）、`zoneID` なし（`0.orig/` や `constant/` にあれば可）、ほかのソルバーは対象外、メッシュ専用ケースには何も求めない。取り込むケースのフォルダがない場合と、スクリプトが作るなら欠けていない場合。背景から遠く離れた提供ケース、背景を飲み込む提供ケース、そして黙る 3 つ（外にはみ出す、少しだけ大きい、メッシュを動かすスクリプト）、未保存の背景 `blockMeshDict`、`blockMeshDict` のない提供ケース。
 - `test_case_paths.py` — `services/case_paths.py` の操作ごとの判定: シンボリックリンクされたファイルとディレクトリ、`..`、リンク経由で開いたケース、ループと存在しないパス。どんな書き方でもコピー先の重なりを検出し、文字列が異なる場合は同一性で検出すること。`conflicting_writes`。include の行が実ファイルごとに 1 つであること。固定されたルート（置き換えられたフォルダーと向け先を変えられたリンクはすべての判定を拒否し、開き直すと固定し直し、ほかのディレクトリには影響せず、特定できないフォルダーは拒否し、ケースの設定は書き込みも削除もされない）。1 つのファイルの 2 つの名前に対する `file_identity`。include スキャンの読み取り専用集合。`copy_visible_files` が外のエントリ（ケースの設定ファイルを含む）を飛ばして報告すること。設定の一時ファイル書き込み（仕込まれた `.tmp` リンク、最終名にあるリンク、既存と新規のモード、後始末）。壊れたリンクに対する排他的作成。リンクされた `controlDict` をバックグラウンド停止が拒むこと。
@@ -2338,18 +2386,20 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 - `test_config_failure_reporting.py` — 設定ファイルを読めない・書けない・削除できないときにユーザーに伝える内容: 失敗は出力されるのではなく記録されて `take_warnings()` で取り出されること、解析できないファイルは終了時に既定値で上書きされるのではなく `.json.bad` に退避されること。
 
 **`tests/schemas/`**
-- `test_schemas.py` — `ChoiceItem`/`KeySchema`、`schema_config.json` の読み込み・保存・リセット・削除、`SchemaRegistry` のプレーン/親修飾/祖父母修飾ルックアップ、他の名前空間の内側でフラットフォールバックを抑止する閉じた名前空間ルール（2 モデル構成の合成モジュールによる検証と、実在する `snappyHexMeshDict` の名前空間で過剰抑止が起きないことの確認）、`snappyHexMeshDict` スキーマモジュール、設定済みモジュール一覧。
+- `test_schemas.py` — `ChoiceItem`/`KeySchema`、`schema_config.json` の読み込み・保存・リセット・削除、`SchemaRegistry` のプレーン/親修飾/祖父母修飾ルックアップ、他の名前空間の内側でフラットフォールバックを抑止する閉じた名前空間ルール（2 モデル構成の合成モジュールによる検証と、実在する `snappyHexMeshDict` の名前空間で過剰抑止が起きないことの確認）、`snappyHexMeshDict` スキーマモジュール、`meshQualityDict`・`decomposeParDict`（各リリースが `n` を読むすべての場所 — `<method>Coeffs`、`coeffs`、トップレベル、Foundation 14 のメソッド名のブロック — 、あるメソッドのブロックが別メソッドのキーを答えないこと、ユーザー命名の constraints・regions・levels）・`g`・`topoSetDict`（名前のないアクションの祖父母を通したアクションのキー、アクション自身の `name` にソースの `name` が答えないこと、各ソースの実測した対応範囲）・`setFieldsDict`（ソース名で呼ばれるリージョン、セルと面のソースだけであること、Foundation 13 の `zones` 形式がすべて解決すること）・`createPatchDict`（リスト形式と Foundation 13 の名前付きエントリがすべて解決すること、`transform` と `transformType`、トップレベルの `matchTolerance` が効果なしとして示されること）・`createBafflesDict`（パッチの 3 通りの綴りがすべて解決すること、選択の直下の `master`/`slave` が旧名であること）・`fvConstraints`（どの制約名もトップレベルのワイルドカードで、親の 2 通りの書き方のどちらでも解決すること、Function1 辞書の `type` に制約の `type` が答えないこと、改名された型と選択キー、fvModels から写されたキーが示されること）・`surfaceFeatureExtractDict`（曲面ごとの辞書と `surfaces` を使う辞書がすべて解決すること、Foundation では 7 が最後のリリースであること、`writeFeatureEdgeMesh` が示されること）・`surfaceFeaturesDict`（フラットな形式と名前付きの形式がすべて解決すること、Foundation 9 の plane 辞書）・`refineMeshDict`（従来の形式と Foundation 13 の形式がすべて解決すること、`tan1` が Foundation 9 で終わること、トップレベルの方向指定が `coordinates` へ移ったこと、どこからも読まれないベクトルが示されること、ゾーン・名前付きゾーン・テンプレートの中のゾーンジェネレータの `type`）・`regionProperties`・`extrudeMeshDict`（従来の形式と Foundation の辞書形式がすべて解決すること、各係数辞書がそれを読むリリースを持つこと、`planeCoeffs` の中の `nLayers` は示され `extrudeModel { }` の中のものは示されないこと、`radial` が Foundation 12 で改名されたこと）の各モジュール、設定済みモジュール一覧。
 - `test_schema_coverage.py` — モジュールが丸ごと機能停止したことを検出できたはずのテスト。`tests/fixtures/schemas/` にある実際の辞書（v2606 のチュートリアルから無改変でコピーしたもの。スキーマに合わせて手を加えていない点が重要）をパースし、`DetailPanel` とまったく同じ方法（`node.name`、`node.parent.name`、`node.parent.parent.name`）で走査して、辞書ごとのカバレッジ下限を検証します。
 - `test_turbulence_schemas.py` — foamlore が生成した `turbulence_properties`/`momentum_transport` モジュール: `TARGET_FILE` と `SCHEMAS` の形状（値はすべて `KeySchema`、選択肢はすべて `ChoiceItem`）、`schemas/builtin.py` のモジュール一覧に両方が既定で登録されていることなど。
 - `test_default_and_required.py` — 「このキーを省略するとどうなるか」への 2 つの答えである `KeySchema.default` / `.required`: Detail パネルは 1 行で表示するため、既定値があることと既定値がないことを同時に主張するスキーマがないこと。あわせて、その行が各場合をどう表示するか（既定値は `required` より優先、どちらもなければ何も表示しない）。
 - `test_variant_schema.py` — サフィックス付きの派生ファイルが基本の辞書のスキーマで答え、食い違うヘッダや include される断片は何も得ないこと。
-- `test_vendored_modules.py` — `GENERATED by foamlore` のバナーを持つすべてのモジュールが存在し、**git で追跡されており**、`../foamlore/fode-schemas/` とバイト単位で一致すること（foamlore のチェックアウトがなければ比較はスキップ）。git のチェックがあるのは、`_laminar_models.py` がかつて正しくベンダリングされたまま追跡されていなかったためです。
+- `test_vendored_modules.py` — `GENERATED by foamlore` のバナーを持つすべてのモジュールが存在し、**git で追跡されており**、`../foamlore/fode-schemas/` とバイト単位で一致し、`tools/public_check.py` も foamlore 側の写しと一致すること（foamlore のチェックアウトがなければ比較はスキップ）。git のチェックがあるのは、`_laminar_models.py` がかつて正しくベンダリングされたまま追跡されていなかったためです。
 
 **`tests/tools/`**
 - `test_capture_dialog.py` — `tools/capture_dialog.py` のショット一覧を素のデータとして検証するテストで、`test_window_state.py` のスクリーンショット spec 検査に対応するものです: 名前がキーと一致すること、同じファイルへ書き込むショットが 2 つないこと、すべてのショットが両言語のギャラリーページから参照されていて画像も存在すること、`requires()` がトレースバックではなく不足しているものを名指しすること。ショットは入力の出どころ（撮影マシンかリポジトリか）で分類されなど。
 - `test_demo_driver_isolation.py` — テイクが収録環境に手を出さないことの確認: `XDG_CONFIG_HOME` がテイクのスクラッチディレクトリへ向き `$HOME` は触られないこと、同梱の ParaView プロファイルが存在して Getting Started スプラッシュを抑止し ParaView が見つける場所へコピーされること、そして — QSettings は 最初の構築時にパスをキャッシュするためサブプロセスで — ファイルダイアログに Home のショートカットが出ずなど。
 - `test_demo_specs.py` — `tools/demo_specs.json` のシーンを素のデータとして検証します。この中で最も費用対効果が高い検査です。
-- `test_reader_paths.py` — バージョンタグ・オラクルの FoDE 側である `tools/fode-reader-paths.json`: 現在のレジストリに対して最新であること（タグが変わった瞬間に `keys` が古くなるため）、foamlore と取り決めた形であること、読み取り箇所のパスが実際の OpenFOAM ツリーに存在すること（`lnInclude` は除外）、実行時に組み立てられるキーと構造的なキーが黙って落とされずにフラグ付きで残ること。
+- `test_narrate.py` — `tools/narrate.py` と `demo_driver.py --narration` を、音声合成エンジンも収録もなしで検証します。それぞれの声に渡す文、字幕の音声が置かれる位置と場面の引き延ばし量、クレジットのカード、音声のキャッシュ、そしてナレーションに合わせた収録が字幕を保持する時間です。最も役に立つ検査は、日本語字幕に出てくる英単語すべてが `tools/narration_readings_ja.tsv` に読みを持つことの確認です。エンジンは知らない単語を 1 文字ずつ読んでしまい、そうなってもほかに失敗するものがないからです。
+- `test_reader_paths.py` — バージョンタグ・オラクルの FoDE 側である `tools/fode-reader-paths.json`: 現在のレジストリに対して最新であること（タグが変わった瞬間に `keys` が古くなるため）、foamlore と取り決めた形であること、読み取り箇所のパスが実際の OpenFOAM ツリーに存在すること（`lnInclude` は除外）、実行時に組み立てられるキーと構造的なキーが黙って落とされずにフラグ付きで残ること、そして foamlore の固定チェックアウトがこのリポジトリの隣にあるときは、すべての範囲指定が 19 リリースすべてで成り立つこと: 範囲付きの読み取り箇所はその `first`/`last` の内側に存在し、`read_by` の witness はその範囲のリリースにだけ存在し、`read_by` の範囲外ではファイル名そのものが `src/` にも `applications/` にも現れないこと。`shared`（v3.1）は、そのリテラルだけでは手作業の判断が必要なライブラリのパスを示します。これを持つのは v3 で加えた 13 の辞書だけで、`shared` なしで区間が公開済みの最初の 7 つには付けません。辞書を渡されてその辞書のキーを読むライブラリは、そうするクラスに絞った通常の読み取り箇所です（createPatchDict と createBafflesDict ではパッチのクラスで、`OpenFOAM/meshes` 全体ではありません）。また、ほかのファイルでは普通のキーである語のために、辞書は自分専用の `runtime_assembled` リストを持てます（decomposeParDict の Foundation 14 のメソッド辞書）。
+- `test_public_check.py` — 公開リポジトリが、規則で禁じた内容を何も公開しないこと: `tools/public_check.py`（foamlore からベンダリング）をこのツリーに対して実行します。規則は、公開コピーに含まれないリポジトリ直下のファイルから、その囲みブロックを手がかりに見つけ、そのファイル自身が除外されていることも確かめます。直下のどのファイルにもブロックがなければスキップします。公開リポジトリ自身がこの場合です。
 
 ## 更新候補
 
@@ -2357,9 +2407,7 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 
 ### 次に行う
 
-- **単独の `meshQualityDict` のスキーマ** — `schemas/snappy_hex_mesh_dict/_mesh_quality.py` は `snappyHexMeshDict` の中の写しについて全キーをすでに記述しています。`system/meshQualityDict` にも応答させるには `TARGET_FILES` タプルを足すだけです（修飾キーが、トップレベルに置かれたファイルでも解決されることの確認を添えて）。
-
-- **`block_mesh_extractor.py` のレガシーな生テキスト境界ブロックフォールバック（~164〜250 行目）を削除する。** 到達可能性は推測ではなく実測済みです: v2512 tutorials の `blockMeshDict` 489 件のうち、到達したのはちょうど 1 件（`compressible/rhoPimpleFoam/laminar/helmholtzResonance`）で、しかもそこでの出力は*誤っていました* — 正規表現の走査が先頭の `#include` をパッチ名として読み、次のパッチの面を割り当てて `outlet` を失っていました。このトリガーはパーサ側で修正済み（`boundary ( … )` 内のディレクティブは `directive_entry` の子ノードになる）で、フォールバックはコーパス全体で 0 ヒットです。3-D ビューアが黙って誤る境界リストより、目に見えて落とす境界リストのほうがよいので、テストのない受け皿を残さず削除します。
+現在はありません。最後の 2 つ（`meshQualityDict` のスキーマと、blockMesh の生テキストによる境界のフォールバックの削除）は 2026-12-04 に済みました。
 
 ### 価値はあるが設計が要る
 
@@ -2367,13 +2415,11 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 
 - **初心者が触れるキーへの注記**（`nNonOrthogonalCorrectors`、緩和係数、`nOuterCorrectors`、`maxCo`）: 典型的な値と変えるべき場合を、スキーマの説明に加えます。少しずつ、出典を示せるものからだけ行います。誤った助言は何もないより悪いためです。 プロジェクトとしてではなく、継続的な作業として扱うのがよいでしょう — リリースごとに数個のキーを、それぞれ出典付きで。
 
-- **`#{ … #}` を 1 つの不透明なレキサトークンにする** — 下の[パーサに残る 4 つの失敗パターン](#保留)の最大のもの: v2606 のチュートリアル 27 ファイルで 153 件のエラー。主に `blockMeshDict`（13）と `controlDict`（11）で、`code #{ … #};` の中の C++ が辞書テキストとしてトークン化され、被害がファイル末尾まで波及するためです。ブロックを 1 つのトークンとして出すレキサの状態は追加的な変更で、ラウンドトリップのコーパスで安全に確かめられます。これだけを単独で行い、ディレクティブの統一レジストリ（下の保留）は、ほかに必要になったときに続ければ十分です。
-
-- **`foam/parser.py` の 4 つの括弧ブロック振り分けテーブルの統合** — `_NAMED_BLOCK_PARAMS`、`_ANONYMOUS_BLOCK_PARAMS`、`_OPTIONAL_NAMED_BLOCK_PARAMS`、`_POSITIONAL_BLOCK_PARAMS` はそれぞれ `(...)` で区切られたブロックに対する異なる先読み/振り分け経路を担っている。個別に参照される 4 つの辞書ではなく、先読みフラグ付きのエントリ名をキーとする 1 つのテーブルにまとめられる可能性がある。 名前付きの `actions ( heater {{ … }} )`（6 ファイルで 10 件のエラー。下の失敗パターンの表を参照）と一緒に行います。同じ「名前は任意」の先読みであり、単独で対応すると 5 本目の経路が増えるためです。
+- **`foam/parser.py` の 5 つの括弧ブロック振り分けテーブルの統合** — `_NAMED_BLOCK_PARAMS`、`_ANONYMOUS_BLOCK_PARAMS`、`_OPTIONAL_ANONYMOUS_BLOCK_PARAMS`、`_OPTIONAL_NAMED_BLOCK_PARAMS`、`_POSITIONAL_BLOCK_PARAMS` はそれぞれ `(...)` で区切られたブロックに対する異なる先読み/振り分け経路を担っている。個別に参照される 5 つの辞書ではなく、先読みフラグ付きのエントリ名をキーとする 1 つのテーブルにまとめられる可能性がある。（`_OPTIONAL_ANONYMOUS_BLOCK_PARAMS` は 2026-12-05 に createPatchDict の `patches` のために加えたもので、単語リストのときは `raw_list` のままでなければなりません。無名ブロックの解析を再利用し、加えたのは判定だけです。）名前付きの `actions ( heater {{ … }} )`（6 ファイルで 10 件のエラー。下の失敗パターンの表を参照）と一緒に行います。同じ「名前は任意」の先読みであり、単独で対応すると 6 本目の経路が増えるためです。
 
 - **ファイル一覧におけるインクルードの再帰的解決** — ビューア側は**完了済み**。`foam/include_expand.py` が 3-D 抽出用のマージ済みツリーを作る際、深さ上限の範囲で再帰的にインクルードを辿る（「3-D ビューア向けのインクルード展開」を参照）。残るのは一覧側で、`services/include_scan.py` は今も `list_case_files` が返したファイルから 1 段階だけインクルードを辿る。訪問済み集合を持つ深さ制限付きの再帰が素直な拡張形であり、これは机上の話ではない。`compressible/rhoPimpleFoam/RAS/annularThermalMixer` では `constant/caseSettings` 自身がインクルード対象であるため、その中の `#include "<constant>/boundaryConditions"` は辿られず、`constant/boundaryConditions` は一覧に出ない（代わりに `constant` ヘッダーに `[+]` が付く）。`etc/caseDicts/*.cfg` も相互にインクルードし合う。
 
-- **残りの未カバーの辞書のスキーマモジュール** — 一覧している 105 個の名前のうち、モジュールがあるのは 9 個です（フォークで改名された辞書は綴りごとに数えます）。`docs/SCHEMA_CANDIDATES.md` が残りを実測の出現頻度とキー数で順位付けし、FoDE で手書きするものと foamlore で生成するものに理由付きで分けています。`meshQualityDict` はほぼ無償なので上の「次に行う」に入れました。
+- **残りの未カバーの辞書のスキーマモジュール** — 一覧している 105 個の名前のうち、モジュールがあるのは 22 個です（フォークで改名された辞書は綴りごとに数えます）。`docs/SCHEMA_CANDIDATES.md` が残りを実測の出現頻度とキー数で順位付けし、FoDE で手書きするものと foamlore で生成するものに理由付きで分けています。（`meshQualityDict` は 2026-12-04 に、snappyHexMeshDict の `meshQualityControls` を付け直す形で追加しました。`decomposeParDict`、`g`、`topoSetDict`、`setFieldsDict`、`createPatchDict`、`createBafflesDict`、`fvConstraints`、`surfaceFeatureExtractDict`、`surfaceFeaturesDict`、`refineMeshDict`、`regionProperties`、`extrudeMeshDict` は 2026-12-05 です。）
 
 - **ログの助言を本物の Foundation のログで確かめる** — `services/log_advice.py` の Foundation 向けパターンは、Foundation のバイナリがインストールされていなかったため、Foundation-12 のソースとしか照合していません。OpenFOAM-12 を一度ビルドし、cavity のコピーを同じように壊せば、`tests/services/test_log_advice.py` で組み立てている文字列を `tests/fixtures/logs/v2606/` と並ぶ本物のログに置き換えられます。大部分は計算機の時間です。
 
@@ -2384,6 +2430,8 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 ### 保留
 
 必要になったときに見直します。
+
+- **Plot Results での列どうしの計算** — 線ごとの変換（`(値 - shift) / scale`、`Series.shift`/`scale`/`x_shift`/`x_scale`）で正規化とずらしはできます。列*どうし*の計算（`p` と `U` から Cp、`U_x`/`U_y`/`U_z` から `mag(U)`、2 つのプローブの差など）は意図して外しました（2026-12-04）。変換では表せないプロットが実際に必要になったときに見直します。大きさのまったく違う 2 つの部分があります。*1 つのデータセットの中*なら小さくまとまります。行がすでにそろっているので、派生列は表の列名を使った式になります。`plot_spec.parse_number` の AST の走査に、列名を変数として、いくつかの許可した関数（`sqrt`、`abs`、`mag`）を加え、その規則（`eval` を使わない、1 行の印字可能な文字、長さとべき乗の上限）は保ちます。*データセットをまたぐ*場合（2 つのプローブのファイル、2 つのケース）は難しい部分です。x の値が共通でないので、組み合わせるには補間が必要で、それはデータを変えることになり、`plot_export.plotted_table` は今まさにそれを拒んでいます。やるとしても独自の設計が要ります。どちらの場合も、エクスポートする Python スクリプトが同じ列を計算する必要があり、`test_plot_script.py` の図の比較がそれを保証します。
 
 - **3D のピッキング → ツリー** — ツリー → 3D の方向は実装済み（前述の「ブロックの選択と CRUD」を参照）。逆方向、つまりビューア上でブロックをクリックして該当ツリー行を選択する機能は、本コードベースで初の VTK ピッキング利用になる。 オフスクリーンでの試験が難しいので、ユーザーからの要望を待ちます。
 
@@ -2398,20 +2446,20 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 
 - **ディレクティブの統一レジストリ** — `foam/lexer.py` は今も全 `#word` を 1 種類の `DIRECTIVE` トークンに潰しており、`foam/include_resolver.py` がコードベース初のディレクティブ別知識になっている。`#remove`、`#calc`、`#codeStream`、`#eval` とインクルード系を 1 つのテーブルにまとめれば、レキサーの一律トークンとテキストを読み直す 1 モジュールという現在の分裂を解消できる。
 
-- **パーサに残る 4 つの失敗パターン** — 文法から推論するのではなく v2606 のチュートリアルを走査することで、パーサの不具合を 3 件修正した（エントリの値の中に入った辞書、値を持たないエントリ、キーと開き波括弧の間のコメント）。これによりコーパス上でパースエラーの出るファイルは 288 → 38 に減った。残る 38 ファイル・217 件のエラーはロングテールではなく、明確な形を持つ 4 つの原因に分かれる。いずれも「対応漏れ」ではなく実際のトレードオフを伴うため、意図的に手を付けていない。`/usr/lib/openfoam/openfoam2606/tutorials` の辞書ファイル 4435 件に対する実測値は次のとおり。
+- **パーサに残る失敗パターン** — 文法から推論するのではなく v2606 のチュートリアルを走査することで、パーサの不具合を 3 件修正した（エントリの値の中に入った辞書、値を持たないエントリ、キーと開き波括弧の間のコメント）。これによりコーパス上でパースエラーの出るファイルは 288 → 38 に減った。残る 38 ファイル・217 件のエラーはロングテールではなく、明確な形を持つ 4 つの原因に分かれる。いずれも「対応漏れ」ではなく実際のトレードオフを伴うため、意図的に手を付けていない。`/usr/lib/openfoam/openfoam2606/tutorials` の辞書ファイル 4435 件に対する実測値は次のとおり。
 
   | 原因 | エラー数 | ファイル数 | 主な辞書 |
   |---|---|---|---|
-  | `#{ … #}` の逐語コードブロック | 153 | 27 | blockMeshDict, controlDict |
+  | `#{ … #}` の逐語コードブロック — **2026-12-05 に修正** | 153 | 27 | blockMeshDict, controlDict |
   | 複数行にわたる値の中のコメント | 49 | 11 | fvSchemes |
   | 名前付きエントリを持つ `actions ( name { … } )` | 10 | 6 | setFieldsDict, topoSetDict |
   | field-value リスト中のコメントや裸の語 | 5 | 3 | setFieldsDict |
 
-  **`#{ … #}`** が最大の原因で、これはパーサではなく**レキサ**の欠落である。`foam/lexer.py` には逐語ブロックという概念がないため、`codeExecute #{ … #};` の中の C++ が通常の辞書テキストとしてトークン化される。その波括弧が辞書を閉じ、その `;` がエントリを終わらせ、被害はファイル末尾まで波及する（153 件中 110 件が "unexpected EOF" として現れるのはこのため）。修正は `#{ … #}` を 1 つの不透明なトークンとして出すレキサの状態を追加するだけの追加的な変更だが、ここで実施しないのは、`#{` がディレクティブの一形態であり、レキサが現状すべての `#word` を 1 つのトークンに潰している以上、上記の「ディレクティブの一元的なレジストリ」と併せて扱うべきだからである。
+  **`#{ … #}`** が最大の原因で、これはパーサではなく**レキサ**の欠落だった。`codeExecute #{ … #};` の中の C++ が通常の辞書テキストとしてトークン化され、その波括弧が辞書を閉じ、その `;` がエントリを終わらせ、被害はファイル末尾まで波及していた（153 件中 110 件が "unexpected EOF" として現れていた）。ディレクティブのレジストリを待たずに 2026-12-05 に修正した。`foam/lexer.py` は `#{ … #}` を 1 つの `VERBATIM` トークンとして読み、OpenFOAM の `readVerbatim` と同じく最初の `#}` で終える。エントリは `code` ノードになる。手元の 15 のチュートリアルツリーの辞書ファイル 61,755 件で、エラーが増えたファイルも、バイト単位で書き戻せなくなったファイルもなかった。v2606 のチュートリアルでは 33 ファイルで 152 件のエラーが消え、座標が `#eval #{ … #}` で書かれた angledDuct の 6 ケースでは 3D ビューが 16 頂点すべてを解決するようになった（以前は 8）。`#{` を含んでいてなお失敗するのは別の形である。トップレベルの `#codeStream` をディレクティブとして書き、`{ … }` を次の行以降に置いたもの（wallMountedHump の `blockMeshDict`、Foundation の trayedPipe）で、`_parse_directive_entry` が改行でそこを終えてしまう。
 
   **複数行の値の中のコメント**は、真にトレードオフのある項目である。`_read_value_text_until_semicolon` は深さ 0 のコメントで値を終わらせる。エントリがそこで終わるなら正しいが、値が次の行へ続く場合は誤りになる。fvSchemes の DEShybrid エントリがまさにそれで、10 行にわたる値の各行に行末コメントが付く。コメントを終端扱いしなければこの 49 件は解消するが、今度は `;` を本当に書き忘れたファイルがローカルに失敗せず EOF まで読み進んでしまう。つまり「正確なエラー」を「広範なエラー」と引き換えにすることになり、きちんとやるには先読みが要る。なお 49 件のうち 30 件は**カスケード**である。実際の発生箇所は 6 か所で、それぞれが再同期に失敗して後続行をエントリとして誤読した結果にすぎない。
 
-  **名前付きの `actions ( … )`** はパースではなく振り分けテーブルの問題である。`actions` は `_ANONYMOUS_BLOCK_PARAMS` に登録されているため `( { … } { … } )` を期待するが、`topoSetDict` は各ブロックの前に名前を置く `( heater { … } )` も許す。これは `_OPTIONAL_NAMED_BLOCK_PARAMS` が `sets`/`surfaces` に対してすでに行っている「名前は任意」の先読みと同じものである。ここで修正せず記載にとどめたのは、上記の「4 つの括弧ブロック振り分けテーブルの統合」に真正面から重なる項目であり、単独で対応すると、その項目が減らそうとしている 4 経路に 5 本目を足すことになるからである。
+  **名前付きの `actions ( … )`** はパースではなく振り分けテーブルの問題である。`actions` は `_ANONYMOUS_BLOCK_PARAMS` に登録されているため `( { … } { … } )` を期待するが、`topoSetDict` は各ブロックの前に名前を置く `( heater { … } )` も許す。これは `_OPTIONAL_NAMED_BLOCK_PARAMS` が `sets`/`surfaces` に対してすでに行っている「名前は任意」の先読みと同じものである。ここで修正せず記載にとどめたのは、上記の「5 つの括弧ブロック振り分けテーブルの統合」に真正面から重なる項目であり、単独で対応すると、その項目が減らそうとしている 5 経路に 6 本目を足すことになるからである。
 
   なお、これらはラウンドトリップの忠実性には影響しない。4435 件すべてが 3 つの修正の前後を通じてバイト単位で同一に書き戻される。パースに失敗したエントリは `unknown_raw_entry` としてそのまま保持されるためである。損なわれるのはディスク上のファイルではなく、該当エントリのツリー表示とスキーマヘルプ（誤りまたは非表示）である。
 
@@ -2426,7 +2474,10 @@ DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --stage            #
 ## 謝辞
 
 - [PyInstaller](https://pyinstaller.org/) — スタンドアロン実行ファイルのビルドに使用。
-- [pyVista](https://pyvista.org/) / [VTK](https://vtk.org/) — `blockMeshDict` の 3D ビューア（BSD-3-Clause、オプション）。
+- [pyVista](https://pyvista.org/) / [pyvistaqt](https://qtdocs.pyvista.org/) / [VTK](https://vtk.org/) — `blockMeshDict` の 3D ビューア（BSD-3-Clause、pyvistaqt は MIT、オプション）。
 - [pytest](https://pytest.org/) / [pytest-qt](https://pytest-qt.readthedocs.io/) — テストフレームワーク。
+- [ruff](https://docs.astral.sh/ruff/) / [mypy](https://mypy-lang.org/) — リントと型チェック。
+- [xdotool](https://github.com/jordansissel/xdotool) / [Xephyr](https://www.freedesktop.org/wiki/Software/Xephyr/) — 入れ子のディスプレイでのデモ動画の操作と録画。
+- [Piper](https://github.com/OHF-Voice/piper1-gpl)（音声 `en_US-norman-medium`）/ [VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/) / [FFmpeg](https://ffmpeg.org/) — デモ動画のナレーション（英語・日本語）と動画の組み立て（動画制作のみに使用。FoDE 本体には含まれません）。[docs/DEMO_SCRIPTS_ja.md](docs/DEMO_SCRIPTS_ja.md#ナレーション) を参照
 
 [OpenFOAM Foundation](https://openfoam.org/) および [OpenCFD / ESI Group](https://www.openfoam.com/) をはじめ、OpenFOAM をフリーのオープンソース CFD ソフトウェアとして開発・維持してきたすべての貢献者の方々に深く感謝いたします。

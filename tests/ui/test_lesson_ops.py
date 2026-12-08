@@ -519,12 +519,19 @@ def test_post_process_function_detection():
     assert post_process_function("simpleFoam") is None
 
 
+def _label(button) -> str:
+    """A button's text without its mnemonic marker. A platform theme may
+    give a standard button one (GTK3: "&Cancel"), so tests that pick a
+    button by its words compare them this way."""
+    return button.text().replace("&", "")
+
+
 def test_ask_style_buttons(lesson_window, monkeypatch):
     win, _ = lesson_window
     picked = {}
 
     def fake_exec(self):
-        buttons = {b.text(): b for b in self.buttons()}
+        buttons = {_label(b): b for b in self.buttons()}
         picked["texts"] = sorted(buttons)
         self._chosen = buttons[picked["which"]]
         return 0
@@ -656,8 +663,8 @@ def test_leave_dialog_buttons_and_defaults(lesson_window, tmp_path, monkeypatch)
     seen: dict = {}
 
     def fake_exec(box):
-        seen["names"] = [b.text() for b in box.buttons()]
-        seen["default"] = box.defaultButton().text()
+        seen["names"] = [_label(b) for b in box.buttons()]
+        seen["default"] = _label(box.defaultButton())
         seen["box"] = box
         return 0
 
@@ -665,7 +672,7 @@ def test_leave_dialog_buttons_and_defaults(lesson_window, tmp_path, monkeypatch)
         monkeypatch.setattr(QMessageBox, "exec", fake_exec)
         monkeypatch.setattr(
             QMessageBox, "clickedButton",
-            lambda box: next((b for b in box.buttons() if b.text().startswith(pick)), None),
+            lambda box: next((b for b in box.buttons() if _label(b).startswith(pick)), None),
         )
         return win._lesson_confirm_leave(str(other), via, cancellable=cancellable)
 

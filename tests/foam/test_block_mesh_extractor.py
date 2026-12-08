@@ -696,3 +696,17 @@ blocks ( hex (0 1 2 3 4 5 6 7) (1 1 1) simpleGrading (1 1 1) );
     data = extract_block_mesh_data(root)
     assert len(data.vertices) == 8
     assert data.vertices[1] == [0.5, 0.0, 0.0]
+
+
+def test_boundary_without_its_semicolon_reaches_the_viewer():
+    """The case the removed raw-text fallback used to cover: the parser now
+    structures the list, so its patches reach the 3-D view through the one
+    path."""
+    from tests.foam.test_parser_block_mesh_dict import _NO_SEMICOLON
+
+    data = extract_block_mesh_data(OpenFoamParser(_NO_SEMICOLON).parse())
+    assert data.hex_blocks == [[0, 1, 2, 3, 4, 5, 6, 7]]
+    assert data.boundary_faces == {
+        "outlet": ("patch", [[1, 2, 6, 5]]),
+        "walls": ("wall", [[0, 4, 7, 3], [2, 3, 7, 6]]),
+    }

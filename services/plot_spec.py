@@ -14,8 +14,10 @@ resolved labels and axis titles rather than re-deriving them.
 """
 from __future__ import annotations
 
+import ast
 import json
 import math
+import operator
 import os
 import re
 from dataclasses import asdict, dataclass, field
@@ -45,6 +47,15 @@ class Series:
     linestyle: str = ""    # one of LINESTYLES
     marker: str = ""       # one of MARKERS
     linewidth: float | None = None
+    # A linear transform, to normalise or shift a line: each value is drawn as
+    # ``(value - shift) / scale``. Kept as the text typed (``0.5*1.2*10^2``),
+    # read by :func:`parse_number`; empty is no shift / no scaling. ``x_*``
+    # applies to the x column, the others to the column itself -- the data,
+    # not the axes, so ``swap_axes`` carries each with its values.
+    x_shift: str = ""
+    x_scale: str = ""
+    shift: str = ""
+    scale: str = ""
 
 
 # Line styles and markers a line may take, as matplotlib spells them.
@@ -52,6 +63,112 @@ class Series:
 LINESTYLES = ("", "-", "--", ":", "-.", "none")
 MARKERS = ("", "o", "s", "^", "v", "D", "x", "+", ".")
 _HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+# ── per-line transform ───────────────────────────────────────────────────────
+
+_ARITH_OPS: dict[type, Any] = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.Pow: operator.pow,
+}
+_NAMES = {"pi": math.pi}
+
+
+def parse_number(text: str) -> float | None:
+    """The value of *text*: a number or plain arithmetic of numbers.
+
+    ``+ - * /``, ``**`` or ``^`` for a power, brackets and ``pi`` -- enough to
+    type ``0.5*1.2*10^2`` instead of working it out. Read by walking the
+    syntax tree, never ``eval``: anything else (a name, a call, an attribute)
+    is None, as is an empty text, one that is not a single printable line,
+    a result that is not a finite number, and a power past ``1e3`` either
+    way, which would only stall the window.
+    """
+    text = text.strip().replace("^", "**")
+    # One line of printable text: the typed text is also shown -- in axis
+    # labels, CSV headings and the gnuplot snapshot's ``#`` heading line, where
+    # a newline from a hand-edited .plot.json would end the comment.
+    if not text or len(text) > 200 or not text.isprintable():
+        return None
+    try:
+        tree = ast.parse(text, mode="eval")
+    except SyntaxError:
+        return None
+
+    def value(node: ast.AST) -> float:
+        # Not bool, although it is an int: True is no number to type here.
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) \
+                and not isinstance(node.value, bool):
+            return float(node.value)
+        if isinstance(node, ast.Name) and node.id in _NAMES:
+            return _NAMES[node.id]
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            v = value(node.operand)
+            return -v if isinstance(node.op, ast.USub) else v
+        if isinstance(node, ast.BinOp) and type(node.op) in _ARITH_OPS:
+            left, right = value(node.left), value(node.right)
+            if isinstance(node.op, ast.Pow) and (abs(right) > 1e3 or abs(left) > 1e100):
+                raise ValueError("power too large")
+            return float(_ARITH_OPS[type(node.op)](left, right))
+        raise ValueError("not arithmetic")
+
+    try:
+        out = value(tree.body)
+    except (ValueError, ZeroDivisionError, OverflowError, TypeError):
+        return None
+    return out if math.isfinite(out) else None
+
+
+def valid_shift(text: str) -> bool:
+    """Empty (no shift) or a number :func:`parse_number` reads."""
+    return not text.strip() or parse_number(text) is not None
+
+
+def valid_scale(text: str) -> bool:
+    """Empty (no scaling) or a non-zero number: a line divided by 0 is no line."""
+    if not text.strip():
+        return True
+    v = parse_number(text)
+    return v is not None and v != 0.0
+
+
+def transform_of(shift: str, scale: str) -> tuple[float, float] | None:
+    """``(shift, scale)`` as numbers, or None when they leave values as they are."""
+    a = parse_number(shift) if shift.strip() else 0.0
+    b = parse_number(scale) if scale.strip() else 1.0
+    if a is None or b is None or b == 0.0 or (a == 0.0 and b == 1.0):
+        return None
+    return a, b
+
+
+def apply_transform(values: list[float], shift: str, scale: str) -> list[float]:
+    """*values* as ``(v - shift) / scale``; unchanged when there is no transform."""
+    t = transform_of(shift, scale)
+    if t is None:
+        return values
+    a, b = t
+    return [(v - a) / b for v in values]
+
+
+def transformed_name(name: str, shift: str, scale: str) -> str:
+    """How a transformed column reads: ``(p - 101325) / 1000``, as typed."""
+    if transform_of(shift, scale) is None:
+        return name
+    shift, scale = shift.strip(), scale.strip()
+    shifted = bool(shift) and parse_number(shift) != 0.0
+    scaled = bool(scale) and parse_number(scale) != 1.0
+    out = f"{name} - {_operand(shift)}" if shifted else name
+    if scaled:
+        out = f"({out}) / {_operand(scale)}" if shifted else f"{name} / {_operand(scale)}"
+    return out
+
+
+def _operand(text: str) -> str:
+    """*text* as an operand: bracketed unless it is a single number."""
+    return text if re.fullmatch(r"[\d.]+(?:[eE][+-]?\d+)?|pi", text) else f"({text})"
 
 
 def style_kwargs(series: Series) -> dict[str, Any]:
@@ -163,6 +280,10 @@ class PlotSpec:
                     linestyle=linestyle if linestyle in LINESTYLES else "",
                     marker=marker if marker in MARKERS else "",
                     linewidth=_opt_float(s.get("linewidth")),
+                    x_shift=_opt_text(s.get("x_shift"), valid_shift),
+                    x_scale=_opt_text(s.get("x_scale"), valid_scale),
+                    shift=_opt_text(s.get("shift"), valid_shift),
+                    scale=_opt_text(s.get("scale"), valid_scale),
                 ))
         return cls(
             series=series,
@@ -183,6 +304,12 @@ class PlotSpec:
             tick_size=_opt_size(data.get("tick_size")),
             legend_size=_opt_size(data.get("legend_size")),
         )
+
+
+def _opt_text(value: Any, valid: Any) -> str:
+    """A transform entry: its text if *valid* accepts it, else empty (none)."""
+    text = value.strip() if isinstance(value, str) else ""
+    return text if valid(text) else ""
 
 
 def _opt_point(value: Any) -> tuple[float, float] | None:
@@ -334,6 +461,8 @@ def resolve(spec: PlotSpec, sources: dict[str, list[Source]] | None = None) -> R
             missing.append((s, "column"))
             continue
         x, y = finite_pairs(table.column(x_name), table.column(s.column))
+        x = apply_transform(x, s.x_shift, s.x_scale)
+        y = apply_transform(y, s.shift, s.scale)
         if spec.swap_axes:
             x, y = y, x
         out.append(ResolvedSeries(
@@ -378,14 +507,16 @@ def finite_pairs(xs: list[float], ys: list[float]) -> tuple[list[float], list[fl
 
 
 def default_x_label(series: list[ResolvedSeries]) -> str:
-    names = {s.x_name for s in series}
+    names = {transformed_name(s.x_name, s.series.x_shift, s.series.x_scale) for s in series}
     return names.pop() if len(names) == 1 else ""
 
 
 def default_y_label(series: list[ResolvedSeries]) -> str:
+    names = {transformed_name(s.series.column, s.series.shift, s.series.scale)
+             for s in series}
     if series and all(s.kind == "residuals" for s in series):
-        return "Initial residual"
-    names = {s.series.column for s in series}
+        if all(transform_of(s.series.shift, s.series.scale) is None for s in series):
+            return "Initial residual"
     return names.pop() if len(names) == 1 else ""
 
 

@@ -97,7 +97,7 @@ FoDE に同梱の `tutorials/damBreak` を使います。
 - 右クリックでエントリの追加・複製・コメントアウト・削除、`Ctrl+Z` で元に戻せます。
 
 **[設定の説明](USER_GUIDE_ja.md#詳細ペイン)**
-- `controlDict`・`fvSchemes`・`fvSolution`・`blockMeshDict`・`snappyHexMeshDict` と乱流モデルについて、説明・選べる値・対応バージョン。一方の系統で名前が変わったキーや、もう一方には存在しないキーも示します。
+- `controlDict`・`fvSchemes`・`fvSolution`・`blockMeshDict`・`snappyHexMeshDict`、乱流モデルと輸送物性、そして `decomposeParDict`・`topoSetDict`・`setFieldsDict`・`createPatchDict`・`extrudeMeshDict` などのメッシュ用ユーティリティの辞書について、説明・選べる値・対応バージョン。一方の系統で名前が変わったキーや、もう一方には存在しないキーも示します。
 - [独自のモジュールを追加](USER_GUIDE_ja.md#カスタムスキーマモジュールの書き方)できます（プレーンな Python ファイル）。
 
 **[3D ビューア](USER_GUIDE_ja.md#blockmesh-パネル)** *（pyvista / pyvistaqt が必要）*
@@ -164,7 +164,7 @@ python3 main.py --variant no-terminal-blockmesh   # ターミナルなし、3D �
 
 - [ユーザーガイド](USER_GUIDE_ja.md) — すべてのパネル・メニュー・操作手順。
 - [スクリーンショット](docs/SCREENSHOTS_ja.md) — 注釈付きの画面写真。
-- [デモ動画](docs/DEMO_SCRIPTS_ja.md) — Vimeo の短い紹介動画 18 本と、ショットごとの台本。まずは [編集し、見て、実行する](https://vimeo.com/1218332419?texttrack=ja)（約 94 秒）から。[ワークフロー全体](https://vimeo.com/1217899060?texttrack=ja)（約 3 分 41 秒）もあります。
+- [デモ動画](docs/DEMO_SCRIPTS_ja.md) — Vimeo の短い紹介動画 18 本と、ショットごとの台本。まずは [編集し、見て、実行する](https://vimeo.com/1251997886?texttrack=ja)（約 119 秒）から。[ワークフロー全体](https://vimeo.com/1252646658?texttrack=ja)（約 4 分 30 秒）もあります。どれも日本語のナレーション付きで、[ショーケース](https://vimeo.com/showcase/12521793)にまとめてあります。
 - [リリースノート](RELEASE_NOTES_ja.md) — バージョンごとの変更点。
 - [開発者ガイド](DEVELOPER_ja.md) — プロジェクト構成、開発環境、テスト。
 
@@ -199,9 +199,11 @@ This offering is not approved or endorsed by OpenCFD Limited, producer and distr
 ## 謝辞
 
 - [PySide6 (Qt for Python)](https://doc.qt.io/qtforpython/) — GUI フレームワーク（LGPL v3）
-- [pyVista](https://pyvista.org/) / [VTK](https://vtk.org/) — 3D ビューア（BSD-3-Clause、オプション）
+- [pyVista](https://pyvista.org/) / [pyvistaqt](https://qtdocs.pyvista.org/) / [VTK](https://vtk.org/) — 3D ビューア（BSD-3-Clause、pyvistaqt は MIT、オプション）
 - [Matplotlib](https://matplotlib.org/) — Plot Results（PSF ベースの Matplotlib License、オプション）
 - [xterm.js](https://xtermjs.org/) — ターミナルパネルで使用するターミナルエミュレータ（MIT）。初回起動時に jsDelivr から自動ダウンロードされ `ui/xterm/` にキャッシュされます
+- [gnuplot](http://www.gnuplot.info/) / [ParaView](https://www.paraview.org/) — インストールされていれば FoDE から利用できる別のプログラム：gnuplot は foamMonitor のプロットと Plot Results が書き出すスクリプトの描画に、ParaView はケースの表示に使用
 - [pytest](https://pytest.org/) / [pytest-qt](https://pytest-qt.readthedocs.io/) — テストフレームワーク（開発時のみ）
+- [Piper](https://github.com/OHF-Voice/piper1-gpl)（音声 `en_US-norman-medium`）/ [VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/) / [FFmpeg](https://ffmpeg.org/) — デモ動画のナレーション（英語・日本語）と動画の組み立て（動画制作のみに使用。FoDE 本体には含まれません）。[docs/DEMO_SCRIPTS_ja.md](docs/DEMO_SCRIPTS_ja.md#ナレーション) を参照
 
 [OpenFOAM Foundation](https://openfoam.org/) および [OpenCFD / ESI Group](https://www.openfoam.com/) をはじめ、OpenFOAM をフリーのオープンソース CFD ソフトウェアとして開発・維持してきたすべての貢献者の方々に深く感謝いたします。

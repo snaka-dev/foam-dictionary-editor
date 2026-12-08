@@ -146,12 +146,13 @@ Foundation 系の `refinementParameters.C` は `insidePoints`、次に `insidePo
 | 旧 → 新 | 読み取り元 | Foundation | OpenCFD |
 |---|---|---|---|
 | `centre` → `origin` | `0/<field> boundaryField entry` | — | v2106〜v2606 (api 1712) |
-| `redirectType` → `name` | `0/<field> boundaryField entry` / `system/controlDict functions entry` | — | v2106〜v2606 (api 1706) |
+| `redirectType` → `name` | `0/<field> boundaryField entry` | — | v2106〜v2606 (api 1706) |
 | `relaxation` → `qrRelaxation` | `0/<field> boundaryField entry` | — | v2106〜v2606 (api 1712) |
+| `selectionMode` → `select` | `cell selection (fvConstraints, fvModels)` | 11〜12 | — |
 | `motionSolver` → `pointMeshMover` | `constant/dynamicMeshDict` | 14 | — |
-| `LESModel` → `model` | `constant/momentumTransport` / `constant/turbulenceProperties` | 9〜14 | v2106〜v2606 (api -2006) |
-| `RASModel` → `model` | `constant/momentumTransport` / `constant/turbulenceProperties` | 9〜14 | v2106〜v2606 (api -2006) |
-| `laminarModel` → `model` | `constant/momentumTransport` / `constant/turbulenceProperties` | 9〜14 | v2106〜v2606 (api -2006) |
+| `LESModel` → `model` | `constant/momentumTransport` | 9〜14 | — |
+| `RASModel` → `model` | `constant/momentumTransport` | 9〜14 | — |
+| `laminarModel` → `model` | `constant/momentumTransport` | 9〜14 | — |
 | `transportModel` → `viscosityModel` | `constant/physicalProperties` | 10〜13 † | — |
 | `Es` → `es` | `constant/thermophysicalProperties` | 12〜14 | — |
 | `Esref` → `esRef` | `constant/thermophysicalProperties` | 12〜14 | — |
@@ -165,6 +166,20 @@ Foundation 系の `refinementParameters.C` は `insidePoints`、次に `insidePo
 | `convergence` → `tolerance` | `constant/thermophysicalProperties` | — | v2106〜v2606 (api 1712) |
 | `inertSpecie` → `defaultSpecie` | `constant/thermophysicalProperties` | 9〜14 | — |
 | `mode` → `type` | `constant/thermophysicalProperties` | — | v2106〜v2606 (api 1812) |
+| `LESModel` → `model` | `constant/turbulenceProperties` | — | v2106〜v2606 (api -2006) |
+| `RASModel` → `model` | `constant/turbulenceProperties` | — | v2106〜v2606 (api -2006) |
+| `laminarModel` → `model` | `constant/turbulenceProperties` | — | v2106〜v2606 (api -2006) |
+| `coordinateRotation` → `rotation` | `coordinate system (refineMeshDict and others)` | — | v2106〜v2606 (api -1806) |
+| `e3` → `axis` | `coordinate system (refineMeshDict and others)` | — | v2106〜v2606 (api -1806) |
+| `rotation` → `angles` | `coordinate system (refineMeshDict and others)` | — | v2106 (api 1806) |
+| `sampleMode` → `method` | `mapped patch (polyMesh/boundary, createPatchDict, createBafflesDict)` | 11〜14 | — |
+| `samplePatch` → `neighbourPatch` | `mapped patch (polyMesh/boundary, createPatchDict, createBafflesDict)` | 11〜14 | — |
+| `sampleRegion` → `neighbourRegion` | `mapped patch (polyMesh/boundary, createPatchDict, createBafflesDict)` | 11〜14 | — |
+| `separationVector` → `separation` | `patch definition (polyMesh/boundary, createPatchDict, createBafflesDict)` | 9〜14 | — |
+| `transform` → `transformType` | `patch definition (polyMesh/boundary, createPatchDict, createBafflesDict)` | 9〜14 | — |
+| `basePoint` → `point` | `plane (surfaceFeaturesDict, sampling and topoSet planes)` | 9〜14 | v2106〜v2606 (api 1612) |
+| `normalVector` → `normal` | `plane (surfaceFeaturesDict, sampling and topoSet planes)` | 9〜14 | v2106〜v2606 (api 1612) |
+| `centre` → `origin` | `searchable surface (snappyHexMeshDict geometry, topoSet sources)` | — | v2106〜v2606 (api -1806) |
 | `convertToMeters` → `scale` | `system/blockMeshDict` | — | v2106〜v2606 (api 1012) |
 | `writeFrequency` → `writeInterval` | `system/controlDict` | 12〜14 | — |
 | `CofR` → `origin` | `system/controlDict functions entry` | 14 | — |
@@ -174,21 +189,41 @@ Foundation 系の `refinementParameters.C` は `insidePoints`、次に `insidePo
 | `calcCoeff` → `mode` | `system/controlDict functions entry` | — | v2106〜v2606 (api 1812) |
 | `calcTotal` → `mode` | `system/controlDict functions entry` | — | v2106〜v2606 (api 1812) |
 | `geometric` → `logTransform` | `system/controlDict functions entry` | 10〜14 † | — |
-| `nCorr` → `nCorrectors` | `system/controlDict functions entry` / `system/fvSolution` | 13〜14 | — |
+| `nCorr` → `nCorrectors` | `system/controlDict functions entry` | 13〜14 | — |
 | `name` → `faceZone` | `system/controlDict functions entry` | 11〜12 | — |
 | `name` → `field` | `system/controlDict functions entry` | 11〜14 | — |
 | `name` → `patch` | `system/controlDict functions entry` | 11〜12 | — |
+| `redirectType` → `name` | `system/controlDict functions entry` | — | v2106〜v2606 (api 1706) |
 | `regionType` → `select` | `system/controlDict functions entry` | 11〜12 | — |
 | `timeVsFile` → `fileVsTime` | `system/controlDict functions entry` | 11〜14 | — |
+| `method` → `decomposer` | `system/decomposeParDict` | 10〜14 | — |
+| `method` → `distributor` | `system/decomposeParDict` | 10〜14 | — |
+| `singleProcessorFaceSets` → `sets` | `system/decomposeParDict` | — | v2106〜v2606 (api 1806) |
+| `axisPt` → `point` | `system/extrudeMeshDict` | — | v2106〜v2606 (api -1812) |
+| `extrudeModel` → `type` | `system/extrudeMeshDict` | 13 | — |
 | `SIMPLErho` → `simpleRho` | `system/fvSolution` | 9〜14 | — |
 | `nAlphaCorr` → `nCorrectors` | `system/fvSolution` | 13〜14 † | — |
 | `nCellsInCoarsestLevel` → `minCellsPerProcessor` | `system/fvSolution` | 14 | — |
+| `nCorr` → `nCorrectors` | `system/fvSolution` | 13〜14 † | — |
 | `turbOnFinalIterOnly` → `transportCorrectionFinal` | `system/fvSolution` | 11〜14 | — |
 | `minMedianAxisAngle` → `minMedialAxisAngle` | `system/snappyHexMeshDict` | 12〜14 | v2106〜v2206 (api 1712) |
+| `cellSet` → `set` | `topoSet source (topoSetDict, setFieldsDict regions)` | 9〜14 | — |
+| `centre` → `origin` | `topoSet source (topoSetDict, setFieldsDict regions)` | — | v2106〜v2606 (api -1806) |
+| `faceSet` → `set` | `topoSet source (topoSetDict, setFieldsDict regions)` | 9〜14 | — |
+| `insidePoint` → `insidePoints` | `topoSet source (topoSetDict, setFieldsDict regions)` | — | v2106〜v2606 (api 0) |
+| `name` → `patch` | `topoSet source (topoSetDict, setFieldsDict regions)` | 10〜14 | v2106〜v2606 (api 1806) |
+| `name` → `surfaceName` | `topoSet source (topoSetDict, setFieldsDict regions)` | — | v2106〜v2606 (api 1806) |
+| `name` → `zone` | `topoSet source (topoSetDict, setFieldsDict regions)` | 10〜14 | v2106〜v2606 (api 1806) |
+| `outerRadius` → `radius` | `topoSet source (topoSetDict, setFieldsDict regions)` | — | v2206〜v2606 (api -2112) |
+| `p1` → `point1` | `topoSet source (topoSetDict, setFieldsDict regions)` | 9〜14 | v2206〜v2606 (api -2112) |
+| `p2` → `point2` | `topoSet source (topoSetDict, setFieldsDict regions)` | 9〜14 | v2206〜v2606 (api -2112) |
+| `pointSet` → `set` | `topoSet source (topoSetDict, setFieldsDict regions)` | 9〜14 | — |
+| `surface` → `surfaceType` | `topoSet source (topoSetDict, setFieldsDict regions)` | — | v2106〜v2606 (api 0) |
+| `type` → `shape` | `topoSet source (topoSetDict, setFieldsDict regions)` | — | v2106〜v2606 (api 1806) |
 
 † すべてのチェックアウトで取得しているとは限らないサブツリー内の宣言であり、範囲は「存在する範囲」ではなく「調べた範囲」を表す。
 
-この表は `src/` と、これらの辞書を読む `applications/` 配下のソルバサブツリーを対象に実測している。この表が扱う辞書の外——`topoSetDict` や `extrudeToRegionMeshDict` など——に対する改名はここに載らず、無いことはその改名について何も語らない。
+この表は `src/` と、これらの辞書を読む `applications/` 配下のサブツリー(ソルバモジュール、および FoDE がスキーマを持つユーティリティ: `topoSet`、`setFields`、`decomposePar`、`extrudeMesh`、`createPatch` など)を対象に実測している。この表が扱う辞書の外——たとえば `extrudeToRegionMeshDict`——に対する改名はここに載らず、無いことはその改名について何も語らない。コマンドラインオプションの改名は辞書の改名ではないため含めない。
 <!-- END generated: renames-table -->
 
 ## モデルの副辞書: OpenFOAM 14 で綴りが 1 つ増えた

@@ -34,6 +34,12 @@ class _RecordingBlockMeshPanel:
     def update_sampling(self, path, root):
         self.calls.append(("sampling", path))
 
+    def update_extrude(self, path, root, **options):
+        self.calls.append(("extrude", path))
+
+    def refresh_extrude(self):
+        self.calls.append(("refresh_extrude", ""))
+
     def set_related_meshes(self, meshes): ...
 
     def clear(self):
@@ -107,6 +113,11 @@ sets
 }
 """
 
+_EXTRUDE_TEXT = """FoamFile { version 2.0; format ascii; class dictionary; object extrudeMeshDict; }
+constructFrom patch; sourceCase "<case>"; sourcePatches (front);
+extrudeModel linearNormal; linearNormalCoeffs { thickness 1; }
+"""
+
 _FV_SCHEMES_TEXT = """FoamFile { version 2.0; format ascii; class dictionary; object fvSchemes; }
 ddtSchemes { default Euler; }
 """
@@ -129,6 +140,7 @@ def _make_case_file(tmp_path, name: str, text: str) -> str:
         ("setFieldsDict", _SET_FIELDS_TEXT, "set_fields"),
         ("controlDict", _CONTROL_TEXT, "sampling"),
         ("sample", _SAMPLE_TEXT, "sampling"),
+        ("extrudeMeshDict", _EXTRUDE_TEXT, "extrude"),
     ],
 )
 def test_load_dispatches_to_matching_viewer(main_window, tmp_path, filename, text, expected):
@@ -172,3 +184,16 @@ def test_apply_text_to_tree_refreshes_snappy_overlay(main_window, tmp_path):
     win.apply_text_to_tree()
 
     assert ("snappy_hex_mesh", path) in panel.calls
+
+
+def test_block_mesh_change_redraws_extrude_previews(main_window, tmp_path):
+    # An extrudeMeshDict sweeps the blockMeshDict's patches, so editing the
+    # blockMeshDict must redraw the preview as well.
+    win = main_window
+    panel = _RecordingBlockMeshPanel()
+    win.block_mesh_panel = panel
+    path = _make_case_file(tmp_path, "blockMeshDict", _BLOCK_MESH_TEXT)
+    win._load_case_dir(str(tmp_path))
+    panel.calls.clear()
+    win.load_selected_file(path)
+    assert panel.calls.index(("block_mesh", path)) < panel.calls.index(("refresh_extrude", ""))

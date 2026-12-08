@@ -10,6 +10,9 @@
 # Foundation, OpenCFD Ltd, Upstream CFD GmbH and Keysight
 # Technologies, licensed GPL-3.0-or-later. Per-file credits
 # and the exact lines quoted are in THIRD-PARTY.md.
+# Excerpts are display-rendered (a Doxygen link or one-symbol
+# formula shown as plain text); foamlore get_fact returns the
+# verbatim quote with its file and line.
 # Inputs: DeltaOmegaTilde.derived.json, IDDESDelta.derived.json, Prandtl.derived.json,
 #   SLADelta.derived.json, cubeRootVol.derived.json, maxDeltaxyz.derived.json,
 #   maxDeltaxyzCubeRoot.derived.json, smooth.derived.json, vanDriest.derived.json
