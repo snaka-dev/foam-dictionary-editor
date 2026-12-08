@@ -14,6 +14,7 @@ from pathlib import Path
 from foam.nodes import FoamNode, NodeType
 
 SCALAR_FORMAT_PRECISION = 12
+_WHOLE_NUMBER_LIMIT = 1e15
 
 _LARGE_FILE_BYTES = 100 * 1024  # 100 KB
 _FOAM_SNIFF_BYTES = 512
@@ -393,7 +394,10 @@ def format_scalar(value) -> str:
     if isinstance(value, int):
         return str(value)
     if isinstance(value, float):
-        if value.is_integer():
+        # A whole number prints without its ".0", but only while it is short:
+        # past 1e15 the float is no longer the integer its digits would claim,
+        # and ``str(int(-1e30))`` is a 31-digit number nobody typed.
+        if value.is_integer() and abs(value) < _WHOLE_NUMBER_LIMIT:
             return str(int(value))
         return f"{value:.{SCALAR_FORMAT_PRECISION}g}"
     return str(value)

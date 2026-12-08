@@ -179,3 +179,25 @@ class TestPowerIsBounded:
     )
     def test_ordinary_powers_are_unchanged(self, expr, value):
         assert float(eval_foam_expr(expr)) == pytest.approx(value)
+
+
+def test_build_var_map_eval_verbatim_spelling():
+    # The OpenCFD angledDuct tutorials write `x #eval #{ … #};`.
+    root = _root("a 6;\nb #eval #{ $a / 2 #};\nc #eval{ $b + 1 };\n")
+    var_map = build_var_map(root)
+    assert float(var_map["b"]) == 3.0
+    assert float(var_map["c"]) == 4.0
+
+
+def test_scoped_number_entries():
+    from foam.parser import OpenFoamParser
+    from foam.var_resolver import build_var_map, substitute_vars
+
+    root = OpenFoamParser(
+        "domain { xMin -4; inner { n 3; } } x 1; aerofoil { x $x; }"
+    ).parse()
+    var_map = build_var_map(root)
+    assert var_map["!domain/xMin"] == var_map["/domain/xMin"] == var_map["domain/xMin"] == "-4"
+    assert var_map["!domain/inner/n"] == "3"
+    assert "aerofoil/x" not in var_map  # a macro inside a dictionary is not guessed at
+    assert substitute_vars("($!domain/xMin $x)", var_map) == "(-4 1)"

@@ -85,3 +85,30 @@ def test_lexer_eval_directive_still_splits_on_brace():
     ]
     assert kinds[:2] == ["DIRECTIVE", "LBRACE"]
     assert "RBRACE" in kinds
+
+
+def _kinds_texts(text):
+    return [(t.kind, t.text) for t in OpenFoamLexer(text).tokenize() if t.kind != "WHITESPACE"]
+
+
+def test_lexer_verbatim_block_is_one_token():
+    # The C++ inside `#{ … #}` -- braces, `;`, quotes, `//` -- is not dictionary
+    # text; tokenised as such, its `}` closed the enclosing dictionary.
+    code = '#{\n    if (x) { Info<< "a;b" << endl; } // done\n#}'
+    assert _kinds_texts(f"code {code};") == [
+        ("WORD", "code"), ("VERBATIM", code), ("SEMICOLON", ";"), ("EOF", ""),
+    ]
+
+
+def test_lexer_verbatim_ends_at_the_first_closing_mark():
+    # As OpenFOAM's readVerbatim does: the first `#}` ends it, even inside a string.
+    assert _kinds_texts('#{ "#}" #}')[0] == ("VERBATIM", '#{ "#}')
+
+
+def test_lexer_unterminated_verbatim_runs_to_end():
+    assert _kinds_texts("a #{ b; c")[1] == ("VERBATIM", "#{ b; c")
+
+
+def test_lexer_verbatim_not_read_inside_string_or_comment():
+    assert _kinds_texts('"#{" // #{\n')[0] == ("STRING", '"#{"')
+    assert ("LINE_COMMENT", "// #{") in _kinds_texts('"#{" // #{\n')

@@ -23,6 +23,11 @@ Usage:
     DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end \\
         --record out/damBreak.mp4
 
+    # the same, holding each caption for as long as its narration lasts
+    # (tools/narrate.py --durations writes the file):
+    DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end \\
+        --record --narration /tmp/need.json
+
 A real X display is required and DISPLAY must point at it, for the reason the
 screenshot harness gives (offscreen Qt aborts VTK) plus a second one: the steps
 are driven with `xdotool`, which sends real X input, so the app sees ordinary
@@ -1150,6 +1155,11 @@ class Runner:
         beat = step.get("beat", "")
         dwell = int(step.get("then", DEFAULT_DWELL_MS))
         atoms: list[Atom] = []
+        if step.get("say"):
+            # The caption before this one stays up until it has been said. The
+            # wait is pushed when its turn comes, not now: how long is left
+            # depends on how long the steps since took.
+            atoms.append((0, lambda: self.push([(self.captions.hold_ms(), lambda: None)])))
         if beat or "say" in step:
             atoms.append((0, lambda: self.captions.mark(beat, step.get("say", ""))))
 
@@ -1380,14 +1390,31 @@ class Captions:
     The narration is not spoken by the tool — it is written next to the frames
     it belongs to, so whoever records the voice-over, or writes the blog post
     the movie sits in, is reading a script that is already in sync.
+
+    *needs* is how long each caption takes to say, in seconds, by its text
+    (tools/narrate.py --durations). A take given it holds every caption that
+    long, so the voice laid over the movie afterwards never runs into the next
+    scene. A caption it does not list is held no longer than its steps take.
     """
 
-    def __init__(self) -> None:
-        self.started = time.monotonic()
+    def __init__(self, needs: dict[str, float] | None = None,
+                 clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
+        self._needs = needs or {}
+        self.started = clock()
         self.entries: list[tuple[float, str, str]] = []
 
+    def hold_ms(self) -> int:
+        """How much longer the caption now showing must stay, in milliseconds."""
+        spoken = [(at, say) for at, _beat, say in self.entries if say]
+        if not spoken:
+            return 0
+        at, say = spoken[-1]
+        left = at + self._needs.get(say, 0.0) - (self._clock() - self.started)
+        return max(0, round(left * 1000))
+
     def mark(self, beat: str, say: str) -> None:
-        at = time.monotonic() - self.started
+        at = self._clock() - self.started
         self.entries.append((at, beat, say))
         label = say or beat
         if label:
@@ -1400,10 +1427,30 @@ class Captions:
         path.parent.mkdir(parents=True, exist_ok=True)
         lines: list[str] = []
         for i, (at, text) in enumerate(spoken, start=1):
-            end = spoken[i][0] if i < len(spoken) else at + 4.0
+            end = spoken[i][0] if i < len(spoken) else at + max(4.0, self._needs.get(text, 0.0))
             lines.append(f"{i}\n{_srt_time(at)} --> {_srt_time(end)}\n{text}\n")
         path.write_text("\n".join(lines), encoding="utf-8")
         print(f"  captions → {path}")
+
+
+def read_narration(path: Path, scene: Scene) -> dict[str, float]:
+    """The seconds each of the scene's captions takes to say, from *path*.
+
+    A scene caption the file does not list is an error: it means the narration
+    was timed against an older script, and a take paced by it would hold the
+    captions that changed for no time at all.
+    """
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not all(
+        isinstance(value, (int, float)) and value >= 0 for value in data.values()
+    ):
+        raise ValueError("expected an object of caption text to seconds")
+    said = [step["say"] for step in scene.steps if step.get("say")]
+    missing = [text for text in said if text not in data]
+    if missing:
+        raise ValueError(f"no time for {len(missing)} of the scene's captions, "
+                         f"the first: {missing[0][:60]!r}")
+    return {text: float(data[text]) for text in said}
 
 
 def _srt_time(seconds: float) -> str:
@@ -1491,7 +1538,8 @@ class Recorder:
 
 
 def play(scene: Scene, out_path: Path | None, settle_ms: int, fps: int,
-         stage_only: bool, max_seconds: int, workdir: Path) -> int:
+         stage_only: bool, max_seconds: int, workdir: Path,
+         narration: dict[str, float] | None = None) -> int:
     """Open the window in the scene's start state and run its steps."""
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
@@ -1574,7 +1622,7 @@ def play(scene: Scene, out_path: Path | None, settle_ms: int, fps: int,
     frame = window.frameGeometry()
     pointer.move(frame.center().x(), frame.bottom() - 30)
 
-    captions = Captions()
+    captions = Captions(narration)
     recorder = Recorder(out_path, frame, fps) if out_path else None
     if recorder is not None:
         recorder.start()
@@ -1592,6 +1640,9 @@ def play(scene: Scene, out_path: Path | None, settle_ms: int, fps: int,
             return
         done = True
         code = 1 if failures else 0
+        if not failures:
+            # The last caption has no next step to wait for it.
+            _process_events(app, captions.hold_ms())
         _process_events(app, 800)  # a beat of stillness to end on
         # A modal dialog runs its own event loop, and app.quit() only ends the
         # outermost one — so a take that stopped with a dialog still up would
@@ -1617,7 +1668,9 @@ def play(scene: Scene, out_path: Path | None, settle_ms: int, fps: int,
         finish(1)
 
     watchdog.timeout.connect(give_up)
-    watchdog.start(max_seconds * 1000)
+    # Holding the captions makes a take longer by at most the time they take
+    # to say, so the limit moves by that much rather than needing a new guess.
+    watchdog.start((max_seconds + round(sum((narration or {}).values()))) * 1000)
     runner.start()
     app.exec()
 
@@ -1705,6 +1758,10 @@ def main() -> None:
                         help=f"where {{work}} points — scratch case copies (default: {DEFAULT_WORKDIR})")
     parser.add_argument("--settle", type=int, default=DEFAULT_SETTLE_MS, metavar="MS",
                         help=f"settle time before the first step (default: {DEFAULT_SETTLE_MS})")
+    parser.add_argument("--narration", type=Path, metavar="FILE",
+                        help="hold each caption for as long as it takes to say: a JSON "
+                             "object of caption text to seconds, as written by "
+                             "tools/narrate.py --durations")
     parser.add_argument("--max-seconds", type=int, default=DEFAULT_MAX_SECONDS, metavar="S",
                         help="give up on a take that has not ended by then "
                              f"(default: {DEFAULT_MAX_SECONDS})")
@@ -1734,6 +1791,13 @@ def main() -> None:
         sys.exit("Error: DISPLAY is not set. A real X display is required "
                  "(offscreen Qt aborts VTK, and xdotool has nothing to drive).")
 
+    narration: dict[str, float] | None = None
+    if args.narration:
+        try:
+            narration = read_narration(args.narration, scene)
+        except (OSError, ValueError) as exc:
+            sys.exit(f"Error reading {args.narration}: {exc}")
+
     record = args.record
     if record == RECORD_DEFAULT:
         record = DEFAULT_OUT / f"{scene.name}.mp4"
@@ -1753,7 +1817,7 @@ def main() -> None:
 
     try:
         code = play(scene, record, args.settle, args.fps, args.stage,
-                    args.max_seconds, Path(args.workdir))
+                    args.max_seconds, Path(args.workdir), narration)
     finally:
         if nested is not None:
             nested.stop()

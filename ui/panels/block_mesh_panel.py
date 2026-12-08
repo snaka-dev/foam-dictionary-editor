@@ -27,7 +27,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from foam import extrude_preview
 from foam.block_mesh_extractor import BlockMeshData, extract_block_mesh_data
+from foam.extrude_preview import ExtrudeData, ExtrudeShape
 from foam.nodes import FoamNode
 from foam.related_mesh import RelatedMesh
 from foam.sampling_extractor import SamplingData, extract_sampling_data
@@ -47,6 +49,7 @@ from ui.panels._shape_overlay_menu import (
 from ui.panels._view_image_export import save_view_image
 from ui.panels.block_mesh_renderer import (
     _ACTION_COLORS,
+    _EXTRUDE_COLOR,
     _RELATED_MESH_COLORS,
     _SAMPLING_COLOR,
     _SET_FIELDS_REGION_COLOR,
@@ -141,6 +144,7 @@ class BlockMeshPanel(QWidget):
         "sampling": "_sampling",
         "loaded_surfaces": "_loaded_surfaces",
         "related_cases": "_related",
+        "extrude_mesh": "_extrude",
     }
 
     def __init__(self, parent: QWidget | None = None):
@@ -173,6 +177,13 @@ class BlockMeshPanel(QWidget):
         self._sampling: _ShapeOverlayMenu | None = None
         self._loaded_surfaces: _ShapeOverlayMenu | None = None
         self._related: _ShapeOverlayMenu | None = None
+        self._extrude: _ShapeOverlayMenu | None = None
+        # extrudeMeshDict previews, and what each was drawn from, so a change
+        # to the source blockMeshDict can redraw them (refresh_extrude).
+        self._extrude_by_file: dict[str, ExtrudeData] = {}
+        self._extrude_inputs: dict[str, tuple[FoamNode, dict]] = {}
+        # Surfaces read for constructFrom surface: (path, mtime_ns, size) -> Patch.
+        self._extrude_surfaces: dict[tuple[str, int, int], extrude_preview.Patch | None] = {}
         # Every overlay's shapes are kept per source file and the menu shows their union.
         # Sampling needed this first -- controlDict's functions{} plus a standalone
         # system/sample are two files feeding one overlay -- but the other three need it
@@ -297,6 +308,7 @@ class BlockMeshPanel(QWidget):
         vtx_btn, blk_btn = self._build_vertex_and_block_menus()
         topo_btn, snappy_btn, set_fields_btn, sampling_btn = self._build_overlay_menus()
         related_btn = self._build_related_cases_menu()
+        extrude_btn = self._build_extrude_menu()
         refresh_btn = QPushButton(tr("Refresh"))
         stl_btn, load_stl_act = self._build_stl_menu()
         save_image_btn = self._build_save_image_button()
@@ -310,6 +322,7 @@ class BlockMeshPanel(QWidget):
         toolbar.addWidget(snappy_btn)
         toolbar.addWidget(set_fields_btn)
         toolbar.addWidget(sampling_btn)
+        toolbar.addWidget(extrude_btn)
         toolbar.addWidget(related_btn)
         toolbar.addWidget(refresh_btn)
         toolbar.addWidget(stl_btn)
@@ -493,6 +506,112 @@ class BlockMeshPanel(QWidget):
                 "snappyHexMesh, and without mesh motion."
             ),
         )
+
+    def _build_extrude_menu(self) -> QToolButton:
+        """Build the extrude ▾ menu: what each extrudeMeshDict will build
+        (foam/extrude_preview.py). Never exported as STL: a preview, not a
+        shape of the case."""
+        self._extrude = _ShapeOverlayMenu(
+            self,
+            master_label=tr("Show extrudeMesh previews"),
+            legend_title=tr("extrudeMesh colour"),
+            legend={tr("swept outline, source faces filled"): _EXTRUDE_COLOR},
+            shape_row=lambda s: (
+                _color_swatch(_EXTRUDE_COLOR),
+                f"{s.label}  ·  {_extrude_row_note(s)}" if s.reason else s.label,
+            ),
+            info_row=lambda s: f"{s.label}  {_extrude_row_note(s)}",
+            on_changed=self._render,
+        )
+        return _menu_button(
+            tr("extrude"),
+            self._extrude.menu,
+            tr(
+                "Show what extrudeMeshDict will build: the source patch swept the\n"
+                "way the model moves it, with the axis and arc of a wedge or sector\n"
+                "and the direction of a linear extrusion. The source patch is read\n"
+                "from the blockMeshDict of this case or of the case sourceCase names,\n"
+                "as written: curved edges are drawn straight."
+            ),
+        )
+
+    def update_extrude(
+        self, path: str, root: FoamNode, *, fork: str | None = None,
+        version: float | None = None, etc_dirs: tuple = (), read_text=None,
+    ) -> None:
+        """Draw what *root*, the extrudeMeshDict at *path*, will build.
+
+        *fork*/*version* say where the release reads the model's settings
+        (None: guessed from the file); *read_text* serves unsaved buffers of
+        the source blockMeshDict.
+        """
+        if not _PYVISTA_OK:
+            return
+        assert self._extrude is not None  # built in _build_controls() when _PYVISTA_OK
+        self._extrude_inputs[path] = (
+            root, {"fork": fork, "version": version, "etc_dirs": etc_dirs, "read_text": read_text},
+        )
+        self._compute_extrude(path)
+        self._rebuild_extrude_menu()
+        if self._plotter is not None:
+            self._render()
+
+    def refresh_extrude(self) -> None:
+        """Redraw every preview: the blockMeshDict they sweep may have changed."""
+        if not _PYVISTA_OK or not self._extrude_inputs:
+            return
+        for path in list(self._extrude_inputs):
+            self._compute_extrude(path)
+        self._rebuild_extrude_menu()
+        if self._plotter is not None:
+            self._render()
+
+    def _compute_extrude(self, path: str) -> None:
+        root, options = self._extrude_inputs[path]
+        data = ExtrudeData()
+        try:
+            plan = extrude_preview.plan_extrusion(root, Path(path).parent.parent, **options)
+            if plan is not None:
+                if plan.surface_file and plan.patch is None:
+                    plan.patch = self._extrude_surface(plan.surface_file, plan.flip)
+                    if plan.patch is None:
+                        plan.reason = extrude_preview.NO_SOURCE
+                shape = extrude_preview.build_shape(plan, extrude_preview.extrude_label(plan))
+                (data.shapes if shape.drawable else data.non_geometric).append(shape)
+        except Exception:
+            data = ExtrudeData()  # a preview never stops the view
+        self._merge_by_file(self._extrude_by_file, path, data, data.shapes, data.non_geometric)
+
+    def _extrude_surface(self, path: str, flip: bool) -> extrude_preview.Patch | None:
+        """The surface *path* as a Patch, read once per modification."""
+        try:
+            st = os.stat(path)
+        except OSError:
+            return None
+        key = (path, st.st_mtime_ns, st.st_size)
+        if key not in self._extrude_surfaces:
+            patch = None
+            try:
+                mesh = read_surface_mesh(path)
+                if not hasattr(mesh, "faces"):
+                    mesh = mesh.extract_surface()
+                patch = extrude_preview.surface_patch(
+                    mesh.points.tolist(), _polygons(mesh.faces), False
+                )
+            except Exception:
+                patch = None
+            self._extrude_surfaces[key] = patch
+        patch = self._extrude_surfaces[key]
+        if patch is not None and flip:
+            patch = extrude_preview.Patch(patch.points, [f[::-1] for f in patch.faces])
+        return patch
+
+    def _rebuild_extrude_menu(self) -> None:
+        if self._extrude is not None:
+            self._extrude.rebuild(
+                [s for d in self._extrude_by_file.values() for s in d.shapes],
+                [s for d in self._extrude_by_file.values() for s in d.non_geometric],
+            )
 
     def set_related_meshes(self, meshes: list[RelatedMesh]) -> None:
         """Draw *meshes* -- other cases' block meshes -- over this case's view.
@@ -889,9 +1008,10 @@ class BlockMeshPanel(QWidget):
         removed = False
         for store in (
             self._topo_by_file, self._snappy_by_file,
-            self._set_fields_by_file, self._sampling_by_file,
+            self._set_fields_by_file, self._sampling_by_file, self._extrude_by_file,
         ):
             removed |= store.pop(path, None) is not None
+        self._extrude_inputs.pop(path, None)
         if not removed:
             return
         if self._topo is not None:
@@ -915,6 +1035,7 @@ class BlockMeshPanel(QWidget):
                 [s for d in self._sampling_by_file.values() for s in d.shapes],
                 [s for d in self._sampling_by_file.values() for s in d.non_geometric],
             )
+        self._rebuild_extrude_menu()
         self._update_export_stl_enabled()
         if self._plotter is not None:
             self._render()
@@ -1010,6 +1131,10 @@ class BlockMeshPanel(QWidget):
             self._sampling.rebuild([], [])
         if self._related is not None:
             self._related.rebuild([], [])
+        self._extrude_by_file.clear()
+        self._extrude_inputs.clear()
+        self._extrude_surfaces.clear()
+        self._rebuild_extrude_menu()
         self._update_export_stl_enabled()
         self._selected_vertex = None
         self._selected_block = None
@@ -1185,9 +1310,11 @@ class BlockMeshPanel(QWidget):
         assert self._sampling is not None
         assert self._loaded_surfaces is not None
         assert self._related is not None
+        assert self._extrude is not None
         has_overlay = (
             self._topo.shapes or self._snappy.shapes or self._snappy.locations
             or self._set_fields.shapes or self._sampling.shapes or self._related.shapes
+            or self._extrude.shapes
         )
         has_content = (
             self._data is not None or bool(has_overlay) or bool(self._surfaces)
@@ -1209,6 +1336,7 @@ class BlockMeshPanel(QWidget):
             self._set_fields.visible_shapes(),
             self._sampling.visible_shapes(),
             self._related.visible_shapes(),
+            self._extrude.visible_shapes(),
         )
 
     # ── STL loading ───────────────────────────────────────────────────────────
@@ -1374,6 +1502,7 @@ class BlockMeshPanel(QWidget):
             ("topoSet", self._topo), ("snappyHexMesh", self._snappy),
             ("setFields", self._set_fields), ("sample", self._sampling),
             ("STL", self._loaded_surfaces), ("case", self._related),
+            ("extrudeMesh", self._extrude),
         ):
             if menu is None:
                 continue
@@ -1403,3 +1532,35 @@ class BlockMeshPanel(QWidget):
         path = save_view_image(self, self._plotter, self._default_image_path())
         if path:
             self.image_saved.emit(path)
+
+
+def _polygons(flat) -> list[list[int]]:
+    """VTK's flat face array (count, vertices, count, …) as polygons."""
+    out: list[list[int]] = []
+    values = [int(v) for v in flat]
+    i = 0
+    while i < len(values):
+        n = values[i]
+        out.append(values[i + 1:i + 1 + n])
+        i += n + 1
+    return out
+
+
+def _extrude_row_note(shape: ExtrudeShape) -> str:
+    """Why an extrude preview row draws less than the whole sweep."""
+    reason = shape.reason
+    if reason == extrude_preview.SNAPPY_SOURCE:
+        return tr("(source meshed by snappyHexMesh: not drawn)")
+    if reason == extrude_preview.NO_PATCH:
+        return tr("(source patch not in blockMeshDict)")
+    if reason == extrude_preview.MODEL_NOT_DRAWN:
+        return tr("(this model is not drawn)")
+    if reason == extrude_preview.RELEASE_UNREAD:
+        return tr("(this OpenFOAM does not read it as written: see Tools > Check Case)")
+    if reason == extrude_preview.SETTINGS_UNREAD:
+        return tr("(model settings could not be read)")
+    if reason == extrude_preview.MESH_MOVED:
+        return tr("(the mesh is moved before extrudeMesh: not drawn)")
+    if reason == extrude_preview.NO_SOURCE:
+        return tr("(source mesh or surface not found)")
+    return ""

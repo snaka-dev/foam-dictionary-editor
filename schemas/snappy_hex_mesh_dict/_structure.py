@@ -14,8 +14,7 @@ from __future__ import annotations
 from schemas._base import (
     BOTH,
     OPENCFD_SERIES,
-    OPENCFD_V2306,
-    OPENCFD_V2606,
+    OPENCFD_V2212_V2606,
     ChoiceItem,
     KeySchema,
     entry,
@@ -146,8 +145,9 @@ SCHEMAS: dict[str, KeySchema] = {
     "meshQualityControls.minEdgeLength": KeySchema(
         key="minEdgeLength", label="Minimum Edge Length",
         description="Shortest permitted edge. -1 disables the check.",
-        supported_in=(OPENCFD_V2306, OPENCFD_V2606),
-        note="Not present in any Foundation release checked (v7-v13).",
+        supported_in=(OPENCFD_V2212_V2606,),
+        note="Read by OpenCFD's motionSmoother from v2212 "
+             "(motionSmootherAlgoCheck.C); in no Foundation release (v7-v14).",
     ),
     "meshQualityControls.minVolCollapseRatio": entry(
         "minVolCollapseRatio", "Minimum Volume Collapse Ratio",

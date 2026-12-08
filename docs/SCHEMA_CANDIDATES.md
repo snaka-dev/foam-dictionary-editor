@@ -17,8 +17,14 @@ for its whole life.
 
 ## Where coverage stands
 
-Nine of the listed names have modules: `controlDict`, `fvSchemes`,
-`fvSolution`, `blockMeshDict` and `snappyHexMeshDict`, hand-written here; and,
+Twenty-two of the listed names have modules: `controlDict`, `fvSchemes`,
+`fvSolution`, `blockMeshDict`, `snappyHexMeshDict`, `decomposeParDict`,
+`g`, `topoSetDict`, `setFieldsDict`, `createPatchDict`, `createBafflesDict`,
+`fvConstraints`, `surfaceFeatureExtractDict` + `surfaceFeaturesDict` (one
+utility's dictionary in each fork's spelling), `refineMeshDict`,
+`regionProperties` and `extrudeMeshDict`, hand-written here, plus
+`meshQualityDict`, which re-keys snappyHexMeshDict's `meshQualityControls`
+table to the top level (`schemas/mesh_quality_dict.py`); and,
 from foamlore's generator, `turbulenceProperties` + `momentumTransport` (the
 turbulence models) and `transportProperties` + `physicalProperties` (the
 viscosity models, which is the incompressible half of those files — a
@@ -52,25 +58,12 @@ entry is the prose explaining the key, which no generator produces.
 
 | dictionary | OF12 | v2606 | keys | note |
 |---|---:|---:|---:|---|
-| `system/decomposeParDict` | 106 | 362 | 25 | the single most common dictionary after the core four; `method` is a closed choice list (`scotch`, `hierarchical`, `simple`, `kahip`, `metis`, `none`) and the per-method coefficient blocks are small |
-| `system/setFieldsDict` | 64 | 134 | 30 | the region source types are already enumerated in `foam/set_fields_extractor.py` for the 3-D viewer |
-| `system/topoSetDict` | 34 | 137 | 53 | same, in `foam/topo_set_extractor.py`; the `source` value list and each source's geometry keys are already written down as code |
-| `constant/g` | 137 | 232 | 9 | an afternoon, and it is in nearly every case |
-| `system/fvConstraints` | 52 | 0 | 25 | Foundation only; pairs with `fvModels` in Tier 2, but the constraint side is a short closed list |
-| `system/meshQualityDict` | 16 | 41 | 20 | **nearly free**: `schemas/snappy_hex_mesh_dict/_mesh_quality.py` already describes these exact keys for the `meshQualityControls` block. Adding a `TARGET_FILES` tuple so the module also answers for the standalone file is a few lines |
-| `system/createPatchDict` | 6 | 48 | 14 | |
-| `system/surfaceFeatureExtractDict` / `surfaceFeaturesDict` | 13 | 49 | 17 / 13 | one module, two `TARGET_FILES` names — see the fork table in OPENFOAM_VERSIONS.md |
-| `system/createBafflesDict` | 18 | 13 | 16 | |
-| `system/extrudeMeshDict` | 14 | 17 | 36 | more keys than its frequency justifies; do it after the cheaper ones |
-| `system/refineMeshDict` | 3 | 10 | 20 | cheap filler |
-| `constant/regionProperties` | 0 | 19 | 8 | current on OpenCFD; Foundation stopped shipping it after v10 |
 | `system/meshDict` | 0 | 22 | 8 | cfMesh, OpenCFD only |
 | `system/faSchemes` / `faSolution` / `faMeshDefinition` | 0 | 17 | 14 / 36 / 9 | finite area; OpenCFD only. `faSchemes`/`faSolution` mirror their `fv` counterparts closely enough that the existing modules are a starting point, not a template to copy |
 | the sampling dicts (`sample`, `probes`, `surfaces`, `singleGraph`, `sampling`, `cuttingPlane`) | few | few | — | low counts, but FoDE renders their geometry in the 3-D viewer, so a user is looking at them with the Detail pane open |
 
-Suggested order: `meshQualityDict` (a tuple), then `decomposeParDict` and `g`
-(high frequency, small), then `topoSetDict` and `setFieldsDict` (the extractors
-already did the research), then the rest as time allows.
+Suggested order: the sampling dictionaries next, since FoDE already draws
+them, then `meshDict` and the finite-area files.
 
 ## Tier 2 — generate these with foamlore
 

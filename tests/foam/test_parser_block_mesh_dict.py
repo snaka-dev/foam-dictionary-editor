@@ -273,3 +273,75 @@ def test_read_parenthesized_text_skips_inline_comments():
     item = block.value[0]
     assert item.value["value_type"] == "vector"
     assert item.value["value"] == pytest.approx([0.0, 0.0, 1.0])
+
+
+# ── a list with no closing `;` ────────────────────────────────────────────────
+# Foundation 7-9's dsmcFoam freeSpaceStream and supersonicCorner close
+# `boundary ( … )` with no `;`; OpenFOAM reads up to the next `;` regardless,
+# and v2606's blockMesh meshes them with every patch.
+
+_NO_SEMICOLON = """FoamFile { version 2.0; format ascii; class dictionary; object blockMeshDict; }
+
+vertices ( (0 0 0) (1 0 0) (1 1 0) (0 1 0) (0 0 1) (1 0 1) (1 1 1) (0 1 1) );
+
+blocks
+(
+    hex (0 1 2 3 4 5 6 7) (2 2 2) simpleGrading (1 1 1)
+);
+
+boundary
+(
+    outlet
+    {
+        type patch;
+        faces
+        (
+            (1 2 6 5)
+        );
+    }
+    walls
+    {
+        type wall;
+        faces ( (0 4 7 3) (2 3 7 6) );
+    }
+)
+
+mergePatchPairs
+(
+);
+"""
+
+
+def test_a_list_without_its_semicolon_is_still_structured():
+    parser = OpenFoamParser(_NO_SEMICOLON)
+    root = parser.parse()
+    assert parser.errors == []
+    kinds = {c.name: c.node_type for c in root.children}
+    assert kinds["blocks"] == "block_list"
+    assert kinds["boundary"] == "boundary_block"
+    assert kinds["mergePatchPairs"] == "raw_list"
+    boundary = next(c for c in root.children if c.name == "boundary")
+    assert [p.name for p in boundary.children] == ["outlet", "walls"]
+    assert all(c.node_type != "unknown_raw_entry" for c in root.children)
+
+
+def test_a_list_without_its_semicolon_writes_back_unchanged():
+    assert write_root(OpenFoamParser(_NO_SEMICOLON).parse()) == _NO_SEMICOLON
+
+
+def test_an_edited_list_gains_its_semicolon():
+    root = OpenFoamParser(_NO_SEMICOLON).parse()
+    boundary = next(c for c in root.children if c.name == "boundary")
+    walls = boundary.children[1]
+    patch_type = next(c for c in walls.children if c.name == "type")
+    patch_type.value = "patch"
+    patch_type.modified = True
+    text = write_root(root)
+    assert "type patch;" in text and "type wall;" not in text
+    # Regenerated with its `;`; the next entry keeps its place and the file
+    # still parses to the same shape.
+    assert ");\n\nmergePatchPairs" in text
+    again = OpenFoamParser(text).parse()
+    assert [(c.name, c.node_type) for c in again.children] == [
+        (c.name, c.node_type) for c in OpenFoamParser(_NO_SEMICOLON).parse().children
+    ]

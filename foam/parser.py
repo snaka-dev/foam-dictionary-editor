@@ -50,6 +50,15 @@ class OpenFoamParser:
         "actions": ("action_list", "action_entry"),
     }
 
+    # The same, gated by a lookahead for the same reason as `regions` below:
+    # createPatchDict spells `patches ( { name …; patchInfo { … }; } … );`, but
+    # the word is everywhere else a plain list of patch names
+    # (`patches (inlet outlet);`), which must stay a raw_list. Only a list
+    # whose first entry opens with `{` explodes into one entry per patch.
+    _OPTIONAL_ANONYMOUS_BLOCK_PARAMS: dict[str, tuple[NodeType, NodeType]] = {
+        "patches": ("action_list", "action_entry"),
+    }
+
     # Keys that MAY hold a parenthesised list of named dicts (the classic
     # sampleDict style `sets ( y0.1 { … } … );`) but also legitimately appear
     # as plain word lists (topoSet's `sets (setA setB);`). A lookahead decides:
@@ -191,10 +200,17 @@ class OpenFoamParser:
                 node = FoamNode(name=key, node_type="valueless", value=None)
                 return self._finalize_node(node, start_index)
 
-            value_text = self._read_value_text_until_semicolon()
+            value_text, verbatim = self._read_value_text_until_semicolon()
             self._expect("SEMICOLON")
 
-            node_type, value = self._classify_value(key, value_text)
+            node_type: NodeType
+            value: object
+            if verbatim:
+                # `code #{ … #};`, `x #eval #{ … #};`: kept exactly as written,
+                # and not split into a vector or list by its parentheses.
+                node_type, value = "code", value_text
+            else:
+                node_type, value = self._classify_value(key, value_text)
 
             node = FoamNode(name=key, node_type=node_type, value=value)
             return self._finalize_node(node, start_index)
@@ -288,6 +304,9 @@ class OpenFoamParser:
         params = self._ANONYMOUS_BLOCK_PARAMS.get(key)
         if params is not None:
             return self._parse_anonymous_dict_block(key, start_index, *params)
+        params = self._OPTIONAL_ANONYMOUS_BLOCK_PARAMS.get(key)
+        if params is not None and self._looks_like_anonymous_dict_list():
+            return self._parse_anonymous_dict_block(key, start_index, *params)
         params = self._OPTIONAL_NAMED_BLOCK_PARAMS.get(key)
         if params is not None and self._looks_like_named_dict_list():
             return self._parse_named_dict_block(key, start_index, *params)
@@ -308,6 +327,16 @@ class OpenFoamParser:
                 self._parse_key()
             except ParseError:
                 return False
+            self._collect_trivia()
+            return self._check("LBRACE")
+        finally:
+            self.index = saved
+
+    def _looks_like_anonymous_dict_list(self) -> bool:
+        """Non-consuming lookahead: does the LPAREN open a `{ … }` list?"""
+        saved = self.index
+        try:
+            self._expect("LPAREN")
             self._collect_trivia()
             return self._check("LBRACE")
         finally:
@@ -507,6 +536,8 @@ class OpenFoamParser:
 
         node.closing_trivia = self._collect_trivia()
         self._expect("RPAREN")
+        # Strict, unlike the other lists: _scan_block_segments admits only a
+        # list followed by `;`, so `blocks ( hex … ) tail;` stays a value.
         self._expect("SEMICOLON")
 
         return self._finalize_node(node, start_index)
@@ -526,7 +557,7 @@ class OpenFoamParser:
             values.append(self._parse_field_value_item())
 
         self._expect("RPAREN")
-        self._expect("SEMICOLON")
+        self._expect_closing_semicolon()
 
         node = FoamNode(name=key, node_type="field_value_block", value=values)
         return self._finalize_node(node, start_index)
@@ -608,7 +639,7 @@ class OpenFoamParser:
             node.add_child(entry_node)
 
         self._expect("RPAREN")
-        self._expect("SEMICOLON")
+        self._expect_closing_semicolon()
 
         return self._finalize_node(node, start_index)
 
@@ -639,7 +670,7 @@ class OpenFoamParser:
             node.add_child(entry_node)
 
         self._expect("RPAREN")
-        self._expect("SEMICOLON")
+        self._expect_closing_semicolon()
 
         return self._finalize_node(node, start_index)
 
@@ -713,9 +744,11 @@ class OpenFoamParser:
             return tok.text
         raise ParseError(f"unexpected token {tok.kind} at {tok.pos} while parsing key")
 
-    def _read_value_text_until_semicolon(self) -> str:
+    def _read_value_text_until_semicolon(self) -> tuple[str, bool]:
+        """The value's text, and whether it holds a ``#{ … #}`` block."""
         parts: list[str] = []
         depth = 0
+        verbatim = False
 
         while True:
             tok = self.tokens[self.index]
@@ -764,6 +797,11 @@ class OpenFoamParser:
                 parts.append(tok.text)
                 continue
 
+            if tok.kind == "VERBATIM":
+                parts.append(tok.text)
+                verbatim = True
+                continue
+
             if tok.kind == "SEMICOLON":
                 # Only reachable at depth > 0 -- depth 0 ends the value above.
                 # A value may carry a whole dictionary, as in fvSchemes'
@@ -783,7 +821,13 @@ class OpenFoamParser:
         text = "".join(parts).strip()
         if not text:
             raise ParseError("empty value before semicolon")
-        return " ".join(text.split())
+        if verbatim:
+            # The code inside `#{ … #}` keeps its lines and spacing: a `//`
+            # comment in it would otherwise swallow the rest of the code once
+            # the lines were joined. The tokens around it are already spaced
+            # by the trivia handling above.
+            return text, True
+        return " ".join(text.split()), False
 
     def _classify_value(self, key: str, text: str) -> tuple[NodeType, object]:
         if key == "box":
@@ -865,6 +909,27 @@ class OpenFoamParser:
         tok = self.tokens[self.index]
         self.index += 1
         return tok
+
+    def _expect_closing_semicolon(self) -> None:
+        """The `;` after a structured list's closing `)`, when there is one.
+
+        OpenFOAM reads an entry's tokens up to the next `;`, so a list with
+        no `;` after it still works: Foundation 7-9's dsmcFoam
+        `freeSpaceStream` and `supersonicCorner` close `boundary ( … )` that
+        way, and v2606's blockMesh meshes them with every patch, silently.
+        (Strictly, OpenFOAM swallows the next entry into the list's token
+        stream; the list reader stops at its own `)` and ignores the rest.)
+        Requiring the `;` degraded the whole list to unknown_raw_entry rows.
+        Used by the named-dict, anonymous-dict and fieldValues lists; a
+        `blocks` list keeps its `;` (see _scan_block_segments).
+
+        Peek rather than skip, as for a bare `$macro`: when there is no `;`
+        the trivia after the `)` stays with the next entry, and an unmodified
+        list is written back from its raw_text, so the file is unchanged. A
+        list regenerated after an edit gains the `;` (the writer's `);`).
+        """
+        if self._peek_kind_past_trivia() == "SEMICOLON":
+            self._expect("SEMICOLON")
 
     def _expect(self, kind: str):
         self._skip_soft_trivia()

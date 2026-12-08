@@ -32,7 +32,37 @@ MAP = ROOT / "tools" / "fode-reader-paths.json"
 CANDIDATE_TREES = (
     Path.home() / "FoDE" / "openfoam-sources" / "OpenFOAM-12",
     Path("/usr/lib/openfoam/openfoam2606"),
+    # The zoneGenerators era: several v3 readers exist from Foundation 13 only.
+    Path("/opt/openfoam13"),
+    Path("/opt/openfoam14"),
 )
+
+#: foamlore's pinned checkouts, one per release, named as `first`/`last` and
+#: `read_by` bounds name them. Used only when present.
+FOAMLORE_SOURCES = ROOT.parent / "foamlore" / "sources"
+RELEASES = {
+    "foundation": [f"foundation-{v}" for v in range(7, 15)],
+    "opencfd": ["opencfd-v" + v for v in (
+        "2106 2112 2206 2212 2306 2312 2406 2412 2506 2512 2606").split()],
+}
+
+
+def _path_of(entry):
+    """The path of a plain or bounded reader entry."""
+    return entry["path"] if isinstance(entry, dict) else entry
+
+
+def _span(fork, bounds):
+    """The releases of *fork* inside *bounds* (a `first`/`last` mapping)."""
+    rels = RELEASES[fork]
+    lo = rels.index(bounds.get("first", rels[0]))
+    hi = rels.index(bounds.get("last", rels[-1]))
+    assert lo <= hi, f"{bounds} is an empty span"
+    return rels[lo:hi + 1]
+
+
+def _forks_of(readers_key):
+    return list(RELEASES) if readers_key == "*" else [readers_key]
 
 
 @pytest.fixture(scope="module")
@@ -58,7 +88,8 @@ def test_map_is_current(payload):
 
 def test_shape_matches_the_agreed_schema(payload):
     """The fields foamlore's HANDOFF.md specifies, and their invariants."""
-    assert payload["schema"] == "fode-reader-paths/v2"
+    assert payload["schema"] == "fode-reader-paths/v3.1"
+    tags = _known_tags()
     assert payload["dictionaries"], "no dictionaries in the map"
 
     for d in payload["dictionaries"]:
@@ -72,8 +103,11 @@ def test_shape_matches_the_agreed_schema(payload):
         assert readers, f"{where} has an empty readers map — foamlore treats a "
         # A fork key replaces "*" rather than merging, so a map with neither a
         # "*" default nor an entry for a fork says nothing about that fork.
-        assert "*" in readers or {"foundation", "opencfd"} <= set(readers), (
-            f"{where} has neither a '*' default nor both forks named")
+        # A fork `read_by` marks None reads the file in no release and needs
+        # no readers.
+        never = {f for f, c in d.get("read_by", {}).items() if c is None}
+        assert "*" in readers or set(RELEASES) - never <= set(readers), (
+            f"{where} has neither a '*' default nor every reading fork named")
         for fork, paths in readers.items():
             assert paths, f"{where}/{fork} has no reader paths"
             for entry in paths:
@@ -84,17 +118,80 @@ def test_shape_matches_the_agreed_schema(payload):
                 group = entry if isinstance(entry, list) else [entry]
                 if isinstance(entry, list):
                     assert len(group) > 1, f"{where}: {entry} is a group of one"
+                # v3: a reader may be bounded, {"path", "first", "last"}, for
+                # one that starts or stops while the file is still read. A
+                # bound names a release of the fork it is declared under, and
+                # a bounded entry with no bound is a plain path misspelt.
+                # v3.1: or shared, a library whose literals alone are a
+                # candidate for hand dismissal rather than evidence.
+                if isinstance(entry, dict):
+                    assert set(entry) <= {"path", "first", "last", "shared"}, entry
+                    assert entry.get("shared", True) is True, entry
+                    assert {"first", "last", "shared"} & set(entry), (
+                        f"{where}: {entry} has no bound and is not shared; "
+                        "write the bare path")
+                    for f in _forks_of(fork):
+                        _span(f, entry)
+                    group = [entry["path"]]
                 for p in group:
                     assert isinstance(p, str), f"{where}: {p!r} is not a path"
                     assert not p.startswith("/"), f"{where}: {p} is not tree-relative"
                     assert p.split("/")[0] in ("src", "applications"), p
 
+        # v3: `read_by` says which releases read the file at all. A fork it
+        # names is either None (no release) or bounded with a witness; any
+        # other fork reads the file everywhere and must have readers.
+        read_by = d.get("read_by", {})
+        assert set(read_by) <= set(RELEASES), read_by
+        for fork in RELEASES:
+            claim = read_by.get(fork, {})
+            if claim is None:
+                continue
+            assert readers.get(fork, readers.get("*")), (
+                f"{where} is read by {fork} but names no readers for it")
+            if fork in read_by:
+                assert set(claim) <= {"first", "last", "witness"}, claim
+                assert {"first", "last"} & set(claim), claim
+                assert claim["witness"].split("/")[0] in ("src", "applications")
+                _span(fork, claim)
+
         assert d["keys"], f"{where} contributes no keys"
         for k in d["keys"]:
-            assert k["claimed"] == "BOTH", k
+            # v3: every claim, as the tag strings themselves; [] for a
+            # status-only row. v2 sent BOTH alone and so sent nothing for the
+            # dictionaries whose claims are all narrower spans.
+            assert isinstance(k["claimed"], list), k
+            assert set(k["claimed"]) <= tags, (
+                f"{where}: {k} claims a tag schemas/_base.py does not define")
             assert "." not in k["key"], (
                 f"{k['key']} still carries a parent prefix; the source contains "
                 "the bare name")
+
+
+def _known_tags():
+    """Every version-tag string schemas/_base.py defines."""
+    base = importlib.import_module("schemas._base")
+    return {v for n, v in vars(base).items()
+            if n.isupper() and isinstance(v, str)
+            and v.startswith(("Foundation v", "OpenCFD v"))}
+
+
+def test_every_new_dictionary_sends_its_narrow_claims(payload):
+    """The v2 gap, closed: dictionaries tagged only with narrower spans.
+
+    topoSetDict's claims are all `Foundation v7-v13`-style spans, so a
+    BOTH-only map gave it no keys and foamlore had nothing to measure.
+    """
+    by_file = {d["file"]: d for d in payload["dictionaries"]}
+    topo = {k["key"]: k["claimed"] for k in by_file["system/topoSetDict"]["keys"]}
+    assert "Foundation v7-v14" in topo["actions"]
+    sf = {k["key"]: k["claimed"] for k in by_file["system/setFieldsDict"]["keys"]}
+    assert "Foundation v7-v13" in sf["regions"]
+    fv = by_file["system/fvConstraints"]
+    assert fv["read_by"]["opencfd"] is None
+    assert fv["read_by"]["foundation"]["first"] == "foundation-9"
+    # Status-only rows travel with an empty claim rather than being dropped.
+    assert any(k["claimed"] == [] for k in fv["keys"])
 
 
 def test_lninclude_is_excluded(payload):
@@ -140,7 +237,15 @@ def test_runtime_assembled_keys_are_flagged_not_dropped(payload):
     assert "printCoeffs" in model_coeffs
     assert "printCoeffs" not in flagged
     assert "printCoeffs" in set(payload["structural_keys"])
-    assert model_coeffs - {"printCoeffs"} <= flagged
+    # refineMeshDict's globalCoeffs/patchLocalCoeffs/userCoeffs and
+    # surfaceFeatureExtractDict's extractFrom*Coeffs end in Coeffs too but are
+    # quoted literally (directions.C, surfaceFeatureExtract), so they are
+    # measured.
+    literal = {"globalCoeffs", "patchLocalCoeffs", "userCoeffs",
+               "extractFromFileCoeffs", "extractFromSurfaceCoeffs"}
+    assert literal <= model_coeffs
+    assert not literal & flagged
+    assert model_coeffs - {"printCoeffs"} - literal <= flagged
 
     # advectionDiffusionCoeffs is assembled the same way but is not a
     # <Model>Coeffs dictionary, so it is named rather than derived.
@@ -190,8 +295,13 @@ def test_structural_keys_are_flagged_not_dropped(payload):
     """
     flagged = set(payload["structural_keys"])
     assert {"simulationType", "printCoeffs", "model", "delta"} <= flagged
+    # Counted in the two turbulence files only: the flag is matched by name,
+    # and another dictionary may use one of the names for something else
+    # (decomposeParDict's hierarchical `delta`).
     covered = [k["key"] for d in payload["dictionaries"] for k in d["keys"]
-               if k["key"] in flagged]
+               if k["key"] in flagged
+               and d["file"] in ("constant/turbulenceProperties",
+                                 "constant/momentumTransport")]
     assert len(covered) == 22, (
         f"expected the eleven structural keys across both turbulence "
         f"dictionaries, got {len(covered)}")
@@ -345,7 +455,12 @@ def test_reader_paths_exist_in_a_real_tree(payload):
                 # For a group it is the group that must exist somewhere, not
                 # every member: the members are alternatives across a rename,
                 # so a release has one of them by construction.
-                group = entry if isinstance(entry, list) else [entry]
+                # A bounded entry may name releases no local tree is (OpenCFD
+                # v2112's src/meshTools/coordinate); test_bounds_hold_in_every_
+                # release checks it against all nineteen instead.
+                if isinstance(entry, dict) and {"first", "last"} & set(entry):
+                    continue
+                group = entry if isinstance(entry, list) else [_path_of(entry)]
                 if not any((t / p).is_dir() for t in trees for p in group):
                     missing.append(f"{d['file']} [{fork}]: {entry}")
     assert not missing, (
@@ -354,3 +469,144 @@ def test_reader_paths_exist_in_a_real_tree(payload):
         + " — a path that exists nowhere yields UNSEEN for every key in that "
         "dictionary, which reads as the fork dropping it:\n"
         + "\n".join(f"  {m}" for m in missing))
+
+
+def _ls_dirs(release):
+    out = subprocess.run(
+        ["git", "-C", str(FOAMLORE_SOURCES / release), "ls-tree", "-r", "-d",
+         "--name-only", "HEAD", "src", "applications"],
+        capture_output=True, text=True, check=True).stdout
+    return set(out.split())
+
+
+def test_bounds_hold_in_every_release(payload):
+    """Every bound checked against all nineteen pinned releases.
+
+    The two claims a bound makes are what foamlore relies on, so they are
+    checked against the same pinned commits it scans, when that checkout is
+    on this machine: inside its bounds a reader exists (outside, a missing
+    one is no hole -- that is the point of the bound); a `read_by` witness
+    exists in exactly the releases it bounds; and outside a `read_by` span the
+    file's own name appears nowhere in src/ or applications/ -- the negative
+    control that refuted `turbulenceProperties`' first draft, which
+    Foundation 8-14 still read as a fallback.
+    """
+    if not FOAMLORE_SOURCES.is_dir():
+        pytest.skip("foamlore's pinned checkouts are not on this machine")
+    dirs = {r: _ls_dirs(r) for rels in RELEASES.values() for r in rels}
+    problems = []
+    for d in payload["dictionaries"]:
+        where, base = d["file"], d["file"].split("/")[1]
+        read_by = d.get("read_by", {})
+        for fork, rels in RELEASES.items():
+            claim = read_by.get(fork, {})
+            reading = [] if claim is None else _span(fork, claim)
+            if claim:
+                for r in rels:
+                    if (claim["witness"] in dirs[r]) != (r in reading):
+                        problems.append(f"{where} [{fork}] witness at {r}")
+            for r in (r for r in rels if r not in reading):
+                hit = subprocess.run(
+                    ["git", "-C", str(FOAMLORE_SOURCES / r), "grep", "-n",
+                     f'"{base}"', "HEAD", "--", "src", "applications"],
+                    capture_output=True, text=True).stdout.strip()
+                if hit:
+                    problems.append(f"{where} [{fork}] read at {r}: "
+                                    + hit.splitlines()[0])
+            entries = d["readers"].get(fork, d["readers"].get("*", []))
+            for r in reading:
+                for e in entries:
+                    if isinstance(e, list):
+                        ok = any(p in dirs[r] for p in e)
+                    elif isinstance(e, dict):
+                        ok = r not in _span(fork, e) or e["path"] in dirs[r]
+                    else:
+                        ok = e in dirs[r]
+                    if not ok:
+                        problems.append(f"{where} [{fork}] {e} missing at {r}")
+    assert not problems, "\n".join(problems)
+
+
+#: The dictionaries whose spans foamlore published before `shared` existed.
+_FIRST_SEVEN = {
+    "system/controlDict", "system/fvSchemes", "system/fvSolution",
+    "system/blockMeshDict", "system/snappyHexMeshDict",
+    "constant/turbulenceProperties", "constant/momentumTransport",
+}
+
+
+def test_shared_marks_only_the_unpublished_dictionaries(payload):
+    """`shared` is per dictionary, and the first seven carry none of it.
+
+    Their spans were published without the flag; marking a path shared there
+    would refuse spans that already stand. searchableSurfaces is the case that
+    shows why the flag cannot be global: shared in setFieldsDict, the subject
+    in snappyHexMeshDict.
+    """
+    def shared_paths(d):
+        return {e["path"] for paths in d["readers"].values() for e in paths
+                if isinstance(e, dict) and e.get("shared")}
+
+    by_file = {d["file"]: d for d in payload["dictionaries"]}
+    for f in _FIRST_SEVEN:
+        assert not shared_paths(by_file[f]), f
+    assert "src/meshTools/searchableSurfaces" in shared_paths(
+        by_file["system/setFieldsDict"])
+    assert "src/meshTools/searchableSurfaces" in {
+        e for paths in by_file["system/snappyHexMeshDict"]["readers"].values()
+        for e in paths if isinstance(e, str)}
+
+
+def test_a_library_handed_the_dictionary_is_a_plain_reader(payload):
+    """`shared` is for a library that reads other files under the same words.
+
+    createPatch and createBaffles hand their patch dictionary to
+    polyPatch::New, so the patch classes read *its* keys: a plain reader.
+    The rest of OpenFOAM/meshes is not -- polyMesh reads `owner` and
+    `neighbour` as mesh files, which createBafflesDict also spells -- so the
+    whole directory is named nowhere, shared or not, in either dictionary.
+    Likewise cfdTools for fvConstraints: general/fvConstraints reads the
+    file, MRFZone's `axis` and the porosity models' `rho` are other files'.
+    And snappyHexMesh for meshQualityDict: every quote of one of its keys
+    there reads snappy's meshQualityControls, which the file is included in.
+    """
+    by_file = {d["file"]: d for d in payload["dictionaries"]}
+    for f in ("system/createPatchDict", "system/createBafflesDict",
+              "system/fvConstraints", "system/meshQualityDict"):
+        for fork, paths in by_file[f]["readers"].items():
+            names = {e if isinstance(e, str) else e["path"]
+                     for e in paths if not isinstance(e, list)}
+            assert not any(isinstance(e, dict) and e.get("shared")
+                           for e in paths), (f, fork)
+            assert "src/OpenFOAM/meshes" not in names, (f, fork)
+            assert "src/finiteVolume/cfdTools" not in names, (f, fork)
+    for fork in ("foundation", "opencfd"):
+        assert "src/OpenFOAM/meshes/polyMesh/polyPatches" in by_file[
+            "system/createBafflesDict"]["readers"][fork]
+
+
+def test_per_dictionary_runtime_assembled_names_its_own_keys(payload):
+    """A dictionary's own `runtime_assembled` list scopes the suppression.
+
+    decomposeParDict's Foundation 14 `<method> { … }` dictionaries are named
+    by `typeOrEmptyDict(methodType)`; `simple` and `scotch` are TypeName
+    literals everywhere. Scoped, because a global entry would suppress the
+    same word as a plain key of another file. Every name must be a key of
+    that dictionary, and none may repeat the global list.
+    """
+    glob = set(payload["runtime_assembled"])
+    seen = False
+    for d in payload["dictionaries"]:
+        names = d.get("runtime_assembled")
+        if names is None:
+            continue
+        seen = True
+        assert names == sorted(set(names)), d["file"]
+        keys = {k["key"] for k in d["keys"]}
+        assert set(names) <= keys, (d["file"], set(names) - keys)
+        assert not set(names) & glob, (d["file"], set(names) & glob)
+    assert seen
+    dp = next(d for d in payload["dictionaries"]
+              if d["file"] == "system/decomposeParDict")
+    assert {"simple", "scotch", "hierarchical"} <= set(dp["runtime_assembled"])
+    assert "roots" not in dp["runtime_assembled"]

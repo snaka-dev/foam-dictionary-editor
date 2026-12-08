@@ -39,6 +39,24 @@ COVERAGE_FLOOR = {
     # to raise these — deliberately, not by accident.
     "transportProperties": 0.70,
     "physicalProperties": 0.70,
+    # Hand-written 2026-12-05; both fixtures resolve at 100%.
+    "decomposeParDict": 0.95,
+    "g": 1.0,
+    # Hand-written 2026-12-05 from one shared source table; both fixtures
+    # resolve at 100%.
+    "topoSetDict": 0.95,
+    "setFieldsDict": 0.95,
+    # Hand-written 2026-12-05; all three fixtures resolve at 100%.
+    "createPatchDict": 0.95,
+    "createBafflesDict": 0.95,
+    "fvConstraints": 0.95,
+    # Hand-written 2026-12-05; both fixtures resolve at 100%.
+    "surfaceFeatureExtractDict": 0.95,
+    "surfaceFeaturesDict": 0.95,
+    # Hand-written 2026-12-05; both fixtures resolve at 100%.
+    "refineMeshDict": 0.95,
+    "regionProperties": 1.0,
+    "extrudeMeshDict": 0.95,
 }
 
 
@@ -137,14 +155,23 @@ def test_dotted_key_suffix_matches_schema_key(registry):
 
 
 def test_provenance_targets_exist(registry):
-    """A rename or warning must point at a key that is actually documented."""
+    """A rename or warning must point at a key that is actually documented.
+
+    A rename always has a successor. An ineffective key may have none -- a
+    top-level matchTolerance in createPatchDict, an fvConstraint's timeStart
+    -- and the Detail pane words that case on its own ("no OpenFOAM reader
+    consumes this entry"); when it does name one, the name must exist.
+    """
     dangling = []
     for file_name, table in _all_tables(registry).items():
         known = {k.split(".", 1)[1] if "." in k else k for k in table}
         for table_key, schema in table.items():
             if schema.status == "valid":
                 continue
-            assert schema.use_instead, f"{file_name}: {table_key} is {schema.status} but names no replacement"
+            if schema.status == "renamed":
+                assert schema.use_instead, f"{file_name}: {table_key} is renamed but names no successor"
+            if not schema.use_instead:
+                continue
             if schema.use_instead not in known:
                 dangling.append(f"{file_name}: {table_key} -> {schema.use_instead}")
     assert not dangling, "provenance points at undocumented keys:\n" + "\n".join(dangling)

@@ -12,7 +12,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from i18n import tr
-from services.case_check import PROCESSOR_COUNT, STOP_AT_LEFT, CaseCheck, check_case
+from services.case_check import (
+    EXTRUDE_CODES,
+    PROCESSOR_COUNT,
+    STOP_AT_LEFT,
+    CaseCheck,
+    check_case,
+)
 from services.include_scan import foam_etc_dirs
 from ui.case_check_text import finding_location, finding_message, severity_label, skip_message
 from ui.dialogs.case_check_dialog import CaseCheckDialog
@@ -25,7 +31,9 @@ else:
 
 # Run Solver already warns about these itself, in its own words
 # (_tools_ops._on_run_solver_clicked / _parallel_setup).
-_RUN_SOLVER_OWN = frozenset({STOP_AT_LEFT, PROCESSOR_COUNT})
+# extrudeMeshDict findings are about a meshing step, which the solver run
+# does not repeat.
+_RUN_SOLVER_OWN = frozenset({STOP_AT_LEFT, PROCESSOR_COUNT}) | EXTRUDE_CODES
 # How many findings Run Solver lists before pointing at Check Case.
 _RUN_SOLVER_MAX = 4
 

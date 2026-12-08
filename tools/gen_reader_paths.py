@@ -48,6 +48,41 @@ Two things this file is deliberately *not*:
   from a key that was added or dropped. That indistinguishability is why this
   matters more than it looks: `functions.mode` is a real drop and `MULESCorr`
   is a relocation, and they produce the same shape.
+- **A reader may be bounded, and so may the file** (`fode-reader-paths/v3`).
+  A reader entry may be `{"path": …, "first": …, "last": …}` (either bound
+  optional, inclusive, foamlore's checkout names): inside the bounds its
+  absence is a hole as usual, outside them it is neither scanned nor
+  missed. That is for a reader that starts or stops while the file is still
+  read and nothing replaces it under another name -- Foundation's cyclicAMI
+  subtree ending at v10 under createPatchDict, and Foundation 13's
+  setFieldsDict, read through both the topoSet sources and zoneGenerators,
+  which a group (one reader per release) cannot say. A whole file that some
+  releases do not read at all is `read_by` instead, a dictionary-level claim:
+  bounding its paths would not do, because a reader's subtree may exist in
+  releases that never read the file, and its literals would read as evidence
+  there.
+- **A reader may be shared** (`fode-reader-paths/v3.1`): `{"path": …,
+  "shared": true}`, bounds optional, never inside a group. A shared path is a
+  library that reads this dictionary's keys and other dictionaries' under the
+  same words -- argList reads decomposeParDict's `roots` but its `"libs"` is
+  the command-line option -- so a literal found *only* there is a candidate
+  for a hand dismissal ("same key" or "different key", recorded on foamlore's
+  side), not evidence on its own. A library that is handed a dictionary of
+  the file and reads *its* keys is a plain reader, narrowed to the classes
+  that do so: createPatchDict takes the patch classes and patchIdentifier,
+  not the whole of OpenFOAM/meshes, whose polyMesh reads `owner` and
+  `neighbour` as mesh files. Marked per dictionary: searchableSurfaces is
+  shared in setFieldsDict, a plain reader in createBafflesDict (whose
+  surface selection hands it a dictionary) and the subject in
+  snappyHexMeshDict. Only the thirteen dictionaries added in v3 carry the
+  flag; the first seven's spans were already published without it.
+- **A dictionary may name its own runtime-assembled keys** (v3.1):
+  `runtime_assembled`, a list on the dictionary's entry, means what the
+  top-level list means -- built at run time, so a literal scan can neither
+  see nor refute it -- scoped to that file, for words that are plain keys
+  elsewhere. decomposeParDict's method names are the case: Foundation 14
+  reads `<method> { … }` through `typeOrEmptyDict(methodType)`, and `simple`
+  or `scotch` is only ever a TypeName literal.
 - It does not chase a key into an individual solver. `fvSchemes`'s `fluxScheme`
   is read only by `rhoCentralFoam` (OpenCFD) and `shockFluid` (Foundation), and
   naming those directories would make the map brittle to a solver rename for no
@@ -76,7 +111,7 @@ from schemas._base import (  # noqa: E402
 )
 
 OUT = REPO_ROOT / "tools" / "fode-reader-paths.json"
-SCHEMA = "fode-reader-paths/v2"
+SCHEMA = "fode-reader-paths/v3.1"
 
 #: Case-relative dictionary path -> the hand-written module that schemas it.
 #: Only hand-written modules appear: the generated ones already carry measured
@@ -89,6 +124,20 @@ MODULES = {
     "system/snappyHexMeshDict": "schemas.snappy_hex_mesh_dict",
     "constant/turbulenceProperties": "schemas.turbulence_structure",
     "constant/momentumTransport": "schemas.turbulence_structure",
+    # The thirteen added between v1.15 and v1.23 (foamlore HANDOFF, 2026-12-05).
+    "system/decomposeParDict": "schemas.decompose_par_dict",
+    "constant/g": "schemas.g",
+    "system/topoSetDict": "schemas.topo_set_dict",
+    "system/setFieldsDict": "schemas.set_fields_dict",
+    "system/createPatchDict": "schemas.create_patch_dict",
+    "system/createBafflesDict": "schemas.create_baffles_dict",
+    "system/fvConstraints": "schemas.fv_constraints",
+    "system/meshQualityDict": "schemas.mesh_quality_dict",
+    "system/surfaceFeatureExtractDict": "schemas.surface_feature_extract_dict",
+    "system/surfaceFeaturesDict": "schemas.surface_features_dict",
+    "system/refineMeshDict": "schemas.refine_mesh_dict",
+    "constant/regionProperties": "schemas.region_properties",
+    "system/extrudeMeshDict": "schemas.extrude_mesh_dict",
 }
 
 #: Where each dictionary's keys are actually read, per fork. `"*"` is the
@@ -101,6 +150,47 @@ MODULES = {
 #: read and trimmed by hand. The counts in the comments are how many of that
 #: dictionary's `BOTH` keys were found in that subtree, from
 #: OpenFOAM-12 and openfoam2606.
+#: Foundation's topoSet sources that live outside the main sources tree in
+#: some releases: the field-based ones (fieldToCell, patchFluxToFace) moved to
+#: finiteVolume at v10 and to src/fvTopoSetSources at v13, and the
+#: badQuality ones sat with the mesh-quality code until v13 folded them into
+#: src/topoSetSources. Each home is bounded rather than grouped because v7-v9
+#: had no separate home for the field sources at all (they were in
+#: src/meshTools/sets), so a group would be empty there. At v14 all of them are
+#: inside applications/utilities/deprecated/topoSet, which topoSet's own group
+#: names.
+_FOUNDATION_SIDE_SOURCES: list = [
+    {"path": "src/finiteVolume/sets",
+     "first": "foundation-10", "last": "foundation-12"},
+    {"path": "src/fvTopoSetSources",
+     "first": "foundation-13", "last": "foundation-13"},
+    {"path": "src/dynamicMesh/motionSmoother/badQualityToCell",
+     "last": "foundation-11"},
+    {"path": "src/dynamicMesh/motionSmoother/badQualityToFace",
+     "last": "foundation-11"},
+    {"path": "src/mesh/snappyHexMesh/motionSmoother/badQualityToCell",
+     "first": "foundation-12", "last": "foundation-12"},
+    {"path": "src/mesh/snappyHexMesh/motionSmoother/badQualityToFace",
+     "first": "foundation-12", "last": "foundation-12"},
+]
+#: OpenCFD keeps the badQuality sources beside motionSmoother in every
+#: release, and regionsToCell in the overset library.
+_OPENCFD_SIDE_SOURCES: list = [
+    "src/dynamicMesh/motionSmoother/badQualityToCell",
+    "src/dynamicMesh/motionSmoother/badQualityToFace",
+    "src/overset/regionsToCell",
+]
+
+#: What reads the patch dictionary createPatch and createBaffles hand to
+#: polyPatch::New: the patch classes (type, matchTolerance, the cyclic
+#: transform keys) and patchIdentifier (inGroups). Not the whole of
+#: OpenFOAM/meshes, whose other directories read other files under the same
+#: words.
+_PATCH_INFO_READERS: list = [
+    "src/OpenFOAM/meshes/polyMesh/polyPatches",
+    "src/OpenFOAM/meshes/Identifiers/patch",
+]
+
 READERS: dict[str, dict[str, list]] = {
     "system/controlDict": {
         # Time itself owns startFrom/stopAt/deltaT/write*; the functionObjects
@@ -231,18 +321,16 @@ READERS: dict[str, dict[str, list]] = {
         # would report a live key as unread by that fork. `meshes` rather than
         # `meshes/polyMesh` because `inGroups` is read in
         # meshes/Identifiers/patch/patchIdentifier.C.
+        #
+        # Foundation had its own list until 2026-12-05, adding
+        # src/generic/genericPatches and src/polyTopoChange. Both exist from
+        # Foundation 12 only and make no key of this file resolve in any
+        # release, so all they did was make v7-v11 blind -- the only warnings
+        # in foamlore's v3 sweep. Removed with foamlore's agreement.
         "*": [
             "src/mesh/blockMesh",
             "src/OpenFOAM/meshes",
             "src/meshTools/searchableSurfaces",
-            "applications/utilities/mesh/generation/blockMesh",
-        ],
-        "foundation": [
-            "src/mesh/blockMesh",
-            "src/OpenFOAM/meshes",
-            "src/meshTools/searchableSurfaces",
-            "src/generic/genericPatches",
-            "src/polyTopoChange",
             "applications/utilities/mesh/generation/blockMesh",
         ],
     },
@@ -311,6 +399,387 @@ READERS: dict[str, dict[str, list]] = {
             "src/TurbulenceModels/turbulenceModels",
         ],
     },
+    # ---- The thirteen added for v3. Each list was chosen by indexing every
+    # string literal in src/ and applications/ of all nineteen releases,
+    # following the candidate subtrees release by release, and keeping only
+    # those that make a claimed key resolve that nothing narrower does.
+    "system/decomposeParDict": {
+        # The decomposition methods own most keys; argList reads
+        # numberOfSubdomains/distributed/roots itself at start-up. Foundation
+        # moved domainDecomposition out of the application into
+        # src/parallel/parallel at v10, where `sets` is read from then on --
+        # bounded rather than grouped with the application, which still reads
+        # keys of its own after the move. argList is shared: it reads
+        # numberOfSubdomains, distributed and roots from this file, but also
+        # `libs` and the rest of the command line under the same words.
+        "foundation": [
+            "src/parallel/decompose",
+            {"path": "src/OpenFOAM/global/argList", "shared": True},
+            "applications/utilities/parallelProcessing/decomposePar",
+            {"path": "src/parallel/parallel", "first": "foundation-10"},
+        ],
+        "opencfd": [
+            "src/parallel/decompose",
+            {"path": "src/OpenFOAM/global/argList", "shared": True},
+            "applications/utilities/parallelProcessing/decomposePar",
+        ],
+    },
+    "constant/g": {
+        # UniformDimensionedField reads `dimensions` and `value`. Foundation
+        # moved the class from OpenFOAM to finiteVolume at v14.
+        "foundation": [
+            ["src/OpenFOAM/fields/UniformDimensionedFields",
+             "src/finiteVolume/fields/UniformDimensionedFields"],
+        ],
+        "opencfd": ["src/OpenFOAM/fields/UniformDimensionedFields"],
+    },
+    "system/topoSetDict": {
+        # The application reads `actions`; each source reads its own keys.
+        # Foundation 14 did NOT remove topoSet, whatever schemas/_base.py's
+        # FOUNDATION_V7_V13 comment says: it moved application and sources
+        # together to applications/utilities/deprecated/topoSet, which is
+        # still built (`topoSet has been superseded by createZones and is now
+        # deprecated.`, then the action runs -- verified 2026-12-05 on
+        # /opt/openfoam14). The sources were src/meshTools/sets to v12 and
+        # src/topoSetSources at v13. So no read_by bound, and two groups that
+        # share their v14 member.
+        "foundation": [
+            ["src/meshTools/sets", "src/topoSetSources",
+             "applications/utilities/deprecated/topoSet"],
+            ["applications/utilities/mesh/manipulation/topoSet",
+             "applications/utilities/deprecated/topoSet"],
+            {"path": "src/meshTools/searchableSurfaces", "shared": True},
+            *_FOUNDATION_SIDE_SOURCES,
+        ],
+        # OpenCFD renamed src/meshTools/sets to src/meshTools/topoSet at v2206.
+        "opencfd": [
+            ["src/meshTools/topoSet", "src/meshTools/sets"],
+            "applications/utilities/mesh/manipulation/topoSet",
+            {"path": "src/meshTools/searchableSurfaces", "shared": True},
+            *_OPENCFD_SIDE_SOURCES,
+        ],
+    },
+    "system/setFieldsDict": {
+        # The `regions` form selects cells through the topoSet sources, the
+        # `zones` form (Foundation 13 on) through zoneGenerators. Foundation 13
+        # reads both forms and 14 only the second -- 14 still reads the file
+        # but silently ignores `regions` (verified 2026-12-05) -- so the two
+        # readers overlap at v13 and neither a group nor a plain path says it:
+        # each is bounded. setFields does not link the deprecated topoSet
+        # sources that survive in v14's topoSet application. The zone
+        # generators' selector -- zoneGenerator::New reading `type` -- lives
+        # in OpenFOAM/meshes/zoneGeneration, not beside the generators, and
+        # the patch generators read patch/patches through
+        # polyBoundaryMesh::patchSet(dict); that directory quotes no other
+        # word in 13 or 14. The box generator reads min/max (and, in 14,
+        # box) through boundBox's dictionary constructor (box.C:69-70).
+        "foundation": [
+            "applications/utilities/preProcessing/setFields",
+            {"path": "src/meshTools/sets", "last": "foundation-12"},
+            {"path": "src/topoSetSources",
+             "first": "foundation-13", "last": "foundation-13"},
+            {"path": "src/meshTools/zoneGenerators", "first": "foundation-13"},
+            {"path": "src/OpenFOAM/meshes/zoneGeneration",
+             "first": "foundation-13"},
+            {"path": "src/OpenFOAM/meshes/polyMesh/polyBoundaryMesh",
+             "first": "foundation-13"},
+            {"path": "src/OpenFOAM/meshes/boundBox", "first": "foundation-13"},
+            {"path": "src/meshTools/searchableSurfaces", "shared": True},
+            *_FOUNDATION_SIDE_SOURCES,
+        ],
+        "opencfd": [
+            "applications/utilities/preProcessing/setFields",
+            ["src/meshTools/topoSet", "src/meshTools/sets"],
+            {"path": "src/meshTools/searchableSurfaces", "shared": True},
+            *_OPENCFD_SIDE_SOURCES,
+        ],
+    },
+    "system/createPatchDict": {
+        # The application, then the polyPatch classes `patchInfo` constructs:
+        # the basic and constraint ones in OpenFOAM/meshes, mapped patches,
+        # and cyclicAMI -- which Foundation removed with its whole subtree at
+        # v11, taking its keys (AMIMethod, lowWeightCorrection, …) along. That
+        # is a reader ending while the file lives on, so it is bounded.
+        # `constructFrom set` reads a set *file* by name, not a source, so the
+        # topoSet sources are deliberately absent: their hits here are words
+        # like `patches` matched in unrelated code. Foundation 13 added
+        # `constructFrom zone`, whose zone is a zoneGenerator, hence its
+        # geometry keys (box, centre, radius, …) from there on.
+        #
+        # Of OpenFOAM/meshes, only what reads the patchInfo dictionary
+        # createPatch hands to polyPatch::New -- the patch classes and
+        # patchIdentifier (inGroups) -- and, from v13, the zone generator
+        # selection (zoneGeneration: `type`) and boundBox (a box generator's
+        # min/max). The rest of meshes reads other files under the same words:
+        # `owner`/`neighbour` are polyMesh's mesh files, `point1`/`point2`
+        # plane.C's three-point form. Whole, it had to be `shared`; narrowed,
+        # every literal it holds is this dictionary's own key.
+        "foundation": [
+            "applications/utilities/mesh/manipulation/createPatch",
+            *_PATCH_INFO_READERS,
+            {"path": "src/OpenFOAM/meshes/boundBox", "first": "foundation-13"},
+            {"path": "src/OpenFOAM/meshes/zoneGeneration",
+             "first": "foundation-13"},
+            # The patch face generator reads patch/patches through
+            # polyBoundaryMesh::patchSet(dict).
+            {"path": "src/OpenFOAM/meshes/polyMesh/polyBoundaryMesh",
+             "first": "foundation-13"},
+            "src/meshTools/mappedPatches",
+            {"path": "src/meshTools/AMIInterpolation", "last": "foundation-10"},
+            # regionCoupled/regionCoupledWall: polyPatch types in meshTools
+            # (regionCoupledPolyPatch.C:38) reading neighbourRegion,
+            # neighbourPatch, flipNormals and surface (regionCoupledBase.C
+            # :149-156), until Foundation 10 removed the subtree.
+            {"path": "src/meshTools/regionCoupled", "last": "foundation-9"},
+            {"path": "src/meshTools/zoneGenerators", "first": "foundation-13"},
+        ],
+        # OpenCFD's createPatch also builds each new patch's fields from a
+        # `patchFields` dictionary from v2206 (createPatch.C has no
+        # `patchFields` before it), read by fvPatchFieldBase -- `patchType`,
+        # `value`. Only that class's directory, and bounded: the whole of
+        # fvPatchFields would make axis/centre/point1 read as OpenCFD keys of
+        # this file through unrelated boundary conditions.
+        "opencfd": [
+            "applications/utilities/mesh/manipulation/createPatch",
+            *_PATCH_INFO_READERS,
+            "src/meshTools/mappedPatches",
+            "src/meshTools/AMIInterpolation",
+            {"path": "src/finiteVolume/fields/fvPatchFields/fvPatchField",
+             "first": "opencfd-v2206"},
+        ],
+    },
+    "system/createBafflesDict": {
+        # As createPatchDict, plus the surface the `searchableSurface`
+        # selection builds and the patchFields block. The face selections are
+        # the application's own (faceSelection), not topoSet sources. OpenCFD
+        # iterates `patches { master {…} slave {…} }` without naming either
+        # side, so those two have no literal there whatever the map says --
+        # Foundation 10 on spells them out. faceZoneToCell's `master` is a
+        # face-action word and the radius1 trap if its subtree were mapped.
+        #
+        # Every library here is handed a dictionary of this file and reads its
+        # keys on the file's behalf, so none is shared: the patch classes the
+        # patchInfo dictionary (as createPatchDict), searchableSurfaces the
+        # `searchableSurface` selection's surface (searchableSurfaceSelection.C
+        # calls searchableSurface::New on it), and fvPatchField -- the base
+        # class only, as createPatchDict's OpenCFD entry -- the patchFields
+        # block's patchType/value. Foundation's searchableBox reads min/max
+        # through boundBox's dictionary constructor from v12, the release that
+        # gave boundBox one -- a plain path, since before it the directory
+        # quotes neither word. The rest of fvPatchFields is the boundary
+        # conditions, whose `origin` (fixedProfile) is another key.
+        "foundation": [
+            "applications/utilities/mesh/manipulation/createBaffles",
+            *_PATCH_INFO_READERS,
+            "src/OpenFOAM/meshes/boundBox",
+            "src/meshTools/mappedPatches",
+            "src/meshTools/searchableSurfaces",
+            "src/finiteVolume/fields/fvPatchFields/fvPatchField",
+            {"path": "src/meshTools/AMIInterpolation", "last": "foundation-10"},
+            # As createPatchDict: the regionCoupled patch types, F7-F9.
+            {"path": "src/meshTools/regionCoupled", "last": "foundation-9"},
+        ],
+        "opencfd": [
+            "applications/utilities/mesh/manipulation/createBaffles",
+            *_PATCH_INFO_READERS,
+            "src/meshTools/mappedPatches",
+            "src/meshTools/searchableSurfaces",
+            "src/finiteVolume/fields/fvPatchFields/fvPatchField",
+            "src/meshTools/AMIInterpolation",
+        ],
+    },
+    "system/fvConstraints": {
+        # Foundation only, from v9 (read_by below). The constraints in
+        # src/fvConstraints, the file itself in cfdTools; the cell selection
+        # moved three times -- fvCellSet in finiteVolume (v9-v12) delegating
+        # to meshTools' polyCellSet from v11, then fvCellZone over
+        # zoneGenerators from v13. fvCellSet/fvCellZone is one class renamed;
+        # polyCellSet and zoneGenerators each start and end inside the span.
+        # Of cfdTools, only general/fvConstraints, which reads this file
+        # (`type`, `libs` of each constraint); the rest is other dictionaries
+        # under the same words -- MRFZone's `axis`, the porosity models' `rho`.
+        "foundation": [
+            "src/fvConstraints",
+            "src/finiteVolume/cfdTools/general/fvConstraints",
+            ["src/finiteVolume/fvMesh/fvCellSet",
+             "src/finiteVolume/fvMesh/fvCellZone"],
+            {"path": "src/meshTools/sets/polyCellSet",
+             "first": "foundation-11", "last": "foundation-12"},
+            {"path": "src/meshTools/zoneGenerators", "first": "foundation-13"},
+            # As in setFieldsDict: the selector and boundBox from 13, and the
+            # patch reader from 14, whose patchCells/nearPatchCells are the
+            # first cell generators to read patch/patches.
+            {"path": "src/OpenFOAM/meshes/zoneGeneration",
+             "first": "foundation-13"},
+            {"path": "src/OpenFOAM/meshes/boundBox", "first": "foundation-13"},
+            {"path": "src/OpenFOAM/meshes/polyMesh/polyBoundaryMesh",
+             "first": "foundation-14"},
+            # fixedTemperature/fixedValue/zeroDimensionalFixedPressure hand
+            # their value's dictionary to Function1::New, so the Function1
+            # reads this file's keys: a plain reader, narrowed to the table,
+            # the one form the schema describes (`values`; EmbeddedTableReader
+            # F9 :42, TableReader.H's default keyword at F14). The rest of
+            # Function1 would make `duration` (squarePulse, ramps) read where
+            # the constraint-level key is ineffective.
+            "src/OpenFOAM/primitives/functions/Function1/Table",
+        ],
+    },
+    "system/meshQualityDict": {
+        # Read by whatever includes it -- snappyHexMeshDict's
+        # meshQualityControls, foamyHexMesh -- so the readers are those of
+        # snappy's mesh-quality block, with the same Foundation rename.
+        # Of snappyHexMesh, the three directories that read the block
+        # (motionDict/paramDict): meshRefinementProblemCells (minArea,
+        # maxNonOrtho, minVolCollapseRatio, …), snappyLayerDriver (relaxed),
+        # and -- Foundation 12 on, where motionSmoother moved into
+        # snappyHexMesh -- motionSmootherAlgo (errorReduction, nSmoothScale).
+        # Every quote of one of this file's keys there reads that dictionary,
+        # so they are plain readers, not shared.
+        "foundation": [
+            ["src/dynamicMesh/motionSmoother", "src/meshCheck"],
+            "src/mesh/snappyHexMesh/meshRefinement",
+            "src/mesh/snappyHexMesh/snappyHexMeshDriver",
+            {"path": "src/mesh/snappyHexMesh/motionSmoother",
+             "first": "foundation-12"},
+        ],
+        "opencfd": [
+            "src/dynamicMesh/motionSmoother",
+            "src/mesh/snappyHexMesh/meshRefinement",
+            "src/mesh/snappyHexMesh/snappyHexMeshDriver",
+        ],
+    },
+    "system/surfaceFeatureExtractDict": {
+        # The application reads everything; OpenCFD split the extraction
+        # methods into a subdirectory of it. Foundation replaced the utility
+        # with surfaceFeatures at v8 (read_by below).
+        "*": ["applications/utilities/surface/surfaceFeatureExtract"],
+    },
+    "system/surfaceFeaturesDict": {
+        # Foundation's replacement for surfaceFeatureExtract; OpenCFD never
+        # had it (read_by below). `subsetFeatures { plane { … } }` is read
+        # by the plane class from v9, when surfaceFeatures.C changed
+        # `plane(subsetDict.lookup("plane")())` -- an Istream, no keys -- to
+        # `plane(subsetDict.subDict("plane"))`. The class reads planeType in
+        # every release, so unbounded it would report v7-v8 as reading keys
+        # this file could not reach there.
+        "foundation": [
+            "applications/utilities/surface/surfaceFeatures",
+            {"path": "src/OpenFOAM/meshes/primitiveShapes/plane",
+             "first": "foundation-9"},
+        ],
+    },
+    "system/refineMeshDict": {
+        # The application and the cutting-direction code it drives, which
+        # Foundation moved to src/polyTopoChange at v12. directions.C reads
+        # the vectors (e1/e2, tan1/tan2) itself; only OpenCFD's `user`
+        # system (v2506 on) hands userCoeffs to coordinateSystem::New, so the
+        # coordinate classes read for refineMeshDict there and nowhere else --
+        # no Foundation release's refineMesh uses them. The `zones`
+        # selection (Foundation 13 on) goes through zoneGenerators; before it
+        # the cells came from a cellSet file read by name. As in
+        # setFieldsDict, the selector (zoneGeneration: `type`) and boundBox
+        # (a box generator's min/max) sit outside the generators; patchCells
+        # and nearPatchCells, the cell generators that read patch/patches
+        # through polyBoundaryMesh::patchSet(dict), arrive in 14.
+        "foundation": [
+            "applications/utilities/mesh/manipulation/refineMesh",
+            ["src/dynamicMesh/meshCut", "src/polyTopoChange/meshCut"],
+            {"path": "src/meshTools/zoneGenerators", "first": "foundation-13"},
+            {"path": "src/OpenFOAM/meshes/zoneGeneration",
+             "first": "foundation-13"},
+            {"path": "src/OpenFOAM/meshes/boundBox", "first": "foundation-13"},
+            {"path": "src/OpenFOAM/meshes/polyMesh/polyBoundaryMesh",
+             "first": "foundation-14"},
+        ],
+        "opencfd": [
+            "applications/utilities/mesh/manipulation/refineMesh",
+            "src/dynamicMesh/meshCut",
+            # Shared: the same classes read every other coordinate system.
+            {"path": "src/OpenFOAM/primitives/coordinate",
+             "first": "opencfd-v2506", "shared": True},
+        ],
+    },
+    "constant/regionProperties": {
+        # regionProperties.C to Foundation 10; from 11 foamMultiRun's
+        # regionSolvers reads it, and only when controlDict has no
+        # regionSolvers of its own.
+        "foundation": [
+            ["src/regionModels/regionModel/regionProperties",
+             "applications/solvers/foamMultiRun/regionSolvers"],
+        ],
+        "opencfd": ["src/meshTools/regionModel/regionProperties"],
+    },
+    "system/extrudeMeshDict": {
+        # The application and the extrude models. Foundation moved the
+        # application up a level at v11. The coordinate classes are NOT here:
+        # their only contribution would be `type` (Foundation 13's
+        # `extrudeModel { type …; }`) matched in EulerCoordinateRotation on
+        # OpenCFD, which reads no such key -- the radius1 shape again.
+        "foundation": [
+            "src/mesh/extrudeModel",
+            ["applications/utilities/mesh/generation/extrude/extrudeMesh",
+             "applications/utilities/mesh/generation/extrudeMesh"],
+        ],
+        "opencfd": [
+            "src/mesh/extrudeModel",
+            "applications/utilities/mesh/generation/extrude/extrudeMesh",
+        ],
+    },
+}
+
+#: Keys a dictionary's readers build at run time, scoped to that dictionary:
+#: the top-level `runtime_assembled` list's meaning, for words that are plain
+#: keys in other files and must not be suppressed there.
+#:
+#: decomposeParDict: Foundation 14 reads each method's settings from a
+#: dictionary named after the method, `distributionDict.typeOrEmptyDict(
+#: methodType)` in decompositionMethod.C (`subOrEmptyDict(methodType +
+#: "Coeffs")` in 13). The only literal of `simple`, `scotch`, … is the
+#: method's TypeName, which every release of both forks has, so a scan would
+#: read the key as present everywhere. The `<method>Coeffs` spelling is
+#: already caught by the global `<Model>Coeffs` rule.
+RUNTIME_ASSEMBLED_IN: dict[str, tuple[str, ...]] = {
+    "system/decomposeParDict": (
+        "hierarchical", "manual", "metis", "multiLevel", "scotch", "simple",
+        "structured", "zoltan",
+    ),
+}
+
+#: Which releases read the dictionary at all, per fork, where that is not
+#: every release. ``None`` is a fork that reads it in no release. ``first`` and
+#: ``last`` are inclusive release names as foamlore spells its checkouts;
+#: ``witness`` is the path whose presence in exactly the bounded releases
+#: confirms the bounds. Outside them every key is "file not read" -- a fact
+#: about the file, not an absence of the key -- and literals found elsewhere
+#: in the tree are not evidence. This is foamlore's RENAMED_PAIR generalised;
+#: the turbulence pair is declared here so that hard-coded set can go.
+#:
+#: Only half of the pair is bounded. Foundation renamed turbulenceProperties
+#: to momentumTransport at v8 but never stopped reading the old name:
+#: `momentumTransportModel::readModelDict` falls back to
+#: `constant/turbulenceProperties` whenever `momentumTransport` has no header,
+#: in every release v8-v14. So Foundation reads turbulenceProperties in all
+#: eight, and a `last: foundation-7` bound would be refuted by that very
+#: literal in momentumTransportModel.C.
+READ_BY: dict[str, dict[str, dict[str, str] | None]] = {
+    "constant/momentumTransport": {
+        "foundation": {"first": "foundation-8",
+                       "witness": "src/MomentumTransportModels"},
+        "opencfd": None,
+    },
+    "system/fvConstraints": {
+        "foundation": {"first": "foundation-9", "witness": "src/fvConstraints"},
+        "opencfd": None,
+    },
+    "system/surfaceFeatureExtractDict": {
+        "foundation": {
+            "last": "foundation-7",
+            "witness": "applications/utilities/surface/surfaceFeatureExtract",
+        },
+    },
+    "system/surfaceFeaturesDict": {
+        "opencfd": None,
+    },
 }
 
 #: Keys known to be assembled at run time, so a literal scan cannot see them
@@ -378,7 +847,8 @@ def _model_coeff_keys(names: set[str]) -> list[str]:
     they are measured like any other key and tagged separately.
     """
     return sorted(n for n in names
-                  if n.endswith("Coeffs") and n not in STRUCTURAL_KEYS)
+                  if n.endswith("Coeffs") and n not in STRUCTURAL_KEYS
+                  and n not in LITERAL_COEFFS)
 
 #: Keys `schemas/turbulence_structure.py` hand-owns: the dictionary's skeleton
 #: and its selectors, not a model coefficient. Flagged rather than dropped,
@@ -398,6 +868,22 @@ def _model_coeff_keys(names: set[str]) -> list[str]:
 #: fact goes to foamlore and everything else about the key stays here, which is
 #: the by-kind-of-claim line item 11 settled on. The flag marks that split
 #: explicitly so a reader of this file is not left to infer it.
+#: `…Coeffs` names that are not `typeName + "Coeffs"` but plain literals,
+#: so the rule above must not suppress them: refineMeshDict's coordinate
+#: system sub-dictionaries, which refineMesh's directions.C quotes
+#: (`dict.subDict("globalCoeffs")`, F7 :318; optionalSubDict from F13;
+#: v2606 :316/:347/:371). Foundation 14 is the exception: it reads the bare
+#: `global`/`patchLocal` through optionalTypeDict, which falls back to
+#: `typeName + "Coeffs"` (dictionary.C:929) -- so at 14 these two are read
+#: but quoted nowhere, and an unseen verdict there is that fallback.
+#: Likewise surfaceFeatureExtractDict's method sub-dictionaries: Foundation 7
+#: `subDict("extractFromFileCoeffs")` (surfaceFeatureExtract.C:153/:190),
+#: OpenCFD `optionalSubDict(…)` (extractFromFile.C:59, extractFromSurface.C:58).
+LITERAL_COEFFS = frozenset({
+    "globalCoeffs", "patchLocalCoeffs", "userCoeffs",
+    "extractFromFileCoeffs", "extractFromSurfaceCoeffs",
+})
+
 STRUCTURAL_KEYS = (
     "simulationType",
     "RAS",
@@ -433,22 +919,38 @@ KNOWN_UNSEEN = (
 )
 
 
-def both_keys(module_name: str) -> list[str]:
-    """Bare key names in `module_name` whose tag is exactly `BOTH`.
+def claimed_keys(module_name: str) -> list[dict[str, object]]:
+    """Every bare key name in `module_name`, with the tags FoDE claims for it.
 
-    Wildcard rows (`<parent>.*`) are dropped: they carry no name the source
+    v3 sends every claim, not only `BOTH`: the dictionaries added since v1.15
+    carry mostly narrower spans (`Foundation v7-v13`, `OpenCFD v2206-v2606`),
+    and a BOTH-only list sent topoSetDict, setFieldsDict, fvConstraints and
+    both surface-feature files with no keys at all. `claimed` is the list of
+    tag strings verbatim from `schemas/_base.py`. A name used in several
+    places of one file is one row, its claims the union -- a literal scan
+    cannot tell the places apart. A status-only row (`renamed`,
+    `ineffective`) has no tag and is sent with `claimed: []`: a deprecated
+    spelling's span is still worth measuring, and an empty claim cannot be
+    contradicted.
+
+    Wildcard rows (`<parent>.*`) and names that are not identifiers (the
+    `*` of a user-named top level) are dropped: they carry no name the source
     could contain. The bare name is what a C++ literal would be, so the
     `<parent>.` prefix goes too.
     """
     mod = importlib.import_module(module_name)
-    names = set()
+    claims: dict[str, set[str]] = {}
     for table_key, schema in mod.SCHEMAS.items():
         if table_key.endswith(".*"):
             continue
-        tags = tuple(schema.supported_in or ())
-        if FOUNDATION_SERIES in tags and OPENCFD_SERIES in tags:
-            names.add(getattr(schema, "key", None) or table_key.rsplit(".", 1)[-1])
-    return sorted(names)
+        name = getattr(schema, "key", None) or table_key.rsplit(".", 1)[-1]
+        if not name.replace("_", "").isalnum() or not name[0].isalpha():
+            continue
+        claims.setdefault(name, set()).update(schema.supported_in or ())
+    order = {FOUNDATION_SERIES: "0", OPENCFD_SERIES: "1"}
+    return [{"key": name,
+             "claimed": sorted(tags, key=lambda t: order.get(t, t))}
+            for name, tags in sorted(claims.items())]
 
 
 def build() -> dict:
@@ -461,14 +963,19 @@ def build() -> dict:
         readers = READERS.get(path)
         if not readers:
             raise SystemExit(f"no READERS entry for {path}")
-        keys = [{"key": k, "claimed": "BOTH"} for k in both_keys(module_name)]
+        keys = claimed_keys(module_name)
         all_keys.update(str(entry["key"]) for entry in keys)
-        dictionaries.append({
+        row: dict[str, object] = {
             "file": path,
             "module": module_name.replace(".", "/") + ".py",
             "readers": readers,
-            "keys": keys,
-        })
+        }
+        if path in READ_BY:
+            row["read_by"] = READ_BY[path]
+        if path in RUNTIME_ASSEMBLED_IN:
+            row["runtime_assembled"] = sorted(RUNTIME_ASSEMBLED_IN[path])
+        row["keys"] = keys
+        dictionaries.append(row)
     return {
         "schema": SCHEMA,
         "note": (

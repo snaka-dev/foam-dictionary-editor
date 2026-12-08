@@ -21,6 +21,22 @@ def _supported_in_text(obj: KeySchema | ChoiceItem | None) -> str:
     return _versions_text(obj.supported_in)
 
 
+#: The name the parser gives the root of every tree (`foam/parser.py`).
+_ROOT_NAME = "root"
+
+
+def _is_top_level(parent_key: str | None, grandparent_key: str | None) -> bool:
+    """Whether a key sits directly in the file, not inside any dictionary.
+
+    Callers spell that two ways: the Detail pane passes the root's own name as
+    the parent (``node.parent.name``), the coverage walk and Lesson Recording
+    pass None.
+    """
+    return parent_key is None or (
+        parent_key == _ROOT_NAME and grandparent_key is None
+    )
+
+
 class SchemaRegistry:
     """Manage schema configuration and runtime schema lookup tables."""
 
@@ -128,6 +144,9 @@ class SchemaRegistry:
            wildcard never answers for a key one level deeper than it describes.
         4. plain ``key_name``                 — flat fallback, unless the
            surrounding dictionary is a closed namespace (see below)
+        5. ``"*"`` — for a top-level key only: the catch-all for files whose
+           top-level entries are named by the user (``fvConstraints``'s
+           ``limitp { … }``). Last, so every named key beats it.
 
         A dotted prefix is a *closed namespace*: once a module qualifies any key
         under ``kOmegaSSTCoeffs``, a key it does not qualify there is not that
@@ -181,7 +200,10 @@ class SchemaRegistry:
             )
             if any(closed):
                 return None
-        return per_file.get(key_name)
+        schema = per_file.get(key_name)
+        if schema is None and _is_top_level(parent_key, grandparent_key):
+            schema = per_file.get("*")
+        return schema
 
     def _schema_file_name(self, file_path: str) -> str:
         """The schema table a file reads from: its own name, or its base's.

@@ -135,7 +135,61 @@ def finding_message(finding: cc.Finding) -> str:
             "and contains all of it. One of the two blockMeshDict files is "
             "probably in other units: check the scale entry of both."
         ).format(**_args(a, "case", "ratio"))
+    if code in cc.EXTRUDE_CODES:
+        return _extrude_message(code, a)
     return code
+
+
+def _place(name: str) -> str:
+    """Where in extrudeMeshDict: '' is the top level."""
+    if not name:
+        return tr("the top level of the file")
+    return tr("the {name} dictionary").format(name=name)
+
+
+def _extrude_message(code: str, a: dict[str, str]) -> str:
+    if code == cc.EXTRUDE_MODEL_UNKNOWN:
+        if a.get("instead"):
+            return tr(
+                "{release} has no extrude model called {model}: the same model "
+                "is called {instead} there. Change extrudeModel to {instead}."
+            ).format(**_args(a, "release", "model", "instead"))
+        return tr(
+            "{release} has no extrude model called {model}, so extrudeMesh "
+            "will stop as it starts. Its models are: {models}."
+        ).format(**_args(a, "release", "model", "models"))
+    if code == cc.EXTRUDE_MODEL_DICT:
+        return tr(
+            "extrudeModel is written as a dictionary (type {model}), the "
+            "layout of OpenFOAM-13 and later, but {release} reads it as a word, "
+            "so extrudeMesh will stop as it starts. Write extrudeModel "
+            "{model}; and put the model's settings in a {coeffs} dictionary."
+        ).format(**_args(a, "model", "release", "coeffs"))
+    if code == cc.EXTRUDE_COEFFS_MISNAMED:
+        return tr(
+            "{release} reads the {model} model's settings from a {want} "
+            "dictionary, and this file has them in {have} — another "
+            "release's name for it — so extrudeMesh will stop asking for them. "
+            "Rename {have} to {want}."
+        ).format(**_args(a, "release", "model", "want", "have"))
+    if code == cc.EXTRUDE_KEY_MISSING:
+        if a.get("written_as") == "point":
+            return tr(
+                "{release}'s {model} model reads the axis point as axisPt. "
+                "This file calls it point, OpenCFD's name, which {release} "
+                "does not read. Rename point to axisPt."
+            ).format(**_args(a, "release", "model"))
+        return tr(
+            "The {model} model needs {key}, and the file does not have it, so "
+            "extrudeMesh will stop asking for it. {release} reads it from {place}."
+        ).format(place=_place(a.get("read_from", "")),
+                 **_args(a, "model", "key", "release"))
+    return tr(
+        "{release} reads the {model} model's {key} from {place}, but this file "
+        "has it in {found}, where it is not read, so extrudeMesh will stop "
+        "asking for it. Move it to {place}."
+    ).format(place=_place(a.get("read_from", "")), found=_place(a.get("found_in", "")),
+             **_args(a, "release", "model", "key"))
 
 
 def skip_message(skip: cc.Skip) -> str:

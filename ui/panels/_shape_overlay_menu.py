@@ -6,8 +6,8 @@ Split out of ui/panels/block_mesh_panel.py, which was 1512 lines. Nothing here r
 BlockMeshPanel: `_ShapeOverlayMenu` is driven entirely by the shapes it is handed and the
 callbacks it is constructed with, which is what made the move mechanical.
 
-The panel builds five of these -- topoSet, snappyHexMesh, setFields, sampling, and the STL
-overlay menu -- plus the small helpers they share.
+The panel builds seven of these -- topoSet, snappyHexMesh, setFields, sampling, extrude,
+cases, and the STL overlay menu -- plus the small helpers they share.
 """
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def _menu_button(text: str, menu: QMenu, tooltip: str | None = None) -> QToolBut
     the trailing " ▾" marker is appended here rather than baked into a
     translation key, since it is chrome, not prose (see DEVELOPER.md's i18n
     section). The composed labels — "Vertices ▾", "Blocks ▾", "topoSet ▾",
-    "snappyHexMesh ▾", "setFields ▾", "sample ▾", "Scale ▾", "STL ▾" — are
+    "snappyHexMesh ▾", "setFields ▾", "sample ▾", "extrude ▾", "Scale ▾", "STL ▾" — are
     each named here in full so tools/demo_specs.json's button-label targets
     still resolve to a literal in ui/ (tests/tools/test_demo_specs.py scans
     for a quoted string, not the rendered widget text).

@@ -54,6 +54,10 @@ class OpenFoamLexer:
                 self.pos += 1
                 continue
 
+            if ch == "#" and self._peek(1) == "{":
+                tokens.append(self._read_verbatim())
+                continue
+
             if ch == "#":
                 tokens.append(self._read_directive())
                 continue
@@ -92,6 +96,23 @@ class OpenFoamLexer:
         end = self.text.find("*/", self.pos)
         self.pos = end + 2 if end != -1 else self.length
         return Token("BLOCK_COMMENT", self.text[start:self.pos], start)
+
+    def _read_verbatim(self) -> Token:
+        """Read a ``#{ … #}`` block as one VERBATIM token, delimiters included.
+
+        What sits between the delimiters is C++ (``code``, ``codeInclude``, …)
+        or an ``#eval`` expression, not dictionary text: its braces, ``;`` and
+        quotes mean nothing here. Tokenised as dictionary text, the first ``}``
+        closed the enclosing dictionary and the damage ran to the end of the
+        file. OpenFOAM ends the block at the first ``#}``, whatever comes
+        before it, so a ``#}`` inside a C++ string or comment ends it too.
+        Unterminated, the block runs to the end of the text and the parser
+        reports the entry it cannot finish.
+        """
+        start = self.pos
+        end = self.text.find("#}", self.pos + 2)
+        self.pos = end + 2 if end != -1 else self.length
+        return Token("VERBATIM", self.text[start:self.pos], start)
 
     def _read_directive(self) -> Token:
         start = self.pos

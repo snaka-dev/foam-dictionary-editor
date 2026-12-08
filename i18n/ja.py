@@ -1870,6 +1870,16 @@ TRANSLATIONS: dict[str, str] = {
     "Sample time: {time}.": "サンプル時刻: {time}。",
     "Line Settings…": "線の設定…",
     "Line Settings": "線の設定",
+    "Transform": "変換",
+    "Each value is drawn as (value \u2212 shift) \u00f7 scale. Empty leaves it unchanged. Arithmetic is allowed, e.g. 0.5*1.2*10^2.":
+        "各値は (値 \u2212 シフト) \u00f7 スケール として描かれます。空欄なら変えません。"
+        "0.5*1.2*10^2 のような計算式も使えます。",
+    "Values:": "値:",
+    "shift": "シフト",
+    "scale": "スケール",
+    "Use this transform for every plotted line": "この変換をすべての線に使う",
+    "Not a number: use digits, + \u2212 * / ^, brackets and pi. A scale cannot be 0.":
+        "数値ではありません。数字、+ \u2212 * / ^、括弧、pi が使えます。スケールに 0 は使えません。",
     "Legend label:": "凡例の文字:",
     "Leave empty for the automatic legend text": "空欄にすると凡例の文字は自動になります",
     "X column:": "X の列:",
@@ -2404,4 +2414,32 @@ TRANSLATIONS: dict[str, str] = {
     "The cases name each other by relative paths in their scripts. A copy of one case alone no longer finds the others.": "これらのケースは、スクリプト内の相対パスで互いを参照しています。ひとつだけを複製すると、ほかのケースを見つけられなくなります。",
     "Failed to duplicate the case group:\n{e}": "ケースグループの複製に失敗しました:\n{e}",
     "{count} cases duplicated to:\n{dest}\n\nOpen the copy of '{name}' now?": "{count} 個のケースを複製しました:\n{dest}\n\n'{name}' のコピーを今すぐ開きますか？",
+    'the top level of the file': 'ファイルの最上位',
+    'the {name} dictionary': '{name} 辞書',
+    '{release} has no extrude model called {model}: the same model is called {instead} there. Change extrudeModel to {instead}.': '{release} には {model} という押し出しモデルはありません。同じモデルがそこでは {instead} という名前です。extrudeModel を {instead} に変えてください。',
+    '{release} has no extrude model called {model}, so extrudeMesh will stop as it starts. Its models are: {models}.': '{release} には {model} という押し出しモデルがないため、extrudeMesh は起動直後に停止します。使えるモデル: {models}',
+    "extrudeModel is written as a dictionary (type {model}), the layout of OpenFOAM-13 and later, but {release} reads it as a word, so extrudeMesh will stop as it starts. Write extrudeModel {model}; and put the model's settings in a {coeffs} dictionary.": 'extrudeModel が辞書（type {model}）として書かれています。これは OpenFOAM-13 以降の書き方で、{release} は単語として読むため、extrudeMesh は起動直後に停止します。extrudeModel {model}; と書き、モデルの設定は {coeffs} 辞書に入れてください。',
+    "{release}'s {model} model reads the axis point as axisPt. This file calls it point, OpenCFD's name, which {release} does not read. Rename point to axisPt.": '{release} の {model} モデルは軸上の点を axisPt として読みます。このファイルでは OpenCFD 版の名前 point になっており、{release} はこれを読みません。point を axisPt に改名してください。',
+    'The {model} model needs {key}, and the file does not have it, so extrudeMesh will stop asking for it. {release} reads it from {place}.': '{model} モデルには {key} が必要ですが、ファイルにないため、extrudeMesh はそれを求めて停止します。{release} は {place} からこれを読みます。',
+    "{release} reads the {model} model's {key} from {place}, but this file has it in {found}, where it is not read, so extrudeMesh will stop asking for it. Move it to {place}.": '{release} は {model} モデルの {key} を {place} から読みますが、このファイルでは読まれない {found} にあるため、extrudeMesh はそれを求めて停止します。{place} に移してください。',
+    "{release} reads the {model} model's settings from a {want} dictionary, and this file has them in {have} — another release's name for it — so extrudeMesh will stop asking for them. Rename {have} to {want}.": '{release} は {model} モデルの設定を {want} 辞書から読みますが、このファイルでは別のリリースでの名前 {have} に書かれているため、extrudeMesh はそれを求めて停止します。{have} を {want} に改名してください。',
+    '(model settings could not be read)': '（モデルの設定を読み取れません）',
+    '(source mesh or surface not found)': '（元のメッシュまたは表面が見つかりません）',
+    '(source meshed by snappyHexMesh: not drawn)': '（元メッシュは snappyHexMesh で作られるため描画しません）',
+    '(source patch not in blockMeshDict)': '（元のパッチが blockMeshDict にありません）',
+    '(the mesh is moved before extrudeMesh: not drawn)': '（extrudeMesh の前にメッシュが移動されるため描画しません）',
+    '(this model is not drawn)': '（このモデルは描画しません）',
+    'Show extrudeMesh previews': 'extrudeMesh のプレビューを表示',
+    'Show what extrudeMeshDict will build: the source patch swept the\nway the model moves it, with the axis and arc of a wedge or sector\nand the direction of a linear extrusion. The source patch is read\nfrom the blockMeshDict of this case or of the case sourceCase names,\nas written: curved edges are drawn straight.': 'extrudeMeshDict が作るものを表示します。元のパッチをモデルどおりに\n押し出した形に、wedge・sector の軸と円弧、直線押し出しの方向を\n添えます。元のパッチは、このケースまたは sourceCase が指すケースの\nblockMeshDict から、書かれたとおりに読みます（曲線エッジは直線で\n描きます）。',
+    'extrude': 'extrude',
+    'extrudeMesh colour': 'extrudeMesh の色',
+    'swept outline, source faces filled': '押し出し形状の輪郭（元の面は塗りつぶし）',
+    '(this OpenFOAM does not read it as written: see Tools > Check Case)': '（この OpenFOAM は書かれたとおりには読みません。Tools > Check Case を参照）',
+    "Foundation {version} and later read this file only when "
+    "constant/{new} is missing: a legacy fallback that still works.":
+        "Foundation {version} 以降は constant/{new} がないときだけこのファイルを読みます。今も動く旧来のフォールバックです。",
+    "Foundation {version} renamed this file {new}, but still reads it "
+    "when {new} is missing: a legacy fallback that still works. "
+    "OpenCFD reads only this name.":
+        "Foundation {version} はこのファイルの名前を {new} に変えましたが、{new} がないときは今もこれを読みます。今も動く旧来のフォールバックです。OpenCFD はこの名前しか読みません。",
 }

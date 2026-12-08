@@ -630,6 +630,7 @@ MODEL_OPS_METHODS = [
     "_prime_viewer",
     "_viewer_kind_for",
     "_update_block_mesh_viewer",
+    "_update_extrude_preview",
     "_expand_includes_for_viewer",
     "_refresh_include_dependents",
     "_on_tree_data_changed",

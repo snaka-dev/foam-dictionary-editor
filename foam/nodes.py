@@ -17,6 +17,11 @@ NodeType = Literal[
     # The name carries the whole meaning, so there is nothing to edit in the
     # Value column and `_is_value_editable`'s allowlist deliberately omits it.
     "valueless",
+    # A value holding a `#{ … #}` block -- the C++ of `code #{ … #};` or an
+    # `#eval #{ … #}` expression -- kept exactly as written, line breaks and
+    # all. Edited as text in the Editor, so it is not in the Value column's
+    # allowlist either.
+    "code",
     # Structural types
     "dictionary", "field_value_block", "field_value", "region_block", "region_entry",
     "boundary_block", "boundary_entry", "action_list", "action_entry",
@@ -37,7 +42,7 @@ STRING_TYPES = frozenset({"compound", "macro", "string", "word"})
 BOOL_WORDS = frozenset({"true", "false", "on", "off", "yes", "no"})
 
 
-@dataclass
+@dataclass(eq=False)
 class FoamNode:
     name: str
     node_type: NodeType
@@ -68,7 +73,12 @@ class FoamNode:
     source_line: int = 0
     source_end_line: int = 0
 
-    # Use object identity for hashing so FoamNode can be a dict key.
+    # Identity, not content: ``eq=False`` above keeps ``==`` from comparing
+    # field by field, and this keeps a node usable as a dict key. A generated
+    # ``__eq__`` walked ``parent`` too, so two look-alike siblings -- topoSet
+    # actions naming the same set -- compared each other's parents forever,
+    # and ``siblings.index(node)`` in the tree model crashed FoDE on opening
+    # such a file. "Is this the same node?" is the only question asked of it.
     __hash__ = object.__hash__
 
     # ── parsed, or made in the tree? Two questions, not one ──────────────────

@@ -351,6 +351,11 @@ class FoamTreeModel(QAbstractItemModel):
         if t == "nonuniform_list":
             return summarize_nonuniform_list(node.value)
 
+        if t == "code":
+            # One row high: the code's own line breaks would stretch the row.
+            # The writer still gets the text unchanged from format_leaf_value.
+            return " ".join(str(node.value).split())
+
         return format_leaf_value(t, node.value)
 
     def _tooltip(self, node: FoamNode, row: int = 0) -> str:

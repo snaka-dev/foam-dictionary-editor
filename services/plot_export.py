@@ -40,6 +40,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from services.plot_data import Source, Table, default_x_column
+from services.plot_spec import apply_transform, transformed_name
 
 NOTE_MARKER = "# Exported by FoDE's Plot Results"
 
@@ -179,16 +180,37 @@ class PlottedLine:
     files: Sequence[str]
     # Plotted along x; empty means the table's default (plot_data.default_x_column).
     x_column: str = ""
+    # The line's transform as typed (plot_spec.Series): values are exported
+    # as plotted, (value - shift) / scale.
+    x_shift: str = ""
+    x_scale: str = ""
+    shift: str = ""
+    scale: str = ""
 
     @property
     def x_name(self) -> str:
         return self.x_column or default_x_column(self.table)
 
+    @property
+    def x_heading(self) -> str:
+        return transformed_name(self.x_name, self.x_shift, self.x_scale)
+
+    @property
+    def heading(self) -> str:
+        return transformed_name(self.column, self.shift, self.scale)
+
+    def x_values(self) -> list[float]:
+        return apply_transform(list(self.table.column(self.x_name)), self.x_shift, self.x_scale)
+
+    def values(self) -> list[float]:
+        return apply_transform(list(self.table.column(self.column)), self.shift, self.scale)
+
     def same_data_set(self, other: PlottedLine) -> bool:
-        """Same table and the same x column: the lines share their x values."""
+        """Same table and the same x column, transformed alike: the lines
+        share their x values."""
         return (os.path.normpath(self.source.case_dir), self.source.key, self.time,
-                self.x_name) == (os.path.normpath(other.source.case_dir),
-                                 other.source.key, other.time, other.x_name)
+                self.x_heading) == (os.path.normpath(other.source.case_dir),
+                                    other.source.key, other.time, other.x_heading)
 
 
 def plotted_table(lines: Sequence[PlottedLine]) -> tuple[Table, bool]:
@@ -205,18 +227,18 @@ def plotted_table(lines: Sequence[PlottedLine]) -> tuple[Table, bool]:
         return Table(names=[], columns=[]), True
     first = lines[0]
     if all(line.same_data_set(first) for line in lines[1:]):
-        names = [first.x_name]
-        columns = [list(first.table.column(first.x_name))]
+        names = [first.x_heading]
+        columns = [first.x_values()]
         for line in lines:
-            if line.column not in names:
-                names.append(line.column)
-                columns.append(list(line.table.column(line.column)))
+            if line.heading not in names:
+                names.append(line.heading)
+                columns.append(line.values())
         return Table(names=names, columns=columns), True
     height = max(len(line.table) for line in lines)
     names, columns = [], []
     for line in lines:
-        for name in (line.x_name, line.column):
-            values = list(line.table.column(name))
+        for name, values in ((line.x_heading, line.x_values()),
+                             (line.heading, line.values())):
             names.append(f"{line.label}: {name}")
             columns.append(values + [math.nan] * (height - len(values)))
     return Table(names=names, columns=columns), False
@@ -249,9 +271,12 @@ def plotted_note(
             f"Line {n}:    {line.label}",
             f"  Case:      {src.case_dir}",
             f"  Data set:  {src.title}",
-            f"  Column:    {line.column}",
-            f"  Along x:   {line.x_name}",
+            f"  Column:    {line.heading}",
+            f"  Along x:   {line.x_heading}",
         ]
+        if line.heading != line.column or line.x_heading != line.x_name:
+            lines_out.append("  Transform: exported as plotted, (value - shift) / scale, "
+                             "as the column headings show; the files hold the originals")
         if src.kind == "profile":
             lines_out.append(f"  Time:      {line.time if line.time in src.times else src.times[-1]}")
         lines_out.append("  Read from:" + (" (joined in this order)" if len(line.files) > 1 else ""))

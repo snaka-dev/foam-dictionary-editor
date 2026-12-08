@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2025-2026 Shinji NAKAGAWA
-"""Plot Results' Line Settings…: one line's legend text, x column and style.
+"""Plot Results' Line Settings…: one line's legend text, x column, style and
+transform -- ``(value - shift) / scale``, to normalise or shift a line.
 
 Modal and small: it edits one :class:`services.plot_spec.Series` and holds
 no plotting logic. Every field has a default state -- an empty label is the
@@ -10,15 +11,18 @@ following the defaults rather than freezing them.
 """
 from __future__ import annotations
 
-from PySide6.QtGui import QColor, QIcon, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPixmap, QShowEvent
 from PySide6.QtWidgets import (
+    QCheckBox,
     QColorDialog,
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
+    QGroupBox,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QPushButton,
     QVBoxLayout,
@@ -26,7 +30,9 @@ from PySide6.QtWidgets import (
 )
 
 from i18n import tr
-from services.plot_spec import LINESTYLES, MARKERS, Series
+from services.plot_spec import LINESTYLES, MARKERS, Series, valid_scale, valid_shift
+from ui.label_fit import fit_dialog, fit_dialog_once
+from ui.theme import colors
 
 
 def _linestyle_names() -> dict[str, str]:
@@ -141,14 +147,92 @@ class LineSettingsDialog(QDialog):
         self.width_spin.setValue(series.linewidth or 0.0)
         form.addRow(tr("Line width:"), self.width_spin)
 
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
         layout.addLayout(form)
-        layout.addWidget(buttons)
+        layout.addWidget(self._build_transform(series))
+
+        self.buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        layout.addWidget(self.buttons)
+        self._check_transform()
+
+    def _build_transform(self, series: Series) -> QGroupBox:
+        box = QGroupBox(tr("Transform"))
+        grid = QFormLayout(box)
+        hint = QLabel(tr("Each value is drawn as (value \u2212 shift) \u00f7 scale. "
+                         "Empty leaves it unchanged. Arithmetic is allowed, "
+                         "e.g. 0.5*1.2*10^2."))
+        hint.setWordWrap(True)
+        grid.addRow(hint)
+        self.transform_hint = hint
+
+        def edit(text: str) -> QLineEdit:
+            e = QLineEdit(text)
+            e.textChanged.connect(self._check_transform)
+            return e
+
+        self.shift_edit = edit(series.shift)
+        self.shift_edit.setPlaceholderText("0")
+        self.scale_edit = edit(series.scale)
+        self.scale_edit.setPlaceholderText("1")
+        self.x_shift_edit = edit(series.x_shift)
+        self.x_shift_edit.setPlaceholderText("0")
+        self.x_scale_edit = edit(series.x_scale)
+        self.x_scale_edit.setPlaceholderText("1")
+        for label, shift, scale in (
+            (tr("Values:"), self.shift_edit, self.scale_edit),
+            (tr("X column:"), self.x_shift_edit, self.x_scale_edit),
+        ):
+            row = QHBoxLayout()
+            row.addWidget(QLabel(tr("shift")))
+            row.addWidget(shift, 1)
+            row.addWidget(QLabel(tr("scale")))
+            row.addWidget(scale, 1)
+            grid.addRow(label, row)
+
+        self.transform_all_check = QCheckBox(tr("Use this transform for every plotted line"))
+        grid.addRow(self.transform_all_check)
+        self.transform_error = QLabel()
+        self.transform_error.setWordWrap(True)
+        self.transform_error.setStyleSheet(f"color: {colors().warning_text};")
+        self.transform_error.hide()
+        grid.addRow(self.transform_error)
+        return box
+
+    def _check_transform(self) -> None:
+        bad = [e for e in (self.shift_edit, self.x_shift_edit) if not valid_shift(e.text())]
+        bad += [e for e in (self.scale_edit, self.x_scale_edit) if not valid_scale(e.text())]
+        for e in (self.shift_edit, self.scale_edit, self.x_shift_edit, self.x_scale_edit):
+            e.setStyleSheet(f"color: {colors().warning_text};" if e in bad else "")
+        self.transform_error.setText(
+            tr("Not a number: use digits, + \u2212 * / ^, brackets and pi. "
+               "A scale cannot be 0.") if bad else ""
+        )
+        if self.transform_error.isHidden() == bool(bad):
+            self.transform_error.setVisible(bool(bad))
+            if self.isVisible():
+                self._refit()
+        ok = self.buttons.button(QDialogButtonBox.StandardButton.Ok)
+        if ok is not None:
+            ok.setEnabled(not bad)
+
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
+        fit_dialog_once(self)
+
+    def _refit(self) -> None:
+        # A wrapped label measures its height at a width Qt guesses, so the
+        # message appearing in a shown dialog squeezed both texts in the box
+        # and clipped them. Lay out first, so the label has its real width.
+        layout = self.layout()
+        if layout is not None:
+            layout.activate()
+        for label in (self.transform_hint, self.transform_error):
+            label.setMinimumHeight(0)
+        fit_dialog(self)
 
     def _set_color(self, color: str) -> None:
         # A swatch icon rather than a stylesheet background: a style paints
@@ -182,3 +266,16 @@ class LineSettingsDialog(QDialog):
         if series.linestyle == "none" and not series.marker:
             series.marker = "o"
         series.linewidth = self.width_spin.value() or None
+        self.apply_transform_to(series)
+
+    @property
+    def transform_all(self) -> bool:
+        """Whether the transform is meant for every plotted line."""
+        return self.transform_all_check.isChecked()
+
+    def apply_transform_to(self, series: Series) -> None:
+        """Write only the dialog's transform into *series*."""
+        series.shift = self.shift_edit.text().strip()
+        series.scale = self.scale_edit.text().strip()
+        series.x_shift = self.x_shift_edit.text().strip()
+        series.x_scale = self.x_scale_edit.text().strip()

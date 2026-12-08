@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 from foam.utils import is_log_filename
 from i18n import tr
 from model.file_list_model import INCLUDED_GROUP, ROOT_GROUP, FileListModel
+from schemas import legacy_fallback
 from services.background_run import BackgroundRun, active_run, stop_requested_at
 from services.case_loader import (
     FIELD_DIRS,
@@ -129,6 +130,7 @@ _VIEWER_KIND_LABELS = (
     (viewer_dicts.SNAPPY_HEX_MESH, lambda: "snappyHexMeshDict"),
     (viewer_dicts.SET_FIELDS, lambda: "setFieldsDict"),
     (viewer_dicts.SAMPLING, lambda: tr("Sampling (probes / sets / surfaces)")),
+    (viewer_dicts.EXTRUDE_MESH, lambda: "extrudeMeshDict"),
 )
 
 
@@ -799,6 +801,13 @@ def _make_item(
             "(-dict …) or a script copies it over {base}; editing it does not "
             "change {base}."
         ).format(base=variant_of)
+    fallback = legacy_fallback(path)
+    if fallback:
+        tooltip += "\n" + tr(
+            "Foundation {version} renamed this file {new}, but still reads it "
+            "when {new} is missing: a legacy fallback that still works. "
+            "OpenCFD reads only this name."
+        ).format(version=fallback[1], new=fallback[0])
     item.setToolTip(tooltip)
 
     if is_read_only:

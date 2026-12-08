@@ -95,8 +95,7 @@ SCHEMAS: dict[str, KeySchema] = {
             "When enabled, snapping avoids moving points through nearby surfaces, "
             "reducing the risk of inverted cells in thin-feature regions."
         ),
-        supported_in=(OPENCFD_SERIES,),
-        note="Available in OpenCFD releases. Not present in Foundation v13.",
+        supported_in=BOTH, default="true",
         choices=SWITCH_CHOICES,
     ),
 

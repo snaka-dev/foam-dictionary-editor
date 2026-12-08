@@ -8,7 +8,7 @@ FoDE の Detail ペインは、カーソル位置のキーが何を意味し、�
 
 ## 現在のカバレッジ
 
-一覧にある名前のうち、モジュールがあるのは 9 つです。ここで手書きしている `controlDict`、`fvSchemes`、`fvSolution`、`blockMeshDict`、`snappyHexMeshDict` と、foamlore のジェネレータ製の `turbulenceProperties` + `momentumTransport`（乱流モデル）および `transportProperties` + `physicalProperties`（粘性モデル。これらのファイルの非圧縮側にあたり、圧縮性ケースの `thermoType` は対象外）です。各ペアは、両フォークでの綴りが異なる同じ辞書です。FoDE のファイル一覧は 105 個の名前を提示するので、ユーザが開けるもののほとんどには背後にスキーマがありません。
+一覧にある名前のうち、モジュールがあるのは 22 個です。ここで手書きしている `controlDict`、`fvSchemes`、`fvSolution`、`blockMeshDict`、`snappyHexMeshDict`、`decomposeParDict`、`g`、`topoSetDict`、`setFieldsDict`、`createPatchDict`、`createBafflesDict`、`fvConstraints`、`surfaceFeatureExtractDict` + `surfaceFeaturesDict`（1 つのユーティリティの辞書の、フォークごとの綴り）、`refineMeshDict`、`regionProperties`、`extrudeMeshDict`、snappyHexMeshDict の `meshQualityControls` の表をトップレベルに付け替えた `meshQualityDict`（`schemas/mesh_quality_dict.py`）と、foamlore のジェネレータ製の `turbulenceProperties` + `momentumTransport`（乱流モデル）および `transportProperties` + `physicalProperties`（粘性モデル。これらのファイルの非圧縮側にあたり、圧縮性ケースの `thermoType` は対象外）です。各ペアは、両フォークでの綴りが異なる同じ辞書です。FoDE のファイル一覧は 105 個の名前を提示するので、ユーザが開けるもののほとんどには背後にスキーマがありません。
 
 ## 順位付けの方法
 
@@ -25,23 +25,11 @@ FoDE の Detail ペインは、カーソル位置のキーが何を意味し、�
 
 | 辞書 | OF12 | v2606 | キー数 | 備考 |
 |---|---:|---:|---:|---|
-| `system/decomposeParDict` | 106 | 362 | 25 | コア 4 つを除けば最も多い辞書。`method` は閉じた選択肢リスト（`scotch`、`hierarchical`、`simple`、`kahip`、`metis`、`none`）で、メソッドごとの係数ブロックも小さい |
-| `system/setFieldsDict` | 64 | 134 | 30 | リージョンのソース種別は 3D ビューア用に `foam/set_fields_extractor.py` で列挙済み |
-| `system/topoSetDict` | 34 | 137 | 53 | 同じく `foam/topo_set_extractor.py`。`source` の値一覧と各ソースのジオメトリキーはすでにコードとして書かれている |
-| `constant/g` | 137 | 232 | 9 | 半日仕事で、ほぼ全ケースに存在する |
-| `system/fvConstraints` | 52 | 0 | 25 | Foundation 専用。Tier 2 の `fvModels` と対だが、拘束側は短い閉じたリスト |
-| `system/meshQualityDict` | 16 | 41 | 20 | **ほぼ無料**: `schemas/snappy_hex_mesh_dict/_mesh_quality.py` が `meshQualityControls` ブロック向けにまさにこれらのキーを記述済み。単独ファイルにも応答するよう `TARGET_FILES` タプルを足すだけ |
-| `system/createPatchDict` | 6 | 48 | 14 | |
-| `system/surfaceFeatureExtractDict` / `surfaceFeaturesDict` | 13 | 49 | 17 / 13 | 1 モジュールに `TARGET_FILES` で 2 つの名前 — OPENFOAM_VERSIONS_ja.md のフォーク対応表を参照 |
-| `system/createBafflesDict` | 18 | 13 | 16 | |
-| `system/extrudeMeshDict` | 14 | 17 | 36 | 出現頻度のわりにキーが多い。安いものを片付けてから |
-| `system/refineMeshDict` | 3 | 10 | 20 | 埋め草 |
-| `constant/regionProperties` | 0 | 19 | 8 | OpenCFD では現行。Foundation は v10 以降で同梱をやめた |
 | `system/meshDict` | 0 | 22 | 8 | cfMesh、OpenCFD のみ |
 | `system/faSchemes` / `faSolution` / `faMeshDefinition` | 0 | 17 | 14 / 36 / 9 | finite area、OpenCFD のみ。`faSchemes`/`faSolution` は `fv` 版と近いので既存モジュールが出発点になる（ただし丸写しのテンプレートではない） |
 | サンプリング系（`sample`、`probes`、`surfaces`、`singleGraph`、`sampling`、`cuttingPlane`） | 少 | 少 | — | 件数は少ないが、FoDE が 3D ビューアでジオメトリを描画するため、ユーザは Detail ペインを開いた状態でこれらを見ている |
 
-推奨順序: `meshQualityDict`（タプル 1 つ）→ `decomposeParDict` と `g`（高頻度・小規模）→ `topoSetDict` と `setFieldsDict`（エクストラクタが下調べ済み）→ 残りは余力に応じて。
+推奨順序: 次はサンプリング系（FoDE がすでに描画しているため）、続いて `meshDict` と finite area のファイル。
 
 ## Tier 2 — foamlore で生成するもの
 

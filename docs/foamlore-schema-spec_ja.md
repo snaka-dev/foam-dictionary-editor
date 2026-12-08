@@ -24,6 +24,7 @@ foamlore 側が、同リポジトリの `fode-schemas/SPEC_RESPONSE_ja.md`
 | 11. `BOTH` タグは、狭いタグのようには検証されてこなかった | **2026-09-08 実測・取り込み完了** — 7 辞書・19 リリース・公表可能な範囲 340 件。5 辞書が完全に一致し、誤ったタグ 9 件を撤回。うち 2 件は実行の拒否または中断を引き起こすものだった。乱流 2 ファイルのファイル別タグは更新候補へ繰り延べ(下記) |
 | 12. 層流応力モデルが未実測、`phaseSystemModels` が未取得 | **対応済み**(2026-09-03 提起、2026-09-04 に foamlore が完了。提案されていた追加対応は 2026-09-05 に実施) — 依頼 2 件とも回答済みで、7 つの層流説明文は `_laminar_models.MODEL_DOCS` 由来になりました — 下記 |
 | 13. 入れ子の generalizedNewtonian/generalisedNewtonian 粘性モデル | **foamlore 側では実測済み**(先方の SPEC_RESPONSE.md 項目 12、2026-08-15) — 配線方式は FoDE が 2026-09-04 に決定、残るは再生成のみ — 下記 |
+| 14. 新しい 13 のスキーマモジュールに読み手パスのマップがない | **対応済み**(2026-12-05 に foamlore が提起、2026-12-06 完了。FoDE `main` `77f2aa8`、foamlore `cdac6f7`) — マップ v3、続いて v3.1。13 辞書すべてを走査し、マップ外のヒットを 1 件残らず分類。見つかった誤ったタグや抜けていた読み手をこちらで修正し、`minFlatness` 以外の全キーが公表可能に — 下記 |
 
 項目 2 を仕様どおりに実施しなかった理由は、先方ではなく**こちら側**にある。
 `schemas/registry.py::_build_file_key_schemas` は `TARGET_FILES` の各要素に
@@ -1007,3 +1008,40 @@ foamlore は文字どおりの依頼のままでは実行しませんでした�
 ではなく、姉妹にあたる生成済みの `turbulence_properties_viscosity.py` /
 `momentum_transport_viscosity.py` からです。理由の全文は、その `KeySchema` の上の
 コードコメントと `DEVELOPER.md` の対応する段落を参照してください。
+
+## 14. 新しい 13 のスキーマモジュールに読み手パスのマップがない(2026-12-05 提起、2026-12-06 完了)
+
+foamlore からの提起。項目 11 で生成した `supported_in` は 7 辞書が対象でした。FoDE はその後 13 のスキーマモジュール(decomposeParDict、g、topoSetDict、setFieldsDict、createPatchDict、createBafflesDict、fvConstraints、meshQualityDict、surfaceFeatureExtractDict、surfaceFeaturesDict、refineMeshDict、regionProperties、extrudeMeshDict)を加えており、読み手を絞った走査は、それぞれがどこで読まれるかが分からなければ実測できませんでした。
+
+### FoDE が渡したもの
+
+`tools/gen_reader_paths.py` が生成し `tests/tools/test_reader_paths.py` が固定する `tools/fode-reader-paths.json`:
+
+- **v3**(`a905e10`、`241834d` でマージ): 名前のあるキーすべてとその `claimed` タグ(そのまま)、辞書ごとの `read_by`(どのフォークのどのリリースがそもそもファイルを読むか。証拠となるパス付き)、`first`/`last` で区切った読み手。
+- **v3.1**(`77f2aa8` でマージ): 同じ語を別の辞書のために読むライブラリには `{"path", "shared": true}`、辞書ごとの `runtime_assembled` リスト。レビューで定まった規則: *このファイルの辞書を渡される*ライブラリは通常の読み手で、実際に読むクラスに絞る(`patchInfo` には polyPatch、fvConstraint の値には `Function1/Table`)。`shared` は同じ語で別のファイルを読むもの(argList、座標クラス)に限る。`LITERAL_COEFFS` は、読み手がリテラルで書いている `…Coeffs` 名(`globalCoeffs`、`extractFromFileCoeffs` など)を実行時組み立ての族から外します。
+
+### 各辞書をどう閉じたか
+
+foamlore が辞書ごとに 19 リリースを走査し、拒否したキーをマップ外ヒットの完全な一覧とともに送りました。FoDE は抜き取りではなく全ヒットを分類しました。(リリース、ファイル)の組ごとに機械的な検査を 2 つ ── ファイル名の語幹を辞書自身の読み手で単語として検索、ファイル(`.H` なら隣の `.C` も)で実行時登録を検索 ── 行い、引っかかったものはすべて読みました。foamlore は判定の前に引用行をすべて確認しました。最初の topoSetDict の回では各リリースの先頭のヒットしか退けておらず、foamlore がそれを見つけ、以後の回はすべてを分類しています。
+
+### こちら側で見つかったもの
+
+誤ったタグや抜けていた読み手。それぞれリリースノート付きで修正:
+
+- Foundation 13 で終わるとタグ付けされていた topoSetDict のソース(Foundation 14 は topoSet を `deprecated/` に移しただけで、まだビルドされる)。
+- Foundation 8-14 の turbulenceProperties: タグを広げず、今も動く旧来のフォールバックとして注記に(ユーザーの決定)。
+- `detectNearSurfacesSnap` は Foundation 7-14 も読む。`minEdgeLength` は OpenCFD v2212-v2606 で切れ目なし。
+- setFieldsDict の Foundation 13-14 ゾーン生成器: セレクタ、boundBox、polyBoundaryMesh 経由の `patch`/`patches`、`zones.name`、shapeToCell の古い綴り `type`。
+- OpenCFD がなお読む古い綴りを注記に: `singleProcessorFaceSets`、topoSet の `surface`、`name`。
+- refineMeshDict: Foundation 14 は `globalCoeffs`/`patchLocalCoeffs` に `optionalTypeDict` のフォールバックでしか届かない。Foundation の refineMesh は座標クラスを使わない。
+- `AMIMethod` は OpenCFD の綴りで、Foundation の cyclicAMI は `method` を読む(Foundation 7-14 として記述。11 からは mapped パッチの方式)。
+- Foundation 7-9 のパッチ型 `regionCoupled` と、そこでの `neighbourRegion`。
+- `scotchCoeffs` は Foundation 13 より前は ptscotch も読む。
+
+### 実測のために foamlore が加えたもの
+
+`ACKNOWLEDGED_VALUE_HIT`(本当の読み込みの隣にある、値としてのリテラル)、`ACKNOWLEDGED_TYPEDICT_FALLBACK`、`ASSEMBLED_COEFFS`(実行時に組み立てられる `<TypeName>Coeffs`。decomposeParDict にはリテラル・中央・クラス別の経路)、そして createBafflesDict の `master`/`slave` のための `user_named_in`。この 2 つは Foundation 10 より前と OpenCFD では自由な項目名です。FoDE は意図して両フォークを主張したままにしています ── チュートリアルがその綴りで書いており、タグを狭めると OpenCFD のケースすべてに警告が出るため ── が、公表される範囲は実測どおり Foundation v10-v14 です。
+
+### 結果
+
+20 辞書すべてが公表されます。保留は meshQualityDict の `minFlatness`(`known_unseen`)だけです。主張と範囲の間に残る差は、FoDE が注記として持つ旧名のフォールバック(`transform`、`separationVector`、`sampleMode`、`surface`)で、設計どおり READ と実測されます。foamlore 側のまとめは、先方の SPEC_RESPONSE.md の対応する項目です。

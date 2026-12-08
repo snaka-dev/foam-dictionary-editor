@@ -2,6 +2,8 @@
 # Copyright (C) 2025-2026 Shinji NAKAGAWA
 from __future__ import annotations
 
+import os
+
 from schemas._base import ChoiceItem, KeySchema, has_unmeasured_successor
 from schemas.config_store import delete_schema_config
 from schemas.registry import SchemaRegistry, _supported_in_text
@@ -14,6 +16,7 @@ __all__ = [
     "get_schema_modules",
     "save_current_config",
     "schema_for_file_key",
+    "legacy_fallback",
     "choices_for_file_key",
     "choice_for_value",
     "choice_description_for_value",
@@ -38,6 +41,24 @@ def apply_schema_modules(modules: list[str]) -> None:
 
 def get_schema_modules() -> list[str]:
     return _registry.get_schema_modules()
+
+
+def legacy_fallback(file_path: str | None) -> tuple[str, int] | None:
+    """(new name, Foundation version) when *file_path* is a renamed dictionary
+    Foundation still reads as a fallback; None otherwise.
+
+    A phase suffix carries over (`turbulenceProperties.air` falls back for
+    `momentumTransport.air`), as `IOobject::groupName` builds both names.
+    """
+    from schemas.turbulence_structure import LEGACY_FALLBACKS
+    if not file_path:
+        return None
+    base = os.path.basename(file_path)
+    stem, dot, suffix = base.partition(".")
+    hit = LEGACY_FALLBACKS.get(stem)
+    if hit is None:
+        return None
+    return hit[0] + dot + suffix, hit[1]
 
 
 def schema_for_file_key(

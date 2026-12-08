@@ -6,24 +6,24 @@ Every movie below is **scripted in full and runs**: `tools/demo_driver.py` drive
 
 | Movie | Scene | Case | Length | Published |
 |---|---|---|---|---|
-| 1 — Edit, see, run | `damBreak-end-to-end` | bundled `tutorials/damBreak` | ~94 s | https://vimeo.com/1218332419?texttrack=en |
-| 2 — It draws your dictionaries | `topoSet-overlay-tour` | bundled `tutorials/topoSetShapes` | ~68 s | https://vimeo.com/1218336381?texttrack=en |
-| 3 — Working across cases | `cavity-boundary-and-compare` | bundled `tutorials/cavity` | ~43 s | https://vimeo.com/1218342697?texttrack=en |
-| 4 — Meshing around a surface | `motorBike-snappy-overlay` | `{cases}/motorBike` — **not** bundled | ~73 s | https://vimeo.com/1218350862?texttrack=en |
-| 5 — Three files, one view | `sampling-three-files-one-view` | bundled `tutorials/samplingShapes` | ~50 s | https://vimeo.com/1218352171?texttrack=en |
-| 6 — Five meshes, one case | `multiRegion-five-meshes-one-case` | bundled `tutorials/snappyMultiRegionHeater` | ~28 s | https://vimeo.com/1218352881?texttrack=en |
-| 7 — The whole workflow | `cavity-full-workflow` | bundled `tutorials/cavity` | ~3 min 41 s | https://vimeo.com/1217899060?texttrack=en |
-| 8 — What the model is | `pitzDaily-turbulence-notes` | bundled `tutorials/pitzDaily` | ~64 s | https://vimeo.com/1218354126?texttrack=en |
-| 9 — Where your cases live | `case-browser-find-and-organise` | bundled `tutorials/cavity` + `damBreak` + `pitzDaily` | ~59 s | https://vimeo.com/1225897573?texttrack=en |
-| 10 — Post-processing without the dictionary | `damBreak-function-objects` | bundled `tutorials/damBreak` | ~56 s | https://vimeo.com/1244300225?texttrack=en |
-| 11 — A run that outlives FoDE | `damBreak-background-run` | bundled `tutorials/damBreak` | ~85 s | https://vimeo.com/1244300224?texttrack=en |
-| 12 — Running in parallel | `damBreak-parallel-run` | bundled `tutorials/damBreak` | ~100 s | https://vimeo.com/1244516337?texttrack=en |
-| 13 — An Allrun from your logs | `damBreak-create-allrun` | bundled `tutorials/damBreak` | ~80 s | https://vimeo.com/1247139406?texttrack=en |
-| 14 — An Allrun with no logs | `damBreak-create-allrun-fresh` | bundled `tutorials/damBreak` | ~60 s | https://vimeo.com/1247139407?texttrack=en |
-| 15 — Serial and parallel Allruns | `cavity-create-allrun-parallel` | bundled `tutorials/cavity/cavity` | ~95 s | https://vimeo.com/1247139405?texttrack=en |
-| 16 — Plotting what a run wrote | `pitzDaily-plot-results` | two `pitzDaily` runs from `tools/stage_plot_cases.sh` — **not** bundled | ~122 s | https://vimeo.com/1249931669?texttrack=en |
-| 17 — Teaching from your own work | `damBreak-lesson-recording` | bundled `tutorials/damBreak` | ~168 s | https://vimeo.com/1251160973?texttrack=en |
-| 18 — Two cases, one set-up | `floatingBody-related-cases` | bundled `tutorials/floatingBody` | ~86 s | https://vimeo.com/1251689632?texttrack=en |
+| 1 — Edit, see, run | `damBreak-end-to-end` | bundled `tutorials/damBreak` | ~117 s | https://vimeo.com/1251998266?texttrack=en |
+| 2 — It draws your dictionaries | `topoSet-overlay-tour` | bundled `tutorials/topoSetShapes` | ~91 s | https://vimeo.com/1251998220?texttrack=en |
+| 3 — Working across cases | `cavity-boundary-and-compare` | bundled `tutorials/cavity` | ~72 s | https://vimeo.com/1251998217?texttrack=en |
+| 4 — Meshing around a surface | `motorBike-snappy-overlay` | `{cases}/motorBike` — **not** bundled | ~101 s | https://vimeo.com/1251998280?texttrack=en |
+| 5 — Three files, one view | `sampling-three-files-one-view` | bundled `tutorials/samplingShapes` | ~79 s | https://vimeo.com/1251998218?texttrack=en |
+| 6 — Five meshes, one case | `multiRegion-five-meshes-one-case` | bundled `tutorials/snappyMultiRegionHeater` | ~80 s | https://vimeo.com/1251998286?texttrack=en |
+| 7 — The whole workflow | `cavity-full-workflow` | bundled `tutorials/cavity` | ~4 min 27 s | https://vimeo.com/1251998242?texttrack=en |
+| 8 — What the model is | `pitzDaily-turbulence-notes` | bundled `tutorials/pitzDaily` | ~87 s | https://vimeo.com/1251998298?texttrack=en |
+| 9 — Where your cases live | `case-browser-find-and-organise` | bundled `tutorials/cavity` + `damBreak` + `pitzDaily` | ~93 s | https://vimeo.com/1251998219?texttrack=en |
+| 10 — Post-processing without the dictionary | `damBreak-function-objects` | bundled `tutorials/damBreak` | ~71 s | https://vimeo.com/1251998267?texttrack=en |
+| 11 — A run that outlives FoDE | `damBreak-background-run` | bundled `tutorials/damBreak` | ~98 s | https://vimeo.com/1251998244?texttrack=en |
+| 12 — Running in parallel | `damBreak-parallel-run` | bundled `tutorials/damBreak` | ~111 s | https://vimeo.com/1251998278?texttrack=en |
+| 13 — An Allrun from your logs | `damBreak-create-allrun` | bundled `tutorials/damBreak` | ~94 s | https://vimeo.com/1251998243?texttrack=en |
+| 14 — An Allrun with no logs | `damBreak-create-allrun-fresh` | bundled `tutorials/damBreak` | ~68 s | https://vimeo.com/1251998265?texttrack=en |
+| 15 — Serial and parallel Allruns | `cavity-create-allrun-parallel` | bundled `tutorials/cavity/cavity` | ~103 s | https://vimeo.com/1251998241?texttrack=en |
+| 16 — Plotting what a run wrote | `pitzDaily-plot-results` | two `pitzDaily` runs from `tools/stage_plot_cases.sh` — **not** bundled | ~133 s | https://vimeo.com/1251998296?texttrack=en |
+| 17 — Teaching from your own work | `damBreak-lesson-recording` | bundled `tutorials/damBreak` | ~174 s | https://vimeo.com/1251998270?texttrack=en |
+| 18 — Two cases, one set-up | `floatingBody-related-cases` | bundled `tutorials/floatingBody` | ~99 s | https://vimeo.com/1251998279?texttrack=en |
 
 ## Choosing what to show
 
@@ -33,7 +33,7 @@ Short movies rather than one long one, because they answer different questions a
 
 Each scene prefers a case from the repository's own `tutorials/` over one from an OpenFOAM installation. A bundled case makes the movie **replayable by anyone who clones the repository**, and it makes the recording reproducible: the driver copies the case to a scratch directory before every take, so a movie that runs `blockMesh` starts from a case with no mesh, every time.
 
-## Movie 1 — Edit, see, run (`damBreak`, ~94 s)
+## Movie 1 — Edit, see, run (`damBreak`, ~116 s)
 
 **Scene:** `damBreak-end-to-end`. **Case:** bundled `tutorials/damBreak`. **What it argues:** the dictionary, the geometry it describes and the tools that consume it are one loop, and FoDE closes it — from an edit to a finished run without leaving the window.
 
@@ -59,7 +59,7 @@ Two beats are the ones worth protecting in any re-cut. **0:18**, because the thr
 
 The `then` dwell on each step is sized to its narration, at roughly the speed the line can be read aloud. A step whose caption is three sentences (the setFields dialog) holds for eight seconds; `Save the file.` holds for two. The parallel note in the Run Solver dialog is left in on purpose: it is what [Movie 12](#movie-12--running-in-parallel-dambreak-100-s) picks up.
 
-## Movie 2 — It draws your dictionaries (`topoSetShapes`, ~68 s)
+## Movie 2 — It draws your dictionaries (`topoSetShapes`, ~91 s)
 
 **Scene:** `topoSet-overlay-tour`. **Case:** bundled `tutorials/topoSetShapes`. **What it argues:** you can see what a dictionary says before running anything — and nothing is run here, so the movie plays on a machine with no OpenFOAM at all.
 
@@ -80,7 +80,7 @@ Layout: the **BlockMesh** tab full width, because here the 3-D view is the argum
 
 The beat to protect is **0:15–0:34**: unchecking shapes, closing the menu to see the result, then bringing them back. It is the only part that shows the overlay is a working instrument rather than a picture. Note that the menu is dismissed *before* the reveal — it is tall enough to cover the shapes it is changing, so leaving it open would hide the very thing the beat is about.
 
-## Movie 3 — Working across cases (`cavity`, ~43 s)
+## Movie 3 — Working across cases (`cavity`, ~72 s)
 
 **Scene:** `cavity-boundary-and-compare`. **Cases:** bundled `tutorials/cavity/cavity`, compared against `tutorials/cavity/cavityGrade`. **What it argues:** FoDE is for working on a case, not just opening a file.
 
@@ -96,7 +96,7 @@ The beat to protect is **0:15–0:34**: unchecking shapes, closing the menu to s
 
 `cavity` is deliberately a small case, and the table beat says so rather than pretending otherwise — two fields and three patches is a table you could have read by hand. The claim being made is about what happens when it is not.
 
-## Movie 4 — Meshing around a surface (`motorBike`, ~73 s)
+## Movie 4 — Meshing around a surface (`motorBike`, ~101 s)
 
 **Scene:** `motorBike-snappy-overlay`. **Case:** `motorBike`, from the recording machine's run directory (`{cases}`) — the one movie that is **not** replayable from a bare checkout, because the case is not bundled. **What it argues:** `snappyHexMeshDict` is mostly references to things you cannot see, and FoDE draws them.
 
@@ -118,7 +118,7 @@ Two things about this scene are worth knowing before re-cutting it.
 
 `motorBike` also has a sampling dictionary, `system/cuttingPlane`, which FoDE draws as a plane through the whole domain. The scene switches the sampling overlay off (`"overlays": {"sampling": false}`) so the plane does not bury the shapes this movie is about; the sampling counterpart is `tutorials/samplingShapes`, which is bundled and was built for it.
 
-## Movie 5 — Three files, one view (`samplingShapes`, ~50 s)
+## Movie 5 — Three files, one view (`samplingShapes`, ~79 s)
 
 **Scene:** `sampling-three-files-one-view`. **Case:** bundled `tutorials/samplingShapes`. **What it argues:** sampling is the one overlay whose definitions are scattered across files by design, and the panel puts them back together without asking you to remember where you wrote each one.
 
@@ -136,7 +136,7 @@ The beat that carries the movie is **0:10** — the menu, with `[controlDict]`, 
 
 The closing beat is deliberately the least visual one in the movie. Ending on the tree and the editor, rather than on the 3-D view it spent forty seconds building up, is the point being made: the picture came from these three files, and here is one of them.
 
-## Movie 6 — Five meshes, one case (`snappyMultiRegionHeater`, ~28 s)
+## Movie 6 — Five meshes, one case (`snappyMultiRegionHeater`, ~80 s)
 
 **Scene:** `multiRegion-five-meshes-one-case`. **Case:** bundled `tutorials/snappyMultiRegionHeater`. **What it argues:** on a multi-region case the file list stops being a list and starts being a map. The shortest movie in the set, and the only one with no 3-D view in it at all.
 
@@ -152,11 +152,11 @@ The closing beat pays off twice by accident, and it is worth keeping the framing
 
 `constant/regionProperties` would have been the natural opening file — it is the entry that literally lists the five regions — and the scene was written around the fact that it did not parse: its list form (`regions ( fluid (…) solid (…) );`) landed as two nameless amber `unknown_raw_entry` rows, because the `regions` key was claimed unconditionally by setFieldsDict's named-dict form. Shooting this movie is what turned that up, and it has since been fixed — the file now parses as a single `regions` row. The scene still opens on the heater's `thermophysicalProperties`, which is what the published take shows and is the better opening for a movie about the *file list* rather than about one file; a future re-cut could open regionProperties instead.
 
-## Movie 7 — The whole workflow (`cavity`, ~3 min 41 s)
+## Movie 7 — The whole workflow (`cavity`, ~4 min 27 s)
 
-**Scene:** `cavity-full-workflow`. **Case:** bundled `tutorials/cavity/cavity`. **What it argues:** everything the other six show in isolation is one continuous piece of work, and it fits in one window. This is [Appendix A of the SoftwareX paper](https://doi.org/10.1016/j.softx.2026.102852) — the lid-driven cavity solved with icoFoam — shot beat for beat, section A.2 through A.7.
+**Scene:** `cavity-full-workflow`. **Case:** bundled `tutorials/cavity/cavity`. **What it argues:** everything the other six show in isolation is one continuous piece of work, and it fits in one window. This is [Appendix A of the SoftwareX paper](https://doi.org/10.1016/j.softx.2026.102852) — the lid-driven cavity solved with icoFoam — shot beat for beat, section A.2 through A.7 — except one: the paper opens **Add files** to bring `blockMeshDict.m4` into the list, and FoDE now lists that file by itself (dimmed, as a variant of `blockMeshDict`), so the movie points at it instead.
 
-It types `blockMesh` and `icoFoam` in the Terminal because the paper's appendix does; the same steps are now on the Tools menu, which [Movie 1](#movie-1--edit-see-run-dambreak-94-s) and [Movie 12](#movie-12--running-in-parallel-dambreak-100-s) show. The movie is kept as the paper describes it rather than updated.
+It types `blockMesh` and `icoFoam` in the Terminal because the paper's appendix does; the same steps are now on the Tools menu, which [Movie 1](#movie-1--edit-see-run-dambreak-116-s) and [Movie 12](#movie-12--running-in-parallel-dambreak-100-s) show. The movie is kept as the paper describes it rather than updated.
 
 Layout: no 3-D view, and the detail panel given real width instead of being collapsed — the schema drop-down is one of the beats. The window opens with **no case loaded at all**, which no other scene does: the first act is the case arriving.
 
@@ -164,31 +164,29 @@ Layout: no 3-D view, and the detail panel given real width instead of being coll
 |---|---|---|---|
 | 0:00 | An empty window | Nothing loaded; the Tools menu correctly disabled | This is the worked example from the FoDE paper: the lid-driven cavity, solved with icoFoam, from nothing to a result — without leaving the editor. |
 | 0:08 | The case library | **Case > Duplicate from Case Library…**, the chooser on the tutorials tree | A case starts as a copy of another one. The case library is where the tutorials live, and duplicating from it leaves the original untouched. |
-| 0:14 | The Duplicate Case dialog | Source, destination, live preview, the two copy modes | The dialog asks where the copy goes, what to call it, and how much to copy — the whole directory, or only the dictionaries FoDE recognises. |
-| 0:19 | Name it | `cavity_copy` → `cavity`, the preview following each keystroke | It proposes the source name with a copy suffix. Drop the suffix: this working case is just cavity. |
-| 0:28 | Open it | The copy opens in FoDE; the confirmation answered **Yes** | And open it. |
-| 0:34 | The dictionaries of a case | The file list grouped `system`, `constant`, `0` | Here is the whole case in one pane: controlDict, blockMeshDict, fvSchemes and fvSolution under system, transportProperties under constant, and the velocity and pressure fields under zero. No walking three directories to find out what a case contains. |
-| 0:41 | The `[+]` marker | Right-click the `system` header → **Add files from 'system'…** → `blockMeshDict.m4` | A directory marked with a plus holds files the list does not show by default. |
-| 0:44 | Ask for the files | **Add files from 'system'…** chosen; the picker lists `blockMeshDict.m4` | Ask for them, and here is the one this case has: blockMeshDict.m4, the m4 source the shipped blockMeshDict was generated from. |
-| 0:50 | It joins the list | **Select All**, **Add Selected**; `blockMeshDict.m4` appears among the files | Now it is in the list with the rest. |
-| 0:55 | controlDict in the tree | Tree row selected, the editor below scrolled to line 29 and marked | controlDict, parsed into a tree. The editor below holds the same file as text, and follows the tree: select an entry and the line it came from is highlighted. |
-| 1:00 | The schema-driven detail panel | `writeControl` selected: Key Help, Key Supported In, Key Note, Choices, Choice Help | Select writeControl and the detail panel on the right explains it — what the key does, which distributions support it, and the values it accepts. |
-| 1:09 | The documented choices | The drop-down open: `timeStep`, `runTime`, `adjustableRunTime`, `cpuTime`, `clockTime` | The choices are a drop-down rather than something to remember: timeStep, runTime, adjustableRunTime, each with its own note. |
-| 1:19 | The tree context menu | On `fvSchemes`' `ddtSchemes`: copy/paste value, add, duplicate, comment out, delete | Entries are edited in the tree itself — copy and paste a value, add or duplicate an entry, comment one out and restore it later, or delete it. |
-| 1:27 | The boundary table | `p` and `U` against `fixedWalls` / `frontAndBack` / `movingWall` | Boundary conditions live in a file per field, so reading them as a set means opening every one. The Boundary tab gathers them into a table instead: every patch, every field, and the type each pair is given. The walls are no-slip, and the front and back are empty — this is a two-dimensional case. |
-| 1:39 | Lines per cell | The spin box to 3; `value  uniform (1 0 0)` appears under `fixedValue` | Raise the lines per cell and the entries come with it, so the values are there too: the moving wall carries a uniform velocity of one metre per second along the top. |
-| 1:45 | A cell, and its file | The `U` / `movingWall` cell selected; `0/U` opens at line 23, status bar *Parsed successfully* | Select a cell and the file it came from opens with that entry highlighted, so a correction is one click from the table that found it. |
-| 1:51 | Transpose | **Transpose**; patches and fields swap axes | Patches down or fields down, whichever way round you think about them. |
-| 1:55 | The terminal | The Terminal tab, already in the case directory | The case is ready to run, and the terminal is already in its directory. |
-| 2:02 | blockMesh | Typed by hand, teed to `log.blockMesh`; `constant/polyMesh: 400 cells` lands in the file list | blockMesh builds the mesh from blockMeshDict. It runs here, in the same window the dictionaries were edited in, and the file list picks up the mesh it wrote. |
-| 2:13 | icoFoam | Residuals scrolling; `Results: 0.1 0.2 0.3 0.4 0.5` appearing in the file list | Then icoFoam advances the solution to half a second. Four hundred cells, so it is over almost as soon as it starts — and the time directories it writes appear in the list as they land. |
-| 2:24 | The run, condensed | **Tools > View Log Summary…** over `log.blockMesh` and `log.icoFoam` | Those runs left logs behind, and FoDE condenses them: what ran, how far it got, the residuals it ended on, and every warning it printed along the way. |
-| 2:38 | ParaView | **Tools > Open Mesh in ParaView…**; `paraFoam -case` on the open case | And the result goes to ParaView, on the case that is open, from the same menu as everything else. It comes up on the case directory, with the mesh and every field already found. |
-| 3:07 | Apply | ParaView: **Apply**; the cavity appears in the render view | Apply, and the cavity is there. |
-| 3:18 | The last time step | The VCR toolbar's Last Frame button; the view jumps to 0.5 s | Skip to the last time written — half a second, where the run ended. |
-| 3:29 | Velocity magnitude | Coloured by `U` magnitude: the lid red along the top, the vortex under it | Colour it by velocity magnitude, and there is the lid-driven cavity: the wall dragging the fluid along the top, the primary vortex turning underneath it. One case, one window, from an empty editor to that. |
+| 0:17 | The Duplicate Case dialog | Source, destination, live preview, the two copy modes | The dialog asks where the copy goes, what to call it, and how much to copy — the whole directory, or only the dictionaries FoDE recognises. |
+| 0:28 | Name it | `cavity_copy` → `cavity`, the preview following each keystroke | It proposes the source name with a copy suffix. Drop the suffix: this working case is just cavity. |
+| 0:37 | Open it | The copy opens in FoDE; the confirmation answered **Yes** | And open it. |
+| 0:43 | The dictionaries of a case | The file list grouped `system`, `constant`, `0` | Here is the whole case in one pane: controlDict, blockMeshDict, fvSchemes and fvSolution under system, transportProperties under constant, and the velocity and pressure fields under zero. No walking three directories to find out what a case contains. |
+| 1:01 | A variant, listed | `blockMeshDict.m4` clicked in the `system` group, its row dimmed; it opens as text | blockMeshDict.m4 is already in the list, dimmed: the m4 source the shipped blockMeshDict was generated from. FoDE lists a dictionary's variants by itself, and OpenFOAM reads this one only when a command names it. |
+| 1:16 | controlDict in the tree | Tree row selected, the editor below scrolled to line 29 and marked | controlDict, parsed into a tree. The editor below holds the same file as text, and follows the tree: select an entry and the line it came from is highlighted. |
+| 1:26 | The schema-driven detail panel | `writeControl` selected: Key Help, Key Supported In, Key Note, Choices, Choice Help | Select writeControl and the detail panel on the right explains it — what the key does, which distributions support it, and the values it accepts. |
+| 1:36 | The documented choices | The drop-down open: `timeStep`, `runTime`, `adjustableRunTime`, `cpuTime`, `clockTime` | The choices are a drop-down rather than something to remember: timeStep, runTime, adjustableRunTime, each with its own note. |
+| 1:47 | The tree context menu | On `fvSchemes`' `ddtSchemes`: copy/paste value, add, duplicate, comment out, delete | Entries are edited in the tree itself — copy and paste a value, add or duplicate an entry, comment one out and restore it later, or delete it. |
+| 1:57 | The boundary table | `p` and `U` against `fixedWalls` / `frontAndBack` / `movingWall` | Boundary conditions live in a file per field, so reading them as a set means opening every one. The Boundary tab gathers them into a table instead: every patch, every field, and the type each pair is given. The walls are no-slip, and the front and back are empty — this is a two-dimensional case. |
+| 2:15 | Lines per cell | The spin box to 3; `value  uniform (1 0 0)` appears under `fixedValue` | Raise the lines per cell and the entries come with it, so the values are there too: the moving wall carries a uniform velocity of one metre per second along the top. |
+| 2:24 | A cell, and its file | The `U` / `movingWall` cell selected; `0/U` opens at line 23, status bar *Parsed successfully* | Select a cell and the file it came from opens with that entry highlighted, so a correction is one click from the table that found it. |
+| 2:33 | Transpose | **Transpose**; patches and fields swap axes | Patches down or fields down, whichever way round you think about them. |
+| 2:37 | The terminal | The Terminal tab, already in the case directory | The case is ready to run, and the terminal is already in its directory. |
+| 2:44 | blockMesh | Typed by hand, teed to `log.blockMesh`; `constant/polyMesh: 400 cells` lands in the file list | blockMesh builds the mesh from blockMeshDict. It runs here, in the same window the dictionaries were edited in, and the file list picks up the mesh it wrote. |
+| 2:55 | icoFoam | Residuals scrolling; `Results: 0.1 0.2 0.3 0.4 0.5` appearing in the file list | Then icoFoam advances the solution to half a second. Four hundred cells, so it is over almost as soon as it starts — and the time directories it writes appear in the list as they land. |
+| 3:06 | The run, condensed | **Tools > View Log Summary…** over `log.blockMesh` and `log.icoFoam` | Those runs left logs behind, and FoDE condenses them: what ran, how far it got, the residuals it ended on, and every warning it printed along the way. |
+| 3:21 | ParaView | **Tools > Open Mesh in ParaView…**; `paraFoam -case` on the open case | And the result goes to ParaView, on the case that is open, from the same menu as everything else. It comes up on the case directory, with the mesh and every field already found. |
+| 3:50 | Apply | ParaView: **Apply**; the cavity appears in the render view | Apply, and the cavity is there. |
+| 4:01 | The last time step | The VCR toolbar's Last Frame button; the view jumps to 0.5 s | Skip to the last time written — half a second, where the run ended. |
+| 4:12 | Velocity magnitude | Coloured by `U` magnitude: the lid red along the top, the vortex under it | Colour it by velocity magnitude, and there is the lid-driven cavity: the wall dragging the fluid along the top, the primary vortex turning underneath it. One case, one window, from an empty editor to that. |
 
-Three beats are the ones to protect in a re-cut. **1:09**, because the schema drop-down is the feature the paper spends the most words on and the hardest to convey in a still. **1:45**, because the boundary table producing the file *and the line* is the aggregation paying for itself. And **2:13**, because the file list growing a time-directory row while the solver is still printing is the whole "one window" claim, unarguable and in passing.
+Three beats are the ones to protect in a re-cut. **1:36**, because the schema drop-down is the feature the paper spends the most words on and the hardest to convey in a still. **2:24**, because the boundary table producing the file *and the line* is the aggregation paying for itself. And **2:55**, because the file list growing a time-directory row while the solver is still printing is the whole "one window" claim, unarguable and in passing.
 
 This is the only scene that drives an application other than FoDE. ParaView resolves nothing semantically — it is not our window — so its four clicks are `point` steps, pixel coordinates read off a rehearsal screenshot. They hold because the take runs on a display of a known size with no window manager, so ParaView opens at the origin at 1280×800 every time; they are the first thing to break if that changes, and re-reading them is a rehearsal and a screenshot.
 
@@ -218,7 +216,7 @@ Two beats to protect in a re-cut, and they are the same claim from opposite side
 
 The take is also, incidentally, the check that browsing costs nothing: `DetailPanel` updates the help from `currentTextChanged` and writes the node only on **Apply Value**, which no step presses. The closing frame is the evidence, not the assurance.
 
-## Movie 9 — Where your cases live (`cavity`, ~59 s)
+## Movie 9 — Where your cases live (`cavity`, ~93 s)
 
 **Scene:** `case-browser-find-and-organise`. **Cases:** bundled `tutorials/cavity/{cavity,cavityGrade,cavityClipped}`, `tutorials/damBreak` and `tutorials/pitzDaily`, all copied into one scratch directory so there is a set of cases to browse. **What it argues:** FoDE is where your cases live, not just the one you have open.
 
@@ -459,14 +457,47 @@ LIBGL_ALWAYS_SOFTWARE=1 DISPLAY=:1 python3 tools/demo_driver.py cavity-full-work
 
 **Beside each is `<scene>.ja.srt`, the Japanese track.** It keeps the English cue timings and takes each line from the matching row of [DEMO_SCRIPTS_ja.md](DEMO_SCRIPTS_ja.md): `tools/make_ja_srt.py` finds every English cue, word for word, in this document's table and uses the Japanese row in the same position. Re-run it after a retake or a narration edit; `tests/tools/test_demo_specs.py` fails while a Japanese track is out of date, and the tool refuses a cue that matches no row rather than guessing.
 
-**The published copies live on Vimeo**, which is what to link from a README, an issue or a release note — GitHub will not play a repository-relative `.mp4` inline in Markdown, so a tracked video would buy nothing a link does not.
+**The published copies live on Vimeo**, narrated, in one showcase per language — [English](https://vimeo.com/showcase/12521790) and [Japanese](https://vimeo.com/showcase/12521793); the table above links the English ones. Those are what to link from a README, an issue or a release note — GitHub will not play a repository-relative `.mp4` inline in Markdown, so a tracked video would buy nothing a link does not.
 
 The take runs on a **nested display of its own** (Xephyr), not the desktop it was started from — the steps are real mouse and keyboard input, so on a desktop in use another window raises itself into the click and the typing goes wherever focus went. Nothing to configure; it is the default. `--stage` is the exception: it opens the window in the scene's start state and stops, on the display you are looking at, for recording by hand.
 
-Each take writes an `.srt` beside the video with the narration timed against the frames it belongs to — a script to read from, not a subtitle track to ship. Nothing is spoken by the tool.
+Each take writes an `.srt` beside the video with the narration timed against the frames it belongs to. The driver itself speaks nothing; the voice is added afterwards, from that same file — see [Narration](#narration).
 
 **A movie must not put the recording user's name on screen.** The same rule as the gallery, and the reason scenes copy their case to `/tmp` rather than opening it in place: the Log Summary dialog prints the case path out of the log file, and this repository lives under a home directory.
 
 That rule needed a second mitigation. A take also opens **file choosers**, and Qt's own chooser offers a **Home** shortcut in its sidebar — so the name went into the frame from there instead. A take now redirects `XDG_CONFIG_HOME` into its own scratch directory and seeds the sidebar with that directory, which fixes every chooser in every scene at once. It also means recording no longer edits your real `~/.config/QtProject.conf`, which it previously left its own `history` in. See [Demo recording](../DEVELOPER.md#demo-recording) for why `$HOME` is deliberately left alone.
 
 **Check the frames where a chooser is open** before publishing a retake, not an evenly spaced sample — those are the windows this rule is about.
+
+### Narration
+
+`tools/narrate.py` gives a movie a spoken sound track from its caption file, so the captions stay the one script. It has a speech engine say each caption, starts each one where the caption appears, and writes `docs/demo/narrated/<scene>.mp4` (English) and `<scene>.ja.mp4` (Japanese), each with a caption file timed to it. That folder is not tracked: everything in it is rebuilt from the movies and the caption files.
+
+```bash
+python3 tools/narrate.py floatingBody-related-cases     # both languages
+python3 tools/narrate.py --all --lang en                # every movie, English
+```
+
+**Pace the take to the voice, not the voice to the take.** The step dwells were sized for reading, and speech is slower: laid over an unpaced take, a caption is still being said when the next scene starts. `narrate.py` then slows that stretch of the picture until the two end together, which is tolerable up to about half as long again and looks like slow motion beyond it. The cure is to let the driver hold every caption for as long as it takes to say:
+
+```bash
+python3 tools/narrate.py damBreak-end-to-end --durations /tmp/need.json
+DISPLAY=:1 python3 tools/demo_driver.py damBreak-end-to-end --record --narration /tmp/need.json
+python3 tools/make_ja_srt.py
+python3 tools/narrate.py damBreak-end-to-end
+```
+
+`--durations` takes the longer of the two languages for each caption, since one take serves both, and `--narration` refuses a file that lacks one of the scene's captions — it was timed against an older script. A take recorded this way needs no stretching, and `narrate.py` says so by printing no "slowest scene" figure.
+
+**The voices, and the credit one of them requires.** A voice is chosen by its terms before its sound: several of the best-sounding freely downloadable voices are licensed for non-commercial use only, or carry no licence for the recordings they were trained on.
+
+| Language | Engine and voice | Terms | Credit |
+|---|---|---|---|
+| English | [Piper](https://github.com/OHF-Voice/piper1-gpl), `en_US-norman-medium`, 15 % slower than its own speed | recordings in the public domain | none required |
+| Japanese | [VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/), 男声1 (style 10001), its own speed | free for commercial and non-commercial use **with credit** ([terms](https://voicevox.hiroshiba.jp/nemo/term/)) | **VOICEVOX Nemo** |
+
+**Every Japanese movie must carry the credit "VOICEVOX Nemo".** `narrate.py` ends the Japanese movie on a three-second card reading 「音声：VOICEVOX Nemo」, so the credit travels with the file wherever it is embedded or reposted; put the same words in the movie's description when uploading it, which is where VOICEVOX asks for them first. The same terms forbid using the audio for machine learning.
+
+Neither engine is part of this repository. `NARRATE_PIPER` names the Piper command and `NARRATE_PIPER_VOICE` the voice file; `VOICEVOX_URL` points at a running VOICEVOX engine (default: the Nemo engine's own port on localhost). Speech is cached by voice, pace and text under `docs/demo/narrated/cache/`, so a re-run after a retake needs an engine only for captions that changed.
+
+**How a word is said is a table, not a guess.** The English rules are in `narrate.py` (`SAY_EN`: `controlDict` is said "control dict", `fvSchemes` "F V schemes", and so on, with whatever is left in camelCase split into its words). The Japanese engine spells out an English word it does not know, so every English word in the Japanese captions has its katakana reading in `tools/narration_readings_ja.tsv` — edit that file to change one. `tests/tools/test_narrate.py` fails when a caption holds a word the table does not list, because nothing else would: the movie would simply say nonsense there. Pitch accent is the engine's own and is not in the table; listen to a new movie before publishing it.

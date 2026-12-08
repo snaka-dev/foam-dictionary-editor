@@ -10,6 +10,9 @@
 # Foundation, OpenCFD Ltd, Upstream CFD GmbH and Keysight
 # Technologies, licensed GPL-3.0-or-later. Per-file credits
 # and the exact lines quoted are in THIRD-PARTY.md.
+# Excerpts are display-rendered (a Doxygen link or one-symbol
+# formula shown as plain text); foamlore get_fact returns the
+# verbatim quote with its file and line.
 # Inputs: BirdCarreau.derived.json, Casson.derived.json, CrossPowerLaw.derived.json,
 #   HerschelBulkley.derived.json, Newtonian.derived.json, powerLaw.derived.json,
 #   strainRateFunction.derived.json

@@ -152,6 +152,12 @@ class TestFormatScalar:
     def test_float_that_is_integer(self):
         assert format_scalar(2.0) == "2"
 
+    def test_large_whole_float_keeps_exponent(self):
+        # minVol -1e30 in meshQualityDict used to show and save as a 31-digit number.
+        assert format_scalar(-1e30) == "-1e+30"
+        assert format_scalar(1e300) == "1e+300"
+        assert format_scalar(1e14) == "100000000000000"
+
     def test_float_non_integer(self):
         result = format_scalar(1.5)
         assert float(result) == pytest.approx(1.5)

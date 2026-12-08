@@ -163,95 +163,6 @@ def _extract_boundary_from_tree(boundary_node: FoamNode) -> dict[str, tuple[str,
     return result
 
 
-def _parse_boundary_block(raw: str) -> dict[str, tuple[str, list[list[int]]]]:
-    """Parse the raw text of a boundary (...); block.
-
-    Returns {patch_name: (patch_type, [[v0,v1,...], ...])}
-    """
-    # Strip outer ( ... );
-    raw = raw.strip()
-    if raw.startswith("("):
-        raw = raw[1:]
-    if raw.endswith(";"):
-        raw = raw[:-1]
-    raw = raw.rstrip()
-    if raw.endswith(")"):
-        raw = raw[:-1]
-
-    result: dict[str, tuple[str, list[list[int]]]] = {}
-    i = 0
-    n = len(raw)
-
-    while i < n:
-        # Skip whitespace
-        while i < n and raw[i] in " \t\n\r":
-            i += 1
-        if i >= n:
-            break
-
-        # Read identifier (patch name)
-        if not (raw[i].isalpha() or raw[i] == "_"):
-            i += 1
-            continue
-        j = i
-        while j < n and (raw[j].isalnum() or raw[j] in "_-."):
-            j += 1
-        patch_name = raw[i:j]
-        i = j
-
-        # Advance to opening {
-        while i < n and raw[i] != "{":
-            i += 1
-        if i >= n:
-            break
-        i += 1  # skip {
-
-        # Find matching }
-        depth = 1
-        block_start = i
-        while i < n and depth > 0:
-            if raw[i] == "{":
-                depth += 1
-            elif raw[i] == "}":
-                depth -= 1
-            i += 1
-        patch_content = raw[block_start : i - 1]
-
-        # Extract patch type
-        type_m = re.search(r"\btype\s+(\w+)", patch_content)
-        patch_type = type_m.group(1) if type_m else ""
-
-        # Find faces ( ... )
-        faces_m = re.search(r"\bfaces\s*\(", patch_content)
-        if not faces_m:
-            continue
-
-        # Walk to matching ) for the faces list
-        fi = faces_m.end() - 1  # index of opening (
-        fj = fi + 1
-        fdepth = 1
-        while fj < len(patch_content) and fdepth > 0:
-            if patch_content[fj] == "(":
-                fdepth += 1
-            elif patch_content[fj] == ")":
-                fdepth -= 1
-            fj += 1
-        faces_raw = patch_content[fi + 1 : fj - 1]
-
-        faces: list[list[int]] = []
-        for fm in re.finditer(r"\(([^)]+)\)", faces_raw):
-            nums = fm.group(1).split()
-            if len(nums) in (2, 4):
-                try:
-                    faces.append([int(x) for x in nums])
-                except ValueError:
-                    pass
-
-        result[patch_name] = (patch_type, faces)
-
-    return result
-
-
 # ── public entry point ────────────────────────────────────────────────────────
 
 def extract_block_mesh_data(root: FoamNode) -> BlockMeshData:
@@ -263,10 +174,7 @@ def extract_block_mesh_data(root: FoamNode) -> BlockMeshData:
 
     var_map = _build_var_map(root)
 
-    children = root.children
-    n_children = len(children)
-
-    for idx, child in enumerate(children):
+    for child in root.children:
         name = child.name
 
         if name in ("scale", "convertToMeters"):
@@ -291,17 +199,12 @@ def extract_block_mesh_data(root: FoamNode) -> BlockMeshData:
                 )
 
         elif name == "boundary" and child.node_type == "boundary_block":
+            # The only path. A raw-text fallback for a boundary the parser
+            # could not structure was removed once its last trigger -- a list
+            # with no closing `;` -- parsed: it had read a leading `#include`
+            # as a patch name, and a boundary the view visibly drops is better
+            # than one it silently gets wrong.
             boundary_faces = _extract_boundary_from_tree(child)
-
-        elif (
-            child.node_type == "unknown_raw_entry"
-            and str(child.value).strip() == "boundary"
-            and idx + 1 < n_children
-        ):
-            # Fallback: older raw-text path for files that failed structured parsing
-            nxt = children[idx + 1]
-            if nxt.node_type == "unknown_raw_entry" and str(nxt.value).lstrip().startswith("("):
-                boundary_faces = _parse_boundary_block(str(nxt.value))
 
     # Expand compact (blockIndex, faceIndex) notation to 4-vertex lists
     boundary_faces = _expand_compact_faces(boundary_faces, hex_blocks)

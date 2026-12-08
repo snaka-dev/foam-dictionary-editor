@@ -50,6 +50,11 @@ class _Panel:
     def update_sampling(self, path, root, name=None):
         self.calls.append(("sampling", os.path.basename(path)))
 
+    def update_extrude(self, path, root, **options):
+        self.calls.append(("extrude", os.path.basename(path)))
+
+    def refresh_extrude(self): ...
+
     def forget_file(self, path):
         self.forgotten.append(os.path.basename(path))
 

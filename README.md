@@ -97,7 +97,7 @@ Each heading links to the full description in the [User Guide](USER_GUIDE.md).
 - Add, duplicate, comment out or delete entries with a right-click; undo with `Ctrl+Z`.
 
 **[Help on settings](USER_GUIDE.md#detail-pane)**
-- Descriptions, valid choices and version support for `controlDict`, `fvSchemes`, `fvSolution`, `blockMeshDict`, `snappyHexMeshDict` and the turbulence models — including keys one fork renamed or the other never had.
+- Descriptions, valid choices and version support for `controlDict`, `fvSchemes`, `fvSolution`, `blockMeshDict`, `snappyHexMeshDict`, the turbulence models and transport properties, and the mesh-utility dictionaries such as `decomposeParDict`, `topoSetDict`, `setFieldsDict`, `createPatchDict` and `extrudeMeshDict` — including keys one fork renamed or the other never had.
 - [Add your own](USER_GUIDE.md#writing-a-custom-schema-module) as plain Python files.
 
 **[3-D viewer](USER_GUIDE.md#blockmesh-panel)** *(needs pyvista / pyvistaqt)*
@@ -164,7 +164,7 @@ The `cavity/` cases, `snappyMultiRegionHeater`, `damBreak`, `pitzDaily`, and `fl
 
 - [User Guide](USER_GUIDE.md) — every panel, menu and workflow.
 - [Screenshots](docs/SCREENSHOTS.md) — annotated pictures of the app.
-- [Demo movies](docs/DEMO_SCRIPTS.md) — eighteen short walkthroughs on Vimeo, with their shot-by-shot scripts. Start with [Edit, see, run](https://vimeo.com/1218332419?texttrack=en) (~94 s), or watch [the whole workflow](https://vimeo.com/1217899060?texttrack=en) (~3 min 41 s).
+- [Demo movies](docs/DEMO_SCRIPTS.md) — eighteen short walkthroughs on Vimeo, with their shot-by-shot scripts. Start with [Edit, see, run](https://vimeo.com/1251998266?texttrack=en) (~117 s), or watch [the whole workflow](https://vimeo.com/1251998242?texttrack=en) (~4 min 27 s). All eighteen are narrated, and gathered in one [showcase](https://vimeo.com/showcase/12521790).
 - [Release notes](RELEASE_NOTES.md) — what changed in each version.
 - [Developer guide](DEVELOPER.md) — project structure, development setup and tests.
 
@@ -199,9 +199,11 @@ This offering is not approved or endorsed by OpenCFD Limited, producer and distr
 ## Acknowledgements
 
 - [PySide6 (Qt for Python)](https://doc.qt.io/qtforpython/) — GUI framework (LGPL v3)
-- [pyVista](https://pyvista.org/) / [VTK](https://vtk.org/) — the 3-D viewer (BSD-3-Clause, optional)
+- [pyVista](https://pyvista.org/) / [pyvistaqt](https://qtdocs.pyvista.org/) / [VTK](https://vtk.org/) — the 3-D viewer (BSD-3-Clause; pyvistaqt MIT; optional)
 - [Matplotlib](https://matplotlib.org/) — Plot Results (PSF-based Matplotlib License, optional)
 - [xterm.js](https://xtermjs.org/) — Terminal emulator used in the Terminal panel (MIT). Downloaded automatically from jsDelivr on first launch and cached in `ui/xterm/`
+- [gnuplot](http://www.gnuplot.info/) / [ParaView](https://www.paraview.org/) — Separate programs FoDE works with when they are installed: gnuplot draws the foamMonitor plots and runs the scripts Plot Results exports, and ParaView opens the case for viewing
 - [pytest](https://pytest.org/) / [pytest-qt](https://pytest-qt.readthedocs.io/) — Test framework (development only)
+- [Piper](https://github.com/OHF-Voice/piper1-gpl) (voice `en_US-norman-medium`) / [VOICEVOX Nemo](https://voicevox.hiroshiba.jp/nemo/) / [FFmpeg](https://ffmpeg.org/) — The narration of the demo movies, English and Japanese, and their assembly (movie production only; not part of FoDE). See [docs/DEMO_SCRIPTS.md](docs/DEMO_SCRIPTS.md#narration)
 
 Special thanks to the [OpenFOAM Foundation](https://openfoam.org/) and [OpenCFD / ESI Group](https://www.openfoam.com/) and all contributors for developing and maintaining OpenFOAM as free, open-source CFD software.

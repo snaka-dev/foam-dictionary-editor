@@ -10,6 +10,9 @@
 # Foundation, OpenCFD Ltd, Upstream CFD GmbH and Keysight
 # Technologies, licensed GPL-3.0-or-later. Per-file credits
 # and the exact lines quoted are in THIRD-PARTY.md.
+# Excerpts are display-rendered (a Doxygen link or one-symbol
+# formula shown as plain text); foamlore get_fact returns the
+# verbatim quote with its file and line.
 # Inputs: Giesekus.derived.json, Maxwell.derived.json, PTT.derived.json, Stokes.derived.json,
 #   generalisedNewtonian.derived.json, generalizedNewtonian.derived.json,
 #   lambdaThixotropic.derived.json
@@ -76,7 +79,8 @@ MODEL_DOCS: dict[str, tuple[str, str]] = {
     "lambdaThixotropic": (
         (
             "Thixotropic viscosity momentum transport model based on the evolution of "
-            "the structural parameter \\f$ \\lambda \\f$:"
+            "the structural parameter λ: … (continued in lambdaThixotropic.H in the "
+            "OpenFOAM source)"
         ),
         (
             "Reference: Barnes H A, 1997. Thixotropy - a review. J. Non-Newtonian "

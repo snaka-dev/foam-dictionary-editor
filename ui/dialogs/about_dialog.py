@@ -32,7 +32,8 @@ _LICENSE = (
 
 _ACKNOWLEDGEMENTS = (
     "Built with PySide6 (Qt for Python, LGPL v3), "
-    "pyVista / VTK (BSD-3-Clause), "
+    "pyVista / VTK (BSD-3-Clause), pyvistaqt (MIT), "
+    "Matplotlib (PSF-based Matplotlib License), "
     "and xterm.js (MIT), loaded automatically on first launch.\n\n"
     "Special thanks to the OpenFOAM Foundation and OpenCFD / ESI Group "
     "and all contributors for developing and maintaining OpenFOAM "
