@@ -158,7 +158,7 @@ Cutting a release touches exactly three files: `_version.py` (`__version__`), an
 
 The repository on GitHub has two branches:
 
-- **`main`** — one commit per release (`Release vX.Y.Z`), with a lightweight `vX.Y.Z` tag and a GitHub Release. It is the default branch.
+- **`main`** — one commit per release (`Release vX.Y.Z`), with a lightweight `vX.Y.Z` tag and a GitHub Release. It is the default branch. Between releases it may also take a documentation-only commit (`Docs update YYYY-MM-DD`) — Markdown and `mkdocs.yml`, no code — with no tag and no Release, so that a documentation fix reaches the website without waiting for a release. Such a commit is merged into `dev` like a release.
 - **`dev`** — one commit each time a feature is finished (`Dev snapshot YYYY-MM-DD`). No tags and no Release. After a release, merge `main` into `dev`, so that anyone following `dev` never meets a force-push.
 
 The documentation site at <https://snaka-dev.github.io/foam-dictionary-editor/> is these same Markdown files. `.github/workflows/pages.yml` builds it with MkDocs Material (`mkdocs.yml`, `tools/site_hooks.py`) on every push to `main` and publishes it to GitHub Pages, so a release updates the site and a `dev` snapshot does not. A new page must be added to `nav` in `mkdocs.yml`; only the pages listed there are staged. Preview locally with `pip install -r requirements-docs.txt && mkdocs serve`. The build prints two anchor warnings for `#variants-1` / `#バリアント-1`; they are expected (the hook fixes those links after MkDocs checks them), which is why the workflow does not use `--strict`. The repository's Settings > Pages > Source must be **GitHub Actions**.

@@ -158,7 +158,7 @@ python3 main.py --ui-scale 150                    # この実行のみ。QT_SCAL
 
 GitHub のリポジトリにはブランチが 2 つあります:
 
-- **`main`** — リリースごとに 1 コミット（`Release vX.Y.Z`）で、軽量タグ `vX.Y.Z` と GitHub の Release を付けます。既定のブランチです。
+- **`main`** — リリースごとに 1 コミット（`Release vX.Y.Z`）で、軽量タグ `vX.Y.Z` と GitHub の Release を付けます。既定のブランチです。リリースの合間に、ドキュメントだけのコミット（`Docs update YYYY-MM-DD`。Markdown と `mkdocs.yml` だけで、コードは含めない）を入れることもあります。タグも Release も付けず、ドキュメントの修正をリリースを待たずにウェブサイトへ届けるためのものです。このコミットもリリースと同じく `dev` にマージします。
 - **`dev`** — 機能が 1 つ仕上がるたびに 1 コミット（`Dev snapshot YYYY-MM-DD`）。タグも Release も付けません。リリースの後で `main` を `dev` にマージし、`dev` を追う人が force-push に出会わないようにします。
 
 <https://snaka-dev.github.io/foam-dictionary-editor/> のドキュメントサイトは、これらと同じ Markdown ファイルです。`.github/workflows/pages.yml` が `main` への push ごとに MkDocs Material（`mkdocs.yml`、`tools/site_hooks.py`）でビルドして GitHub Pages に公開するので、リリースでサイトが更新され、`dev` スナップショットでは更新されません。新しいページは `mkdocs.yml` の `nav` に追加してください。そこに挙げたページだけが配置されます。ローカルでのプレビューは `pip install -r requirements-docs.txt && mkdocs serve` です。ビルドは `#variants-1` / `#バリアント-1` について 2 件のアンカー警告を出しますが、想定どおりです（MkDocs が確認した後にフックがそのリンクを直す）。そのためワークフローは `--strict` を使いません。リポジトリの Settings > Pages > Source は **GitHub Actions** にしておく必要があります。
