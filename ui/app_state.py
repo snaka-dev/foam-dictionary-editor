@@ -106,7 +106,8 @@ class AppState:
     # for _is_read_only, which gates every write path.
     read_only_files: set[str] = dataclasses.field(default_factory=set)
     # Listed files whose data are raw bytes (``format binary`` with binary
-    # content -- foam.utils.is_binary_foam_file). Rebuilt with read_only_files
+    # content, or any file with a NUL byte such as a binary STL --
+    # foam.utils.holds_raw_bytes). Rebuilt with read_only_files
     # and read through the same _is_read_only: a text buffer cannot hold them,
     # so saving one would destroy it.
     binary_files: set[str] = dataclasses.field(default_factory=set)

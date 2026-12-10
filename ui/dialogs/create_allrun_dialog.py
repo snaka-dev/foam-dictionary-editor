@@ -19,7 +19,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
-    QDialog,
     QDialogButtonBox,
     QHBoxLayout,
     QInputDialog,
@@ -39,6 +38,7 @@ from services import allrun as ar
 from services import allrun_create as ac
 from ui.allrun_create_text import mark_label, note_text, row_detail, skip_text
 from ui.fonts import monospace_font
+from ui.plain_text import PlainDialog, plain_tip
 
 _DIALOG_WIDTH = 820
 _DIALOG_HEIGHT = 620
@@ -50,7 +50,7 @@ _ALLCLEAN = "Allclean"
 _TAB_PRE, _TAB_ALLRUN, _TAB_PARALLEL, _TAB_ALLCLEAN = range(4)
 
 
-class CreateAllrunDialog(QDialog):
+class CreateAllrunDialog(PlainDialog):
     """The checklist of proposed steps beside a live preview of both scripts."""
 
     def __init__(
@@ -265,7 +265,7 @@ class CreateAllrunDialog(QDialog):
             item.flags() | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsDragEnabled
         )
         item.setCheckState(Qt.CheckState.Checked if step.checked else Qt.CheckState.Unchecked)
-        item.setToolTip(row_detail(step))
+        item.setToolTip(plain_tip(row_detail(step)))
         return item
 
     def _solver_list_row(self) -> int | None:

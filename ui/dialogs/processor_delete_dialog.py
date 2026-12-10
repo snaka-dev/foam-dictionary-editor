@@ -14,7 +14,6 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
-    QDialog,
     QDialogButtonBox,
     QHBoxLayout,
     QLabel,
@@ -25,9 +24,10 @@ from PySide6.QtWidgets import (
 
 from i18n import tr
 from ui.label_fit import fit_dialog
+from ui.plain_text import PlainDialog
 
 
-class ProcessorDeleteDialog(QDialog):
+class ProcessorDeleteDialog(PlainDialog):
     """Question icon, text, optional checkboxes, Yes/No with No the default."""
 
     def __init__(self, parent: QWidget | None) -> None:

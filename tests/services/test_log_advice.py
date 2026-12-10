@@ -242,3 +242,19 @@ def test_every_code_is_declared():
         la.NO_REFERENCE_CELL, la.MISSING_FILE, la.NO_MESH, la.DECOMPOSITION_DIVISIONS,
         la.PROCESSOR_COUNT, la.SYNTAX_ERROR, la.MAX_ITERATIONS, la.FLOATING_POINT,
     } == la.ADVICE_CODES
+
+
+def test_a_crafted_valid_types_line_does_not_stall():
+    """Three optional white-space runs in a row took minutes on this."""
+    import time
+
+    from services.log_advice import _valid_names
+
+    text = ("Valid types" + " " * 5000 + "\n" + " " * 5000 + "x\n") * 3
+    start = time.monotonic()
+    assert _valid_names(text) == []
+    assert time.monotonic() - start < 1.0
+    assert _valid_names("Valid patch types :\n\n3\n(\nfixedValue\nzeroGradient\n)\n") == [
+        "fixedValue", "zeroGradient",
+    ]
+    assert _valid_names("Valid schemes are 2(Gauss leastSquares)") == ["Gauss", "leastSquares"]

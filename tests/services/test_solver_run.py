@@ -229,6 +229,37 @@ class TestProcessorDeletion:
             ("files_missing", "1", ("p",)),
         ]
 
+    def test_root_results_older_than_the_processor_copies(self, tmp_path):
+        """A serial run's results at the root, then a parallel run over the same
+        times and no reconstructPar: present and complete, but not these results."""
+        import os
+
+        case = _reconstructed_case(tmp_path)
+        day = 86400 * 10**9
+        for t in ("0", "0.5", "1"):
+            for f in ("U", "p"):
+                st = os.stat(case / t / f)
+                os.utime(case / t / f, ns=(st.st_atime_ns, st.st_mtime_ns - day))
+        check = check_processor_deletion(str(case))
+        assert not check.safe
+        # Not time 0: decomposePar made the processors' copy from the root's.
+        assert [(p.kind, p.time, p.detail) for p in check.problems] == [
+            ("files_older", "0.5", ("U", "p")),
+            ("files_older", "1", ("U", "p")),
+        ]
+        kept = check_processor_deletion(str(case), keep_latest=True)
+        assert [(p.kind, p.time) for p in kept.problems] == [("files_older", "0.5")]
+
+    def test_root_results_newer_than_the_processor_copies_are_fine(self, tmp_path):
+        import os
+
+        case = _reconstructed_case(tmp_path)
+        for n in (0, 1):
+            for t in ("0.5", "1"):
+                st = os.stat(case / f"processor{n}" / t / "U")
+                os.utime(case / f"processor{n}" / t / "U", ns=(st.st_atime_ns, st.st_mtime_ns - 10**12))
+        assert check_processor_deletion(str(case)).safe
+
     def test_nested_data_is_compared_too(self, tmp_path):
         case = _reconstructed_case(tmp_path)
         lag = case / "processor0" / "1" / "lagrangian" / "cloud"

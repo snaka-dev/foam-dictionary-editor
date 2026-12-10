@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QDialog, QMessageBox, QWidget
 from foam.nodes import FoamNode
 from foam.parser import OpenFoamParser
 from foam.sampling_extractor import extract_sampling_data
+from foam.utils import read_foam_file, write_foam_file
 from i18n import tr
 from services.case_loader import detect_time_dirs
 from services.case_paths import creatable, editable
@@ -169,8 +170,7 @@ class _FunctionObjectOpsMixin(_Base):
         if self._control_dict_unsaved(self, control_dict):
             return
         try:
-            with open(control_dict, encoding="utf-8") as f:
-                control_text = f.read()
+            control_text = read_foam_file(control_dict)
         except OSError:
             QMessageBox.warning(
                 self,
@@ -264,8 +264,7 @@ class _FunctionObjectOpsMixin(_Base):
             return
         control_dict = os.path.join(case_dir, "system", "controlDict")
         try:
-            with open(control_dict, encoding="utf-8") as f:
-                control_text = f.read()
+            control_text = read_foam_file(control_dict)
         except OSError as e:
             self._error(tr("Add Function Object"), str(e))
             return
@@ -330,8 +329,7 @@ class _FunctionObjectOpsMixin(_Base):
         # change made meanwhile (another program, or FoDE putting stopAt back
         # after a background run ended) must not be written over with it.
         try:
-            with open(control_dict, encoding="utf-8") as f:
-                control_text = f.read()
+            control_text = read_foam_file(control_dict)
         except OSError:
             pass  # gone or unreadable now: the write below reports it
         new_control = add_include_func(control_text, name)
@@ -366,12 +364,14 @@ class _FunctionObjectOpsMixin(_Base):
                 "add_function_object",
                 lesson_params or {"template": "", "name": name, "values": {}, "include_func": True},
             ):
-                with open(target, "x", encoding="utf-8") as f:
-                    f.write(content if content.endswith("\n") else content + "\n")
-                # In place, like every other controlDict write: a running solver
-                # may be watching the file.
-                with open(control_dict, "w", encoding="utf-8") as f:
-                    f.write(new_control)
+                write_foam_file(
+                    target, content if content.endswith("\n") else content + "\n", exclusive=True
+                )
+                # Through the shared writer, like every other controlDict
+                # write: in place (a running solver may be watching the file),
+                # in the file's own encoding and line endings, and never
+                # leaving a truncated controlDict behind a failed write.
+                write_foam_file(control_dict, new_control)
         except OSError as e:
             self._error(tr("Add Function Object"), str(e))
             return False

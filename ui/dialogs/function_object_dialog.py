@@ -19,7 +19,6 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDialog,
     QDialogButtonBox,
     QFormLayout,
     QHBoxLayout,
@@ -51,6 +50,7 @@ from services.function_templates import (
     value_problem,
 )
 from ui.fonts import monospace_font, small_font
+from ui.plain_text import PlainDialog
 from ui.theme import colors
 
 _TEMPLATE_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -132,7 +132,7 @@ class _SurfacesInput(QWidget):
         )
 
 
-class FunctionObjectDialog(QDialog):
+class FunctionObjectDialog(PlainDialog):
     """The template list beside the chosen template's form and preview.
 
     ``taken`` are names already in use -- in controlDict's ``functions``, or

@@ -37,6 +37,7 @@ from ui.dialogs.manage_extra_files_dialog import ManageExtraFilesDialog
 from ui.layout_constants import STATUS_NORMAL, STATUS_SHORT, STATUS_WARNING
 from ui.mixins._ui_ops import CHOICE_CANCEL
 from ui.panels.file_list_panel import display_file_name, group_display_name
+from ui.plain_text import escape
 
 if TYPE_CHECKING:
     from ui.mixins._protocol import MainWindowProtocol as _Base
@@ -132,7 +133,13 @@ class _FileManagementOpsMixin(_Base):
             except ValueError:
                 pass
         config.save()
-        self._load_case_dir(case_dir)
+        if case_dir == self.state.current_case_dir:
+            # Only the list changes. Loading the case again would clear every
+            # buffer, and with them the unsaved edits, without a question.
+            self.state.case_files_config = CaseFilesConfig(case_dir)
+            self._reload_file_list()
+        else:
+            self._load_case_dir(case_dir)
         self.statusBar().showMessage(
             tr("Added {n} file(s) to the file list.").format(n=len(selected)), STATUS_SHORT
         )
@@ -389,12 +396,13 @@ class _FileManagementOpsMixin(_Base):
             info = tr("This file has unsaved changes.\nThis action cannot be undone.")
         choice = self._choose(
             tr("Delete File"),
-            tr("Delete <b>{name}</b> from disk?").format(name=display_file_name(path)),
+            tr("Delete <b>{name}</b> from disk?").format(name=escape(display_file_name(path))),
             [
                 ("backup", tr("Backup && Delete"), QMessageBox.ButtonRole.ActionRole),
                 ("delete", tr("Delete"), QMessageBox.ButtonRole.DestructiveRole),
             ],
             icon=QMessageBox.Icon.Warning, informative=info, default=CHOICE_CANCEL,
+            rich=True,
         )
         if choice is None:
             return
@@ -668,12 +676,24 @@ class _FileManagementOpsMixin(_Base):
             )
             return
 
+        question = tr(
+            "Delete the '{group}/' directory and all its contents?\n\n{path}\n\nThis cannot be undone."
+        ).format(group=group, path=dir_path)
+        unsaved = sorted(
+            os.path.relpath(p, case_dir)
+            for p in self._dirty_paths(include_read_only=True)
+            if Path(p).is_relative_to(dir_path)
+        )
+        if unsaved:
+            # Their buffers are dropped with the directory; say so before, not never.
+            shown = ", ".join(unsaved[:5]) + (", …" if len(unsaved) > 5 else "")
+            question += "\n\n" + tr(
+                "Unsaved changes in {n} file(s) there will be lost too: {files}"
+            ).format(n=len(unsaved), files=shown)
         reply = QMessageBox.warning(
             self,
             tr("Delete Directory"),
-            tr(
-                "Delete the '{group}/' directory and all its contents?\n\n{path}\n\nThis cannot be undone."
-            ).format(group=group, path=dir_path),
+            question,
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )

@@ -11,7 +11,6 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog,
     QDialogButtonBox,
     QFileDialog,
     QFormLayout,
@@ -26,10 +25,11 @@ from PySide6.QtWidgets import (
 )
 
 from i18n import tr
+from ui.plain_text import PlainDialog
 from ui.theme import colors
 
 
-class _CaseDestDialogBase(QDialog):
+class _CaseDestDialogBase(PlainDialog):
     """Source label + destination parent/name + live preview + OK/Cancel.
 
     Subclasses build their own copy-mode radio group (setting

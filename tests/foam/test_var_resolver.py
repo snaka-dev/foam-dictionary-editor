@@ -201,3 +201,29 @@ def test_scoped_number_entries():
     assert var_map["!domain/inner/n"] == "3"
     assert "aerofoil/x" not in var_map  # a macro inside a dictionary is not guessed at
     assert substitute_vars("($!domain/xMin $x)", var_map) == "(-4 1)"
+
+
+# ── substitute_vars / build_var_map: cost ──
+
+def test_substitute_vars_longest_name_and_braces():
+    from foam.var_resolver import substitute_vars
+
+    names = {"dz": "1", "dz0": "2", "a.b": "3"}
+    assert substitute_vars("$dz0+$dz+${dz}+$dzx+${a.b}+$a.b+$q $", names) == "2+1+1+$dzx+3+3+$q $"
+    assert substitute_vars("no references", names) == "no references"
+
+
+def test_a_reverse_ordered_eval_chain_resolves_without_stalling():
+    """400 of these took minutes: two compiled patterns per name, per entry, per pass."""
+    import time
+
+    from foam.parser import OpenFoamParser
+    from foam.var_resolver import build_var_map
+
+    n = 300
+    text = "".join(f"v{i} #eval{{ $v{i + 1} + 1 }};\n" for i in range(n)) + f"v{n} 1;\n"
+    root = OpenFoamParser(text).parse()
+    start = time.monotonic()
+    resolved = build_var_map(root)
+    assert time.monotonic() - start < 10.0
+    assert float(resolved["v0"]) == n + 1

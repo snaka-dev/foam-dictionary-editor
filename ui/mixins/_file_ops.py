@@ -14,9 +14,9 @@ from PySide6.QtWidgets import (
 from foam.include_expand import clear_expand_cache
 from foam.include_resolver import ResolvedInclude
 from foam.nodes import FoamNode
-from foam.parser import OpenFoamParser, ParseError
+from foam.parser import OpenFoamParser, ParseError, parse_or_none
 from foam.utils import (
-    is_binary_foam_file,
+    holds_raw_bytes,
     is_large_non_foam_file,
     is_script_text,
     is_text_only,
@@ -122,6 +122,14 @@ class _FileOpsMixin(_Base):
         # Every listed dictionary that feeds the 3-D view, without opening it.
         self._prime_viewer()
         QTimer.singleShot(0, self._reload_boundary_panel)
+        if self.state.case_files_config.unreadable:
+            self.statusBar().showMessage(
+                tr(
+                    "{name} in this case could not be read, so its extra files are not "
+                    "listed. It will be kept as {name}.bad when the list is next changed."
+                ).format(name=self.state.case_files_config.config_filename),
+                STATUS_WARNING,
+            )
         if not terminal_moved:
             self.statusBar().showMessage(
                 tr(
@@ -198,7 +206,7 @@ class _FileOpsMixin(_Base):
         # disk -- see services/case_paths.py.
         read_only |= {p for p in paths if not editable(p, case_dir)}
         self.state.read_only_files = read_only
-        self.state.binary_files = {p for p in paths if is_binary_foam_file(p)}
+        self.state.binary_files = {p for p in paths if holds_raw_bytes(p)}
         return paths + included, extra, extra_dir_paths, origins
 
     def _case_relative(self, path: str | Path) -> str | None:
@@ -350,6 +358,29 @@ class _FileOpsMixin(_Base):
                 notes[hit.text] = _include_failure_message(hit.resolved)[0]
         return notes
 
+    def _refresh_root_of_file_being_left(self) -> None:
+        """Make the cached tree of the open file say what its buffer says.
+
+        Text typed in the editor and not applied is in the buffer but not in
+        the tree. While the file is open that is the tree's business
+        (``_warn_if_text_replaced``); once another file is opened, the cached
+        tree is what a boundary operation edits and writes back over the
+        buffer, so a stale one silently undid the typing. Should the text not
+        parse at all, no tree is kept, and such an operation leaves the file alone.
+        """
+        path = self.state.current_file
+        if path is None or not self.state.unapplied_text:
+            return
+        text = self.state.file_buffers.get(path)
+        if text is None or is_text_only(text, path):
+            return
+        root = parse_or_none(text)
+        if root is None:
+            self.state.parsed_roots.pop(path, None)
+        else:
+            self.state.parsed_roots[path] = root
+            self.boundary_panel.update_field(path, root)
+
     def load_selected_file(self, path: str) -> None:
         if path == self.state.current_file:
             return
@@ -385,6 +416,7 @@ class _FileOpsMixin(_Base):
             self.state.file_dirty[path] = False
             self._record_disk_stamp(path, text)
 
+        self._refresh_root_of_file_being_left()
         try:
             self.state.current_file = path
             self.editor_panel.set_text(text)
@@ -624,7 +656,10 @@ class _FileOpsMixin(_Base):
             ),
         ):
             return
-        if self._case_folder_replaced():  # again, after the question
+        # The case is loaded again below, which clears every buffer.
+        if not self._confirm_discard_if_needed():
+            return
+        if self._case_folder_replaced():  # again, after the questions
             return
         deleted = config.delete_config_file()
         self._load_case_dir(self.state.current_case_dir)

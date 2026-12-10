@@ -10,15 +10,30 @@ from pathlib import Path
 
 from app_config.constants import JSON_ENSURE_ASCII, JSON_INDENT
 
+# Far above any settings file FoDE writes; a file past it is not one of ours.
+MAX_JSON_BYTES = 16 * 1024 * 1024
+
 
 def load_json(path: Path) -> dict | None:
-    """Return the parsed JSON object at path, or None if missing/corrupt."""
-    if not path.exists():
-        return None
+    """Return the parsed JSON object at path, or None if missing/corrupt.
+
+    A case's own settings file comes with the case, which may be someone
+    else's, so what is at the name is checked before it is read: only a
+    regular file of a sane size (a link to ``/dev/zero`` or a FIFO at the
+    name would otherwise be read for ever, and FoDE reads it on opening the
+    case), and only a JSON *object* is returned -- a list or a number there
+    made every ``data.get`` raise, and the case would not open.
+    """
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        st = path.stat()
+        if not stat.S_ISREG(st.st_mode) or st.st_size > MAX_JSON_BYTES:
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        # ValueError: malformed JSON, or bytes that are not UTF-8.
+        # RecursionError: brackets nested thousands deep.
         return None
+    return data if isinstance(data, dict) else None
 
 
 def atomic_write_text(path: Path, text: str, *, new_mode: int = 0o666) -> None:

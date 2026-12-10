@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import (
     QCheckBox,
-    QDialog,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -18,13 +17,14 @@ from app_config import get_app_config
 from app_config.defaults import DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH
 from i18n import tr
 from ui.label_fit import fit_dialog_once
+from ui.plain_text import PlainDialog
 from ui.theme import colors
 
 _DIALOG_WIDTH = 500
 _DIALOG_HEIGHT = 300
 
 
-class ResetSettingsDialog(QDialog):
+class ResetSettingsDialog(PlainDialog):
     """Dialog for selectively resetting application and schema settings.
 
     After exec(), check `app_settings_reset` to know whether the caller

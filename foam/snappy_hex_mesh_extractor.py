@@ -27,7 +27,7 @@ from foam.tree_utils import (
     resolve_sphere_geometry,
     resolve_vector,
 )
-from foam.utils import resolve_optionally_gzipped
+from foam.utils import compile_case_pattern, resolve_optionally_gzipped
 from foam.var_resolver import build_var_map, substitute_vars
 
 # Every searchableSurface backed by a surface file, all read the same way. OpenFOAM's
@@ -272,9 +272,8 @@ def _match_name(key: str, names: list[str]) -> str | None:
     if key in names:
         return key
     if any(c in key for c in _REGEX_META):
-        try:
-            pattern = re.compile(key)
-        except re.error:
+        pattern = compile_case_pattern(key)
+        if pattern is None:
             return None
         for name in names:
             if pattern.fullmatch(name):

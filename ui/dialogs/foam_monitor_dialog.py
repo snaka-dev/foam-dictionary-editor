@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import (
     QCheckBox,
-    QDialog,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
@@ -17,11 +16,12 @@ from PySide6.QtWidgets import (
 )
 
 from i18n import tr
+from ui.plain_text import PlainDialog
 
 _DIALOG_WIDTH = 520
 
 
-class FoamMonitorDialog(QDialog):
+class FoamMonitorDialog(PlainDialog):
     """Options dialog for launching foamMonitor."""
 
     def __init__(

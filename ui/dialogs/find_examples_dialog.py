@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
-    QDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -34,6 +33,7 @@ from services.example_search import (
     SearchHit,
     search_examples,
 )
+from ui.plain_text import PlainDialog, plain_tip
 from ui.widgets.code_editor import CodeEditor
 from ui.widgets.installation_selector import InstallationSelector
 from ui.worker_thread import CancellableWorkerThread
@@ -92,7 +92,7 @@ class _SearchThread(CancellableWorkerThread):
             self.finished_err.emit(str(exc))
 
 
-class FindExamplesDialog(QDialog):
+class FindExamplesDialog(PlainDialog):
     """Non-modal dialog to search OpenFOAM tutorials/caseDicts for examples."""
 
     compare_requested = Signal(str)    # absolute path of a tutorial case root
@@ -317,7 +317,7 @@ class FindExamplesDialog(QDialog):
                 label = hit.rel_label
             item = QTreeWidgetItem(parent, [label, hit.snippet])
             item.setData(0, Qt.ItemDataRole.UserRole, hit)
-            item.setToolTip(0, str(hit.file))
+            item.setToolTip(0, plain_tip(str(hit.file)))
         if hits:
             self._status_label.setText(
                 tr("{count} matching file(s) found.").format(count=len(hits))
@@ -366,7 +366,7 @@ class FindExamplesDialog(QDialog):
 
     def _set_path_text(self, text: str) -> None:
         self._path_text = text
-        self._path_label.setToolTip(text)
+        self._path_label.setToolTip(plain_tip(text))
         self._refresh_path_label()
 
     def _refresh_path_label(self) -> None:

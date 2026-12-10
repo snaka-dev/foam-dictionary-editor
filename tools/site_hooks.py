@@ -10,7 +10,10 @@ Only that directory's own ``.gitignore`` is tracked: MkDocs checks that
 
 ``on_page_markdown`` points a relative link at the GitHub copy when its
 target is not part of the site (``LICENSE``, a source file), instead of
-leaving a dead link.
+leaving a dead link. It also rebases the ``src`` of a raw ``<img>`` onto
+the served page, which MkDocs does for Markdown images only. And it opens
+a list written directly under a line of text, as GitHub reads it
+(``_open_lists``). ``on_post_page`` marks the ``_ja`` pages ``lang="ja"``.
 
 Nothing here imports MkDocs, so mypy can check this file in the dev venv.
 Build with ``pip install -r requirements-docs.txt && mkdocs build``.
@@ -25,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 _LINK = re.compile(r"(\]\()([^)\s]+)(\))")
+_RAW_SRC = re.compile(r"""(<img\b[^>]*?\bsrc=["'])([^"']+)(["'])""", re.I)
 
 
 def _nav_pages(nav: Any) -> list[str]:
@@ -67,7 +71,66 @@ def on_page_markdown(markdown: str, page: Any, config: Any, files: Any) -> str:
         url = blob + resolved + ("#" + anchor if anchor else "")
         return m.group(1) + url + m.group(3)
 
-    return _LINK.sub(fix, markdown)
+    markdown = _open_lists(_LINK.sub(fix, markdown))
+
+    # Markdown inside raw HTML is left as written, so MkDocs never rebases a
+    # raw <img src="docs/images/x.png">. The path is relative to the source
+    # file; the page is served one directory down (README_ja/index.html), and
+    # there it pointed at nothing. Rebase it onto the served page here.
+    served_dir = posixpath.dirname(page.file.dest_uri) or "."
+
+    def rebase(m: re.Match[str]) -> str:
+        target = m.group(2)
+        if re.match(r"[a-z][a-z0-9+.-]*:", target, re.I) or target.startswith(("#", "/")):
+            return m.group(0)
+        resolved = posixpath.normpath(posixpath.join(base, target))
+        if files.get_file_from_path(resolved) is None:
+            return m.group(0)
+        return m.group(1) + posixpath.relpath(resolved, served_dir) + m.group(3)
+
+    return _RAW_SRC.sub(rebase, markdown)
+
+
+_LIST_ITEM = re.compile(r"(?:[-*+]|\d+[.)]) ")
+_FENCE = re.compile(r"\s*(```|~~~)")
+
+
+def _open_lists(markdown: str) -> str:
+    """Put the blank line Python-Markdown needs before a list that follows text.
+
+    GitHub starts a list at a ``- `` line wherever it stands; Python-Markdown
+    only after a blank line, and otherwise runs the items into the paragraph
+    above -- the README's feature lists, each under a bold heading line, came
+    out as one block of text with hyphens in it. Only a list at the left
+    margin under an unindented line of text is opened: fenced code, tables,
+    headings, HTML and anything indented are left as written.
+    """
+    out: list[str] = []
+    fence: str | None = None
+    previous = ""
+    for line in markdown.split("\n"):
+        mark = _FENCE.match(line)
+        if mark and (fence is None or mark.group(1) == fence):
+            fence = None if fence else mark.group(1)
+        elif (
+            fence is None
+            and _LIST_ITEM.match(line)
+            and previous.strip()
+            and not previous[0].isspace()
+            and not _LIST_ITEM.match(previous)
+            and not previous.startswith(("#", "|", "<", ">"))
+        ):
+            out.append("")
+        out.append(line)
+        previous = line
+    return "\n".join(out)
+
+
+def on_post_page(output: str, page: Any, config: Any) -> str:
+    """Say that a Japanese page is Japanese: the theme writes one language for the site."""
+    if page.file.src_uri.endswith("_ja.md"):
+        return output.replace('<html lang="en"', '<html lang="ja"', 1)
+    return output
 
 
 _ID = re.compile(r'\bid="([^"]+)"')

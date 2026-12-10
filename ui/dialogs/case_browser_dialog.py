@@ -6,7 +6,6 @@ from pathlib import Path
 
 from PySide6.QtCore import QModelIndex, Qt
 from PySide6.QtWidgets import (
-    QDialog,
     QHBoxLayout,
     QLabel,
     QListView,
@@ -20,13 +19,14 @@ from PySide6.QtWidgets import (
 from i18n import tr
 from ui.case_navigation import CaseNavigator
 from ui.layout_constants import SPLITTER_HANDLE_WIDTH
+from ui.plain_text import PlainDialog
 
 _DIALOG_WIDTH = 900
 _DIALOG_HEIGHT = 560
 _TREE_PANE_WIDTH = 300
 
 
-class CaseBrowserDialog(QDialog):
+class CaseBrowserDialog(PlainDialog):
     """Non-modal two-pane browser over the case directories on disk.
 
     Deliberately non-modal, like the log-summary and find-examples dialogs: it

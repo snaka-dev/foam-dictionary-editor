@@ -147,16 +147,22 @@ def writable(path: str | os.PathLike[str], case_dir: str | os.PathLike[str]) -> 
 _LOG_WORD_RE = re.compile(r"(?<![\w/.+-])log\.[\w.+-]+")
 
 
-def unsafe_log_targets(command: str, case_dir: str | os.PathLike[str]) -> list[str]:
+def unsafe_log_targets(
+    command: str, case_dir: str | os.PathLike[str], also: Iterable[str] = ()
+) -> list[str]:
     """The run logs *command* names that exist in the case root as something
     other than an ordinary file inside it.
+
+    *also* names files the command writes without the text saying ``log.``:
+    the log ``runApplication`` derives from the program's name, and the
+    record file a background run keeps (both were written through a link).
 
     The shell follows a link when it redirects into one, so a case holding
     ``log.blockMesh`` as a link to a file in the user's home would have that
     file overwritten by ``blockMesh 2>&1 | tee log.blockMesh``. A name with
     nothing at it yet is fine: the shell creates it in the case.
     """
-    names = dict.fromkeys(_LOG_WORD_RE.findall(command))
+    names = dict.fromkeys([*_LOG_WORD_RE.findall(command), *(n for n in also if n)])
     return [
         name for name in names
         if os.path.lexists(os.path.join(case_dir, name))

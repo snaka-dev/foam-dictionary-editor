@@ -7,7 +7,6 @@ import os
 import re
 
 from PySide6.QtWidgets import (
-    QDialog,
     QDialogButtonBox,
     QFileDialog,
     QFormLayout,
@@ -19,11 +18,12 @@ from PySide6.QtWidgets import (
 )
 
 from i18n import tr
+from ui.plain_text import PlainDialog
 
 VARIABLE_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
-class LessonStartDialog(QDialog):
+class LessonStartDialog(PlainDialog):
     """Asks for the path variable (name and folder) of a new recording."""
 
     def __init__(self, case_dir: str, variable: str, root: str, parent=None) -> None:

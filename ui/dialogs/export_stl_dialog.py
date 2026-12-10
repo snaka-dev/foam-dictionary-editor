@@ -9,7 +9,6 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -27,6 +26,7 @@ from foam.snappy_hex_mesh_extractor import SnappyShape
 from foam.topo_set_extractor import TopoShape
 from i18n import tr
 from ui.panels.shape_mesh import make_shape_mesh
+from ui.plain_text import PlainDialog
 from ui.widgets._checkable_list import checked_indices, set_all_check_states
 
 _DIALOG_WIDTH = 520
@@ -50,7 +50,7 @@ def _safe_filename(name: str) -> str:
     return cleaned or "shape"
 
 
-class ExportStlDialog(QDialog):
+class ExportStlDialog(PlainDialog):
     """Pick topoSet/snappyHexMesh/setFields shapes and write each as its own STL file."""
 
     def __init__(

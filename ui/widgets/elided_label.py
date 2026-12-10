@@ -14,6 +14,8 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
 
+from ui.plain_text import plain_tip
+
 # Narrower than this and the text is only an ellipsis; the layout may still
 # squeeze the label to it.
 _MIN_WIDTH = 40
@@ -36,7 +38,7 @@ class ElidedLabel(QLabel):
 
     def set_full_text(self, text: str) -> None:
         self._full_text = text
-        self.setToolTip(text)
+        self.setToolTip(plain_tip(text))
         self._refit()
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802 -- Qt override

@@ -76,11 +76,8 @@ _FILE_RE = re.compile(
 _SIGFPE_RE = re.compile(r"Foam::sigFpe::sigHandler")
 _COURANT_RE = re.compile(r"^Courant Number mean:\s*\S+\s+max:\s*(\S+)", re.M)
 _TIME_RE = re.compile(r"^Time = (\S+?)s?\s*$", re.M)
-# A list of valid names after an "Unknown … type X": either "N\n(\nname\n…)"
-# or inline "N(name name …)".
-_VALID_LIST_RE = re.compile(
-    r"Valid [^\n]*?(?:types|schemes)[^\n]*?:?\s*\n?\s*\d*\s*\((?P<names>[^()]*)\)", re.S
-)
+# The heading of a list of valid names after an "Unknown … type X".
+_VALID_HEAD_RE = re.compile(r"Valid [^\n]*?(?:types|schemes)")
 
 
 @dataclass
@@ -93,12 +90,14 @@ class _Block:
 
 def _blocks(text: str) -> list[_Block]:
     found = []
-    for m in _FATAL_RE.finditer(text):
-        end = _BLOCK_END_RE.search(text, m.end())
-        nxt = _FATAL_RE.search(text, m.end())
-        stop = min(e for e in (
-            end.start() if end else len(text), nxt.start() if nxt else len(text),
-        ))
+    # Each block ends at the next one or at its "FOAM exiting", so that is
+    # looked for only up to the next one: searching the rest of the log for
+    # both, per block, made a log of many errors quadratic.
+    heads = list(_FATAL_RE.finditer(text))
+    for m, following in zip(heads, [*heads[1:], None]):
+        limit = following.start() if following else len(text)
+        end = _BLOCK_END_RE.search(text, m.end(), limit)
+        stop = end.start() if end else limit
         body = text[m.end():stop]
         lines = body.splitlines()[1:]  # the rest of the header line is "(openfoam-2606)"
         message: list[str] = []
@@ -137,10 +136,28 @@ def _resolve(path: str, case_dir: str) -> str:
 
 
 def _valid_names(text: str) -> list[str]:
-    m = _VALID_LIST_RE.search(text)
-    if not m:
-        return []
-    return re.findall(r"[A-Za-z_][\w:.<>,-]*", m.group("names"))
+    """The names listed after "Valid … types": ``N\n(\nname\n…)`` or ``N(name …)``.
+
+    Found by scanning, not by one pattern: the pattern that did this had
+    three runs of optional white space in a row, and a log line of a few
+    hundred spaces after "Valid types" kept it busy for minutes -- on a file
+    that may have come with the case.
+    """
+    for head in _VALID_HEAD_RE.finditer(text):
+        open_at = text.find("(", head.end())
+        if open_at < 0:
+            return []
+        # Between the heading and the bracket: the rest of the line, then
+        # white space and at most a count.
+        between = text[head.end():open_at].rstrip().rstrip("0123456789").rstrip()
+        close_at = text.find(")", open_at)
+        if "\n" in between or close_at < 0:
+            continue
+        names = text[open_at + 1:close_at]
+        if "(" in names:
+            continue
+        return re.findall(r"[A-Za-z_][\w:.<>,-]*", names)
+    return []
 
 
 def _suggest(name: str, valid: list[str]) -> str:

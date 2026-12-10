@@ -19,7 +19,6 @@ from PySide6.QtGui import QImageReader, QKeySequence, QPalette, QShortcut, QText
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDialog,
     QFormLayout,
     QHBoxLayout,
     QInputDialog,
@@ -53,6 +52,7 @@ from services.lesson import (
     save_edits,
 )
 from ui.menu_builder import BuiltMenu, MenuBuilder, exec_menu
+from ui.plain_text import PlainDialog
 from ui.widgets.flow_layout import FlowLayout
 
 _ID_ROLE = Qt.ItemDataRole.UserRole
@@ -60,7 +60,7 @@ _REFRESH_DELAY_MS = 250
 _UNDO_DEPTH = 20
 
 
-class LessonReviewDialog(QDialog):
+class LessonReviewDialog(PlainDialog):
     """Non-modal, like Plot Results: a working window kept open beside the guide.
 
     Save keeps it open; Close asks Save / Close without Saving / Cancel over

@@ -10,6 +10,7 @@ from PySide6.QtCore import QAbstractItemModel, QModelIndex, QObject, QPersistent
 from PySide6.QtGui import QColor, QFont
 
 from services.case_scan import DirEntry, list_subdirectories
+from ui.plain_text import plain_tip
 from ui.theme import colors
 
 # Marker prepended to a case directory's name. A glyph rather than an icon:
@@ -287,7 +288,7 @@ class CaseTreeModel(QAbstractItemModel):
             related = self._related and _safe_resolve(entry.path) in self._related
             return f"{CASE_MARKER}{entry.name}{RELATED_MARKER if related else ''}"
         if role == Qt.ItemDataRole.ToolTipRole:
-            return self._describe(entry) if self._describe is not None else str(entry.path)
+            return plain_tip(self._describe(entry) if self._describe is not None else str(entry.path))
         if role == Qt.ItemDataRole.FontRole:
             if self._open_case and _safe_resolve(Path(self._open_case)) == _safe_resolve(entry.path):
                 font = QFont()

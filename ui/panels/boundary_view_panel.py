@@ -30,6 +30,7 @@ from foam.nodes import FoamNode
 from foam.utils import summarize_nonuniform_list
 from i18n import tr
 from model.boundary_model import BoundaryModel, extract_boundary
+from ui.plain_text import plain_tip
 from ui.theme import colors
 
 _PATH_ROLE = Qt.ItemDataRole.UserRole
@@ -123,7 +124,7 @@ def _make_cell_item(
                 inner = patch_inner_text(patch_node)
                 indented = "\n".join(f"    {ln}" for ln in inner.splitlines()) if inner else ""
                 rt = f"{patch_node.name}\n{{\n{indented}\n}}"
-            item.setToolTip(rt)
+            item.setToolTip(plain_tip(rt))
         item.setData(_PATCH_NODE_ROLE, patch_node)
 
     # Always store path and patch_name so all cells support context menu and create.

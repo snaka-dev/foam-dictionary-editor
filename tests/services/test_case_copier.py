@@ -84,3 +84,27 @@ class TestEntriesOutsideTheCase:
         copy_visible_files(str(case_dir), dest)
         assert not (tmp_path / "parent" / "outside.txt").exists()
         assert (dest / "system" / "controlDict").is_file()
+
+
+def test_extra_directories_and_in_case_includes_are_copied(case_dir, tmp_path):
+    """Both are in the file list; the "visible files" copy left them out."""
+    (case_dir / "geometry").mkdir()
+    (case_dir / "geometry" / "notes.dat").write_text("x\n")
+    (case_dir / "system" / "controlDict").write_text(
+        'application interFoam;\n#include "sharedSettings"\n'
+    )
+    (case_dir / "system" / "sharedSettings").write_text("endTime 1;\n")
+    outside = tmp_path / "elsewhere"
+    outside.write_text("deltaT 1;\n")
+    (case_dir / "system" / "blockMeshDict").write_text(f'#include "{outside}"\nvertices ();\n')
+    config = CaseFilesConfig(str(case_dir))
+    config.add_dir("geometry")
+    config.save()
+
+    dest = tmp_path / "copy"
+    report = copy_visible_files(str(case_dir), dest)
+
+    assert (dest / "geometry" / "notes.dat").read_text() == "x\n"
+    assert (dest / "system" / "sharedSettings").read_text() == "endTime 1;\n"
+    assert "system/sharedSettings" in report.copied
+    assert not (dest / "elsewhere").exists() and not any("elsewhere" in c for c in report.copied)

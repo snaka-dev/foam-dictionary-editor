@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog,
     QFileDialog,
     QGroupBox,
     QHBoxLayout,
@@ -18,13 +17,14 @@ from PySide6.QtWidgets import (
 
 from app_config.app_config_manager import AppConfigManager
 from i18n import tr
+from ui.plain_text import PlainDialog, escape
 from ui.widgets._checkable_list import checked_items, set_all_check_states
 
 _DIALOG_WIDTH = 580
 _DIALOG_HEIGHT = 420
 
 
-class CaseLibraryDialog(QDialog):
+class CaseLibraryDialog(PlainDialog):
     """Manage user-added Case Library directories.
 
     $FOAM_TUTORIALS is shown read-only in a separate section;
@@ -46,7 +46,7 @@ class CaseLibraryDialog(QDialog):
         auto_layout = QVBoxLayout(auto_box)
         if foam:
             # "[$FOAM_TUTORIALS]" names the environment variable, not prose.
-            auto_label = QLabel(f"{foam}   <i>[$FOAM_TUTORIALS]</i>")  # i18n: skip
+            auto_label = QLabel(f"{escape(foam)}   <i>[$FOAM_TUTORIALS]</i>")  # i18n: skip
             auto_label.setTextFormat(Qt.TextFormat.RichText)
         else:
             auto_label = QLabel(f"<i>{tr('$FOAM_TUTORIALS is not set or does not exist.')}</i>")

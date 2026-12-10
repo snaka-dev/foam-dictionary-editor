@@ -42,7 +42,7 @@ from foam.include_expand import expand_includes
 from foam.nodes import FoamNode
 from foam.parser import parse_or_none
 from foam.tree_utils import find_child, resolve_scalar, resolve_vector
-from foam.utils import is_text_only, read_foam_file, resolve_optionally_gzipped
+from foam.utils import compile_case_pattern, is_text_only, read_foam_file, resolve_optionally_gzipped
 
 Vec = tuple[float, float, float]
 ReadText = Callable[[str], "str | None"]
@@ -462,9 +462,8 @@ def _name_matcher(name: str) -> Callable[[str], bool]:
     """A ``sourcePatches`` entry: a name, or a quoted regular expression."""
     if re.fullmatch(r"\w+", name):
         return lambda n: n == name
-    try:
-        rx = re.compile(name)
-    except re.error:
+    rx = compile_case_pattern(name)
+    if rx is None:
         return lambda n: n == name
     return lambda n: rx.fullmatch(n) is not None
 

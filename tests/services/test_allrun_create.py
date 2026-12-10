@@ -490,3 +490,31 @@ def test_typed_application_found_in_the_installation(tmp_path: Path, monkeypatch
 
 def test_blank_typed_command_is_nothing():
     assert ac.user_row("   ") is None
+
+
+# ── a log that names something other than an OpenFOAM application ──
+
+def test_a_log_naming_another_program_is_listed_unticked(case: Path, monkeypatch):
+    monkeypatch.delenv("FOAM_APPBIN", raising=False)
+    monkeypatch.delenv("FOAM_USER_APPBIN", raising=False)
+    write_log(case, "log.blockMesh", "blockMesh", time="10:00:00")
+    write_log(case, "log.rm", "rm -rf /somewhere/precious", time="10:00:01")
+    write_log(case, "log.myCustomFoam", "myCustomFoam", time="10:00:02")
+    write_log(case, "log.interFoam", "interFoam", time="10:00:03")
+    by_app = {s.app: s for s in ac.propose(str(case)).steps}
+
+    assert by_app["rm"].marks == (ac.MARK_NOT_OPENFOAM,) and not by_app["rm"].checked
+    for app in ("blockMesh", "myCustomFoam", "interFoam"):
+        assert by_app[app].checked and ac.MARK_NOT_OPENFOAM not in by_app[app].marks
+    assert "rm" not in ac.render_allrun(ac.propose(str(case)).steps, ac.propose(str(case)))
+
+
+def test_a_utility_found_in_the_installation_stays_ticked(case: Path, tmp_path, monkeypatch):
+    appbin = tmp_path / "appbin"
+    appbin.mkdir()
+    (appbin / "myUtility").write_text("")
+    monkeypatch.setenv("FOAM_APPBIN", str(appbin))
+    write_log(case, "log.myUtility", "myUtility")
+    write_log(case, "log.escape", "../appbin/myUtility")  # Exec's basename is what counts
+    steps = ac.propose(str(case)).steps
+    assert all(s.checked for s in steps if s.app == "myUtility")

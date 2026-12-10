@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QModelIndex, Qt
 from PySide6.QtWidgets import QMessageBox
 
-from foam.block_mesh_extractor import parse_vertices
+from foam.block_mesh_extractor import replace_vertex_component
 from foam.nodes import FoamNode
 from foam.parser import OpenFoamParser, ParseError
 from foam.source_spans import deepest_at
@@ -207,7 +207,12 @@ class _TreeSyncOpsMixin(_Base):
             )
 
     def reload_text_from_tree(self) -> None:
-        # Asked for by name: replacing the typed text is the point.
+        # Asked for by name: replacing the typed text is the point. It is
+        # still one click on a button beside Apply Text to Tree, so the text
+        # goes on the tree's undo stack first, as it does before a tree edit.
+        replaced = self.state.unapplied_text and bool(self.state.current_file)
+        if replaced:
+            self._checkpoint_for_undo()
         self.state.unapplied_text = False
         self._show_tree_in_editor()
         self.on_tree_selection()
@@ -215,28 +220,59 @@ class _TreeSyncOpsMixin(_Base):
         self._update_file_label()
         if self.state.current_file:
             self.file_list_panel.mark_dirty(self.state.current_file, self.state.text_dirty)
-        self.statusBar().showMessage(tr("Reloaded text from current tree"), STATUS_SHORT)
+        if replaced:
+            self.statusBar().showMessage(
+                tr(
+                    "Reloaded text from current tree. Undo in the tree (Ctrl+Z) "
+                    "brings the typed text back."
+                ),
+                STATUS_WARNING,
+            )
+        else:
+            self.statusBar().showMessage(tr("Reloaded text from current tree"), STATUS_SHORT)
 
-    def _on_blockmesh_vertices_changed(self, idx: int, xyz: list) -> None:
-        if self.state.current_root is None:
+    def _on_blockmesh_vertices_changed(self, idx: int, axis: int, value: float) -> None:
+        """Write one coordinate edited in the 3-D view's vertex table.
+
+        Only that coordinate's characters change. The list used to be written
+        out again whole, from the coordinates the table shows: those are in
+        metres, so under ``scale 0.1`` the edited vertex came out ten times too
+        small, and every comment and ``$variable`` in the list was lost.
+        """
+        root = self.state.current_root
+        if root is None or self.block_mesh_panel is None:
             return
         vtx_node = next(
-            (c for c in self.state.current_root.children
+            (c for c in root.children
              if c.name == "vertices" and c.node_type == "raw_list"),
             None,
         )
-        if vtx_node is None:
-            return
-        verts = parse_vertices(str(vtx_node.value))
-        if idx < 0 or idx >= len(verts):
+        count = self.block_mesh_panel.vertex_count()
+        token = format_scalar(float(value), computed=True)
+        new_value = new_raw = None
+        if vtx_node is not None:
+            new_value = replace_vertex_component(str(vtx_node.value), idx, axis, token, count)
+            if not vtx_node.modified and vtx_node.raw_text:
+                new_raw = replace_vertex_component(vtx_node.raw_text, idx, axis, token, count)
+        if vtx_node is None or new_value is None:
+            # Vertices from an #include, or a list holding more than plain
+            # (x y z) groups: the table's row cannot be placed in the text.
+            self.statusBar().showMessage(
+                tr(
+                    "This vertex cannot be changed from the table. "
+                    "Edit the vertices list in the tree or the editor."
+                ),
+                STATUS_WARNING,
+            )
+            if self.state.current_file:
+                self._update_block_mesh_viewer(self.state.current_file, root)  # the old value back
             return
         self._checkpoint_for_undo()
-        verts[idx] = xyz
-        vtx_node.value = "\n" + "".join(
-            f"    ({format_scalar(v[0])} {format_scalar(v[1])} {format_scalar(v[2])})\n"
-            for v in verts
-        )
-        vtx_node.modified = True
+        vtx_node.value = new_value
+        if new_raw is not None:
+            vtx_node.raw_text = new_raw  # still the source's spelling: written as it stands
+        else:
+            vtx_node.modified = True
         self._show_tree_in_editor()
         self._mark_dirty()
         self._resize_tree_columns()

@@ -7,7 +7,6 @@ from pathlib import Path
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
-    QDialog,
     QDialogButtonBox,
     QHBoxLayout,
     QLabel,
@@ -17,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from i18n import tr
+from ui.plain_text import PlainDialog
 from ui.widgets.installation_selector import InstallationSelector
 from ui.worker_thread import CancellableWorkerThread
 
@@ -43,7 +43,7 @@ class _GeneratorThread(CancellableWorkerThread):
             self.finished_err.emit(f"Unexpected error: {exc}")
 
 
-class GenerateKeywordsDialog(QDialog):
+class GenerateKeywordsDialog(PlainDialog):
     """Modal dialog that runs the OpenFOAM keyword scan in a background thread."""
 
     def __init__(self, parent=None) -> None:

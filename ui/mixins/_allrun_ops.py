@@ -139,7 +139,9 @@ class _AllrunOpsMixin(_Base):
             return
         if not self._confirm_allrun_command(case_dir, command, covered, onwards):
             return
-        self._run_in_terminal(command, menu="allrun_step")
+        self._run_in_terminal(
+            command, menu="allrun_step", writes=[step.log for step in covered if step.log]
+        )
         dialog.refresh_states()
 
     def _confirm_allrun_command(

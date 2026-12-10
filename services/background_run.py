@@ -47,9 +47,11 @@ import os
 import re
 import shlex
 import shutil
+import stat
 import sys
 import time
 
+from foam.utils import read_foam_file, write_foam_file
 from services.case_loader import detect_time_dirs
 from services.case_paths import editable
 from services.run_log import ends_cleanly, read_tail
@@ -64,6 +66,10 @@ STOPPING_VALUES = frozenset({"writeNow", "noWriteNow", "nextWrite"})
 _STOP_AT_RE = re.compile(r"^(\s*stopAt\s+)([A-Za-z]+)(\s*;)", re.MULTILINE)
 _MODIFIABLE_RE = re.compile(r"^\s*runTimeModifiable\s+(\w+)\s*;", re.MULTILINE)
 _OFF_WORDS = frozenset({"false", "no", "off", "none", "n", "f"})
+
+
+# FoDE's own record files hold one short line or a small JSON object.
+_RECORD_READ_CHARS = 65536
 
 
 def background_supported() -> bool:
@@ -153,9 +159,15 @@ def active_run(case_dir: str, *, proc_root: str = "/proc") -> BackgroundRun | No
     removed.
     """
     path = os.path.join(case_dir, PID_FILE)
+    # The file comes with the case and is read whenever the file list is
+    # built. Only a regular file is opened, and only its start: a link to
+    # /dev/zero at the name was read for ever, and a FIFO never returned.
+    # Something else at the name is left for the run guard to report.
     try:
-        with open(path, encoding="utf-8") as f:
-            fields = f.read().split()
+        if not stat.S_ISREG(os.lstat(path).st_mode):
+            return None
+        with open(path, encoding="utf-8", errors="replace") as f:
+            fields = f.read(_RECORD_READ_CHARS).split()
     except OSError:
         return None
     try:
@@ -216,8 +228,7 @@ def request_stop(case_dir: str, run: BackgroundRun | None = None) -> str | None:
     """
     path = os.path.join(case_dir, "system", "controlDict")
     try:
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
+        text = read_foam_file(path)
         record = os.path.join(case_dir, STOP_FILE)
         if not os.path.lexists(record):
             # Exclusive: a link planted at the name is never written through.
@@ -282,8 +293,7 @@ def finish_stop(case_dir: str) -> StopReport | None:
     path = os.path.join(case_dir, "system", "controlDict")
     restored = None
     try:
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
+        text = read_foam_file(path)
         if read_stop_at(text) == "writeNow":
             _write_in_place(path, with_stop_at(text, original), case_dir)
             restored = original or "(removed)"
@@ -356,12 +366,14 @@ def _log_ends_cleanly(path: str) -> bool:
 
 def _read_record(case_dir: str) -> dict | None:
     path = os.path.join(case_dir, STOP_FILE)
-    if not os.path.exists(path):
+    if not os.path.lexists(path):
         return None
     try:
+        if not stat.S_ISREG(os.lstat(path).st_mode):
+            raise OSError("not a regular file")
         with open(path, encoding="utf-8") as f:
-            record = json.load(f)
-    except (OSError, ValueError):
+            record = json.loads(f.read(_RECORD_READ_CHARS))
+    except (OSError, ValueError, RecursionError):
         record = None
     # An unreadable record still means a stop is pending: restore endTime.
     return record if isinstance(record, dict) else {"stopAt": "endTime"}
@@ -373,10 +385,12 @@ def _write_in_place(path: str, text: str, case_dir: str) -> None:
     Not the usual write-then-rename: with ``fileModificationChecking
     inotify`` a running solver watches the file itself, and a rename would
     swap a new file in under the watch rather than modify the watched one.
+    ``write_foam_file`` does exactly that, and keeps the file's encoding and
+    line endings -- this used to read and write UTF-8 only, so a controlDict
+    with one Latin-1 byte in a comment could not be stopped at all.
     Refused (``OSError``) when *path* leads outside the case, as every write
     FoDE makes into a case is -- see services/case_paths.py.
     """
     if not editable(path, case_dir):
         raise OSError(f"{path} leads outside the case directory")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
+    write_foam_file(path, text)

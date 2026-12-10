@@ -74,6 +74,70 @@ def parse_vertices(raw: str) -> list[list[float]]:
     return result
 
 
+def _leaf_groups(text: str) -> list[tuple[int, int]]:
+    """(start, end) of what each innermost ``( ... )`` holds, in source order.
+
+    Comments and quoted strings are skipped, so a parenthesis in one opens
+    nothing.
+    """
+    groups: list[tuple[int, int]] = []
+    stack: list[list[int]] = []  # [position after "(", nested groups seen]
+    i, n = 0, len(text)
+    while i < n:
+        two = text[i:i + 2]
+        if two == "//":
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+        elif two == "/*":
+            end = text.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+        elif text[i] == '"':
+            i += 1
+            while i < n and text[i] != '"':
+                i += 2 if text[i] == "\\" else 1
+            i += 1
+        elif text[i] == "(":
+            if stack:
+                stack[-1][1] += 1
+            stack.append([i + 1, 0])
+            i += 1
+        elif text[i] == ")":
+            if stack:
+                start, nested = stack.pop()
+                if not nested:
+                    groups.append((start, i))
+            i += 1
+        else:
+            i += 1
+    return groups
+
+
+def replace_vertex_component(
+    text: str, index: int, axis: int, token: str, count: int
+) -> str | None:
+    """text with one coordinate of its index-th vertex replaced, or None.
+
+    Only that coordinate's characters change: the other vertices keep their
+    spelling, their ``$variables`` and the comments between them. text is a
+    ``vertices`` list as the source wrote it or as its node holds it.
+
+    None when the edit cannot be placed safely: the list must hold exactly
+    count innermost groups -- the number of vertices the viewer numbered --
+    so a list with something else in it (``project (0 0 0) (geometry)``, a
+    vertex the viewer could not read and skipped) is refused rather than
+    changed at the wrong index.
+    """
+    groups = _leaf_groups(text)
+    if len(groups) != count or not 0 <= index < count or axis not in (0, 1, 2):
+        return None
+    start, end = groups[index]
+    words = list(re.finditer(r"\S+", text[start:end]))
+    if len(words) != 3:
+        return None
+    a, b = words[axis].span()
+    return text[:start + a] + token + text[start + b:]
+
+
 def _parse_hex_blocks(raw: str) -> list[list[int]]:
     """Extract hex (v0 .. v7) vertex-index lists from blocks raw text."""
     result: list[list[int]] = []

@@ -15,7 +15,6 @@ import os
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QDialog,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -29,6 +28,7 @@ from PySide6.QtWidgets import (
 from i18n import tr
 from services.case_check import ERROR, CaseCheck, Finding
 from ui.case_check_text import finding_location, finding_message, severity_label, skip_message
+from ui.plain_text import PlainDialog, plain_tip
 from ui.theme import colors
 
 _DIALOG_WIDTH = 760
@@ -36,7 +36,7 @@ _DIALOG_HEIGHT = 420
 _FINDING_ROLE = Qt.ItemDataRole.UserRole
 
 
-class CaseCheckDialog(QDialog):
+class CaseCheckDialog(PlainDialog):
     """Non-modal list of a case's pre-flight findings."""
 
     recheck_requested = Signal()
@@ -116,7 +116,7 @@ class CaseCheckDialog(QDialog):
             item = QTreeWidgetItem([
                 severity_label(finding.severity), finding_location(finding), message,
             ])
-            item.setToolTip(2, message)
+            item.setToolTip(2, plain_tip(message))
             item.setData(0, _FINDING_ROLE, finding)
             if finding.severity == ERROR:
                 item.setForeground(0, QColor(palette.warning_text))

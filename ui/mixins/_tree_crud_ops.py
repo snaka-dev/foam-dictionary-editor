@@ -10,7 +10,12 @@ from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from foam.adopt import ALREADY_PRESENT, NOT_A_DICTIONARY, plan_adoption
-from foam.comment_toggle import commented_entry, is_commented_out, uncomment
+from foam.comment_toggle import (
+    commented_entry,
+    is_commented_out,
+    keep_off_comment_line,
+    uncomment,
+)
 from foam.include_resolver import ResolvedInclude
 from foam.nodes import FoamNode
 from foam.parser import OpenFoamParser, ParseError
@@ -288,6 +293,7 @@ class _TreeCrudOpsMixin(_Base):
         position = parent_node.children.index(node)
         indent = self._node_indent(node)
         new_node = commented_entry(write_node(node, indent))
+        keep_off_comment_line(parent_node, position, "    " * indent)
         self._mark_parent_modified(parent_node)
         self.state.current_model.remove_node(node)
         src_index = self.state.current_model.insert_node(parent_node, position, new_node)

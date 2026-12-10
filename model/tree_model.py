@@ -15,6 +15,7 @@ from foam.utils import (
     summarize_nonuniform_list,
 )
 from foam.value_parse import set_node_value
+from ui.plain_text import plain_tip
 from ui.theme import colors
 
 
@@ -130,7 +131,7 @@ class FoamTreeModel(QAbstractItemModel):
                         tip += "\n(only in reference case)"
                     elif ref_node is not None:
                         tip += f"\nRef: {self._display_value(ref_node)}"
-            return tip
+            return plain_tip(tip)
 
         if role == Qt.ForegroundRole and node.node_type == "unknown_raw_entry":
             return QColor(colors().unknown_entry_fg)

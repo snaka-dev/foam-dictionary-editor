@@ -392,3 +392,47 @@ class TestSurfaces:
         from services.function_templates import SURFACES_SEPARATOR
 
         assert value_problem("surfaces", f"{planes}\n{SURFACES_SEPARATOR}\n") == problem
+
+
+# ── add_include_func: a functions dictionary that shares lines with its entries ──
+
+def _functions_children(text: str) -> list[str]:
+    from foam.parser import OpenFoamParser
+
+    root = OpenFoamParser(text).parse()
+    functions = next(c for c in root.children if c.name == "functions")
+    return [c.name or str(c.value) for c in functions.children]
+
+
+def test_add_include_func_keeps_the_entries_of_a_one_line_functions():
+    from services.function_templates import add_include_func
+
+    text = 'application icoFoam;\nfunctions { Q1 { type Q; libs (fieldFunctionObjects); } }\nendTime 1;\n'
+    out = add_include_func(text, "probes1")
+    assert out is not None and "Q1 { type Q; libs (fieldFunctionObjects); }" in out
+    assert out.count("#includeFunc probes1") == 1
+    names = _functions_children(out)
+    assert names[0] == "Q1" and len(names) == 2
+    assert out.startswith("application icoFoam;\n") and out.endswith("endTime 1;\n")
+
+
+def test_add_include_func_when_the_closing_brace_shares_the_last_line():
+    from services.function_templates import add_include_func
+
+    text = "functions\n{\n    Q1 { type Q; } }\n"
+    out = add_include_func(text, "probes1")
+    assert out == "functions\n{\n    Q1 { type Q; }\n    #includeFunc probes1\n}\n"
+
+
+def test_add_include_func_opens_an_empty_one_line_functions_as_before():
+    from services.function_templates import add_include_func
+
+    assert add_include_func("functions {}\n", "probes1") == (
+        "functions\n{\n    #includeFunc probes1\n}\n"
+    )
+
+
+def test_add_include_func_refuses_a_one_line_functions_it_cannot_place():
+    from services.function_templates import add_include_func
+
+    assert add_include_func("functions { Q1 { type Q; } } // mine\n", "probes1") is None

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -13,6 +14,7 @@ from PySide6.QtWidgets import QDialog, QMessageBox
 from i18n import tr
 from services.allrun import available_scripts
 from services.background_run import (
+    PID_FILE,
     STOPPING_VALUES,
     active_run,
     background_command,
@@ -55,13 +57,17 @@ def _untypable_message(what: str) -> str:
 class _ToolsOpsMixin(_Base):
     # ── shared helpers ────────────────────────────────────────────────────────
 
-    def _run_in_terminal(self, cmd: str, menu: str | None = None) -> None:
+    def _run_in_terminal(
+        self, cmd: str, menu: str | None = None, writes: Iterable[str] = ()
+    ) -> None:
         """Send cmd to the terminal panel and bring the terminal tab to front.
 
         *menu* is the key of the FoDE action that sends it (``run_tool:<tool>``,
         ``run_solver``, ``restore_0``, ``run_allrun``, ``run_allclean``,
         ``clean_case``, ``post_process``, ``allrun_step``,
         ``add_function_object_run``); Lesson Recording words it from the key.
+        *writes* names case-root files the command writes that its text does
+        not show as ``log.<name>`` (an Allrun step's log).
         """
         # Every caller already checked `self.terminal_panel is not None`.
         assert self.terminal_panel is not None
@@ -71,7 +77,9 @@ class _ToolsOpsMixin(_Base):
         if case_dir and not self.terminal_panel.ensure_directory(case_dir):
             self._error(tr("Terminal"), _untypable_message(case_dir))
             return
-        if case_dir and (linked := unsafe_log_targets(cmd, case_dir)):
+        # A background run's record file is written by the shell too.
+        hidden = [*writes, *([PID_FILE] if PID_FILE in cmd else [])]
+        if case_dir and (linked := unsafe_log_targets(cmd, case_dir, hidden)):
             self._error(
                 tr("Terminal"),
                 tr(
@@ -211,12 +219,21 @@ class _ToolsOpsMixin(_Base):
         )
         prefix_option: tuple[str, str, bool] | None = None
         if os.path.isdir(os.path.join(self.state.current_case_dir, "0.orig")):
-            # Offer the standard remedy: start from a fresh 0/ copy.
+            # Offer the standard remedy: start from a fresh 0/ copy. Ticked
+            # only when there is no 0/ to lose: the command deletes 0/, and a
+            # box ticked for the user deleted the boundary conditions they had
+            # edited there since the copy, on a plain OK.
+            has_zero = os.path.lexists(os.path.join(self.state.current_case_dir, "0"))
             prefix_option = (
                 tr("Restore 0/ from 0.orig/ first (start from clean initial fields)"),
                 "rm -rf 0 && cp -r 0.orig 0 && ",
-                True,
+                not has_zero,
             )
+            if has_zero:
+                warning += "\n" + tr(
+                    "Restoring 0/ first deletes it, with every edit made there "
+                    "since it was copied from 0.orig/."
+                )
         else:
             warning += "\n" + tr("This case has no 0.orig/ backup to restore from.")
         self._run_tool_with_options("setFields", warning, prefix_option)

@@ -265,3 +265,63 @@ class TestFormatEmbeddedValue:
 
     def test_unknown_type_falls_back_to_value_when_no_raw(self):
         assert format_embedded_value("word", "parsed", None) == "parsed"
+
+
+# ── format_scalar: a number the file gave reads back as itself ──
+
+def test_format_scalar_keeps_digits_past_the_short_form():
+    from foam.utils import format_scalar
+
+    for text in ("0.3333333333333333", "1.2345678901234567e-05", "123456789.12345678"):
+        value = float(text)
+        assert float(format_scalar(value)) == value
+
+
+def test_format_scalar_stays_short_when_short_is_exact():
+    from foam.utils import format_scalar
+
+    assert format_scalar(0.1) == "0.1"
+    assert format_scalar(1e-05) == "1e-05"
+    assert format_scalar(2.0) == "2"
+    assert format_scalar(float("nan")) == "nan"
+
+
+def test_format_scalar_drops_arithmetic_noise_from_a_computed_value():
+    from foam.utils import format_scalar
+
+    assert format_scalar(0.1 + 0.2, computed=True) == "0.3"
+    assert format_scalar(0.1 + 0.2) == "0.30000000000000004"
+
+
+# ── compile_case_pattern: a pattern from a case file must not hang the matcher ──
+
+@pytest.mark.parametrize("text", [
+    ".*", "wall.*", "(inlet|outlet)", "(left|right)Wall.*", "patch[0-9]+", "proc.*_[0-9]{1,3}",
+    "(inlet|outlet)(Upper|Lower)?",
+])
+def test_compile_case_pattern_accepts_what_cases_write(text):
+    from foam.utils import compile_case_pattern
+
+    assert compile_case_pattern(text) is not None
+
+
+@pytest.mark.parametrize("text", [
+    "(a+)+b", "(a*)*b", "(a|aa)+b", "((a+)x?)+b", "(?:a+){2,}b", "(", "a" * 2000,
+])
+def test_compile_case_pattern_refuses_what_backtracks_without_end(text):
+    from foam.utils import compile_case_pattern
+
+    assert compile_case_pattern(text) is None
+
+
+def test_case_pattern_sites_return_at_once_on_a_hostile_key():
+    import time
+
+    from foam.extrude_preview import _name_matcher
+    from foam.snappy_hex_mesh_extractor import _match_name
+
+    name = "a" * 40
+    start = time.monotonic()
+    assert _match_name('"(a+)+b"', [name]) is None
+    assert _name_matcher("(a+)+b")(name) is False
+    assert time.monotonic() - start < 1.0
