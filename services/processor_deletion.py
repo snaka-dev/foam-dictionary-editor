@@ -64,6 +64,10 @@ class DeletionProblem:
     - ``files_wrong_size``: an ``internalField`` whose value count is not the
       mesh's (each entry "file: in file ≠ mesh") -- a complete file left
       from a run on another mesh;
+    - ``files_older``: the root copy was last written before the processor
+      copies were -- it is what an earlier run left there, not these
+      results reconstructed (a serial run, then decomposePar and a parallel
+      run over the same times, and no reconstructPar since);
     - ``processes_running``: something other than FoDE is working in the
       case right now (``detail``: "name (pid N)"), so what is on disk may
       still be changing;
@@ -185,6 +189,34 @@ def _processor_copy(case_dir: str, dirs: Iterable[str], time: str, rel: str) -> 
             if os.path.isfile(path):
                 return path
     return None
+
+
+# A reconstructed file is written after the processor files it was made from.
+# The margin absorbs file systems that keep times to the second.
+_OLDER_MARGIN_NS = 2_000_000_000
+
+
+def _older_than_processor_copies(
+    case_dir: str, time: str, present: Iterable[str], dirs: Iterable[str]
+) -> list[str]:
+    """The root files under *time* last written before their processor copies."""
+    older = []
+    for rel in sorted(present):
+        plain = plain_name(rel)
+        try:
+            root_ns = os.stat(os.path.join(case_dir, time, rel)).st_mtime_ns
+        except OSError:
+            continue
+        newest = 0
+        for d in dirs:
+            for name in (plain, plain + ".gz"):
+                try:
+                    newest = max(newest, os.stat(os.path.join(case_dir, d, time, name)).st_mtime_ns)
+                except OSError:
+                    pass
+        if newest > root_ns + _OLDER_MARGIN_NS:
+            older.append(rel)
+    return older
 
 
 def _soundness_problems(
@@ -337,6 +369,11 @@ def check_processor_deletion(case_dir: str, *, keep_latest: bool = False) -> Del
             holders.setdefault(t, []).append(d)
             files.setdefault(t, set()).update(_files_under(os.path.join(proc, t)))
 
+    # The time decomposePar started from: its processor files were made from
+    # the root's, so there the root is rightly the older copy.
+    every_time = set().union(*(_times_of(os.path.join(case_dir, d)) for d in dirs))
+    decomposed_from = min(every_time, key=float) if every_time else None
+
     meshes = _RootMeshes(case_dir)
     unverified: list[tuple[str, str]] = []
     for t in sorted(holders, key=float):
@@ -352,6 +389,10 @@ def check_processor_deletion(case_dir: str, *, keep_latest: bool = False) -> Del
         }
         found, unread = _soundness_problems(case_dir, t, present, holders[t], meshes)
         problems += found
+        if t != decomposed_from:
+            older = _older_than_processor_copies(case_dir, t, present, holders[t])
+            if older:
+                problems.append(DeletionProblem("files_older", t, tuple(older)))
         unverified += [(t, rel) for rel in unread]
     unverified_bytes = 0
     for t, rel in unverified:

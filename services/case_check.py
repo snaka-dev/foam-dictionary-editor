@@ -39,7 +39,7 @@ from foam.nodes import FoamNode
 from foam.parser import parse_or_none
 from foam.related_mesh import RelatedMesh, read_related_mesh
 from foam.tree_utils import find_child, resolve_scalar, resolve_vector
-from foam.utils import plain_name
+from foam.utils import compile_case_pattern, plain_name
 from foam.var_resolver import build_var_map
 from services.case_group import merge_lines
 from services.case_loader import field_files
@@ -514,9 +514,8 @@ def _field_entries(
             continue
         name = child.name
         if name.startswith('"'):
-            try:
-                pattern = re.compile(name.strip('"'))
-            except re.error:
+            pattern = compile_case_pattern(name.strip('"'))
+            if pattern is None:
                 return None
             entries.regex.append((pattern, child))
             continue

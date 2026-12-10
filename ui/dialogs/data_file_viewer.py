@@ -18,7 +18,6 @@ import os
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QTextOption
 from PySide6.QtWidgets import (
-    QDialog,
     QHBoxLayout,
     QLabel,
     QPlainTextEdit,
@@ -29,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from i18n import tr
 from ui.fonts import monospace_font
+from ui.plain_text import PlainDialog
 
 # A file up to this size is shown whole.
 FULL_LIMIT = 16 * 1024 * 1024
@@ -91,7 +91,7 @@ def show_in_folder(path: str) -> None:
     QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(path)))
 
 
-class DataFileViewer(QDialog):
+class DataFileViewer(PlainDialog):
     """Non-modal, read-only view of one data file, with Reload."""
 
     def __init__(self, path: str, parent: QWidget | None = None) -> None:

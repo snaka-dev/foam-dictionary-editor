@@ -5,7 +5,6 @@ from __future__ import annotations
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
-    QDialog,
     QDialogButtonBox,
     QGridLayout,
     QGroupBox,
@@ -17,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from i18n import tr
+from ui.plain_text import PlainDialog
 from ui.theme import colors
 
 # Sections defined as (i18n_key, [(action_key, shortcut), ...])
@@ -123,7 +123,7 @@ def _split_into_columns(
     return columns
 
 
-class KeyboardShortcutsDialog(QDialog):
+class KeyboardShortcutsDialog(PlainDialog):
     """Reference list of the application's shortcuts.
 
     The list has outgrown a single column that fits on screen: at an 11 pt

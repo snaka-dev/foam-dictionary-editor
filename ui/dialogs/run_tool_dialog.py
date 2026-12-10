@@ -7,7 +7,6 @@ import os
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
-    QDialog,
     QFileDialog,
     QFormLayout,
     QFrame,
@@ -22,11 +21,12 @@ from PySide6.QtWidgets import (
 from i18n import tr
 from services.tool_options import OptionValue, ToolSpec, build_command
 from ui.label_fit import fit_dialog_once
+from ui.plain_text import PlainDialog
 
 _DIALOG_WIDTH = 560
 
 
-class RunToolDialog(QDialog):
+class RunToolDialog(PlainDialog):
     """Generic options dialog for the Tools-menu "Run *" actions.
 
     Built from a ``services/tool_options.ToolSpec``: bool options become

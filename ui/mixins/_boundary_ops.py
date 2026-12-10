@@ -2,6 +2,7 @@
 # Copyright (C) 2025-2026 Shinji NAKAGAWA
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -18,12 +19,16 @@ from foam.boundary_patch import (
     set_patch_children,
 )
 from foam.nodes import FoamNode
+from foam.utils import read_foam_file
 from i18n import tr
 from model.boundary_model import extract_boundary
 from services.case_loader import FIELD_DIRS
 from ui.dialogs.boundary_edit_dialog import BoundaryEditDialog
 from ui.dialogs.rename_boundary_dialog import RenameBoundaryDialog
 from ui.layout_constants import STATUS_NORMAL, STATUS_SHORT, STATUS_WARNING
+
+# A patch list is a few kilobytes; anything far larger is not read for a note.
+_MESH_BOUNDARY_MAX_BYTES = 8 * 1024 * 1024
 
 if TYPE_CHECKING:
     from ui.mixins._protocol import MainWindowProtocol as _Base
@@ -232,8 +237,11 @@ class _BoundaryOpsMixin(_Base):
         )
 
     def _on_rename_boundary_by_name(self, old_name: str) -> None:
-        # Ensure all loaded files are parsed
-        for path in list(self.state.file_buffers):
+        # Every file the case lists, opened yet or not: a rename that reached
+        # only the files already looked at left the old name in the others,
+        # and the solver then rejects the case.
+        listed = [*self.state.file_buffers, *self.file_list_panel.file_paths()]
+        for path in dict.fromkeys(listed):
             if path not in self.state.parsed_roots:
                 self._cache_parsed_root(path)
 
@@ -260,8 +268,28 @@ class _BoundaryOpsMixin(_Base):
                 "the patch keeps its old name there."
             ).format(files=", ".join(sorted(Path(p).name for p in left)))
 
+        if self._mesh_names_patch(old_name):
+            # The mesh's own patch list is not a dictionary FoDE edits entry
+            # by entry, so it is said rather than left to be found by the solver.
+            left_note = (left_note + "\n\n" if left_note else "") + tr(
+                "The mesh (constant/polyMesh/boundary) also names this patch and "
+                "is not changed here. Rename it there too, or rebuild the mesh "
+                "(blockMesh) after renaming it in blockMeshDict."
+            )
+
+        # Names the new one must not be: a second patch of the same name in
+        # one file makes it unreadable, and nothing can tell the two apart.
+        taken = {
+            sibling.name
+            for nodes in targets.values()
+            for node in nodes
+            if node.parent is not None
+            for sibling in node.parent.children
+            if sibling is not node and sibling.name
+        }
         dlg = RenameBoundaryDialog(
-            old_name, targets, self.state.current_case_dir or "", self, left_note=left_note
+            old_name, targets, self.state.current_case_dir or "", self,
+            left_note=left_note, taken=taken,
         )
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
@@ -286,6 +314,19 @@ class _BoundaryOpsMixin(_Base):
             ) + self._left_read_only_note(left),
             STATUS_WARNING if left else STATUS_NORMAL,
         )
+
+    def _mesh_names_patch(self, name: str) -> bool:
+        """Whether constant/polyMesh/boundary has a patch called *name*."""
+        if not self.state.current_case_dir:
+            return False
+        path = Path(self.state.current_case_dir) / "constant" / "polyMesh" / "boundary"
+        try:
+            if not path.is_file() or path.stat().st_size > _MESH_BOUNDARY_MAX_BYTES:
+                return False
+            text = read_foam_file(path)
+        except OSError:
+            return False
+        return re.search(r"^\s*" + re.escape(name) + r"\s*(?:\{|$)", text, re.MULTILINE) is not None
 
     def _on_patch_selected(self, path: str, patch_name: str) -> None:
         if path != self.state.current_file:

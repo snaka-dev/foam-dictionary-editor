@@ -710,3 +710,46 @@ def test_boundary_without_its_semicolon_reaches_the_viewer():
         "outlet": ("patch", [[1, 2, 6, 5]]),
         "walls": ("wall", [[0, 4, 7, 3], [2, 3, 7, 6]]),
     }
+
+
+# ── replace_vertex_component: one coordinate, nothing else ───────────────────
+
+_VERTICES_SRC = (
+    "vertices\n(\n    (0 0 0)     // origin (not a vertex)\n    ($xMax 0 0)\n"
+    "    /* (9 9 9) */\n    (1 1 0.3333333333333333)\n);"
+)
+
+
+def test_replace_vertex_component_changes_only_that_coordinate():
+    from foam.block_mesh_extractor import replace_vertex_component
+
+    out = replace_vertex_component(_VERTICES_SRC, 2, 0, "1.2", 3)
+    assert out == _VERTICES_SRC.replace("(1 1 0.33", "(1.2 1 0.33")
+
+
+def test_replace_vertex_component_keeps_variables_of_other_coordinates():
+    from foam.block_mesh_extractor import replace_vertex_component
+
+    out = replace_vertex_component(_VERTICES_SRC, 1, 2, "5", 3)
+    assert "($xMax 0 5)" in out
+
+
+@pytest.mark.parametrize(
+    "text, count",
+    [
+        ("(0 0 0) project (1 0 0) (cylinder) (1 1 0)", 3),  # a group that is no vertex
+        ("(0 0 0) (1 0 0)", 3),  # fewer groups than the viewer numbered
+        ("(0 0 0) (1 0) (1 1 0)", 3),  # the target is not three words
+    ],
+)
+def test_replace_vertex_component_refuses_what_it_cannot_place(text, count):
+    from foam.block_mesh_extractor import replace_vertex_component
+
+    assert replace_vertex_component(text, 1, 0, "7", count) is None
+
+
+def test_replace_vertex_component_refuses_a_bad_index_or_axis():
+    from foam.block_mesh_extractor import replace_vertex_component
+
+    assert replace_vertex_component("(0 0 0)", 1, 0, "7", 1) is None
+    assert replace_vertex_component("(0 0 0)", 0, 3, "7", 1) is None

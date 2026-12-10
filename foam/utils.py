@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import bisect
+import codecs
 import gzip
 import os
 import re
@@ -10,6 +11,11 @@ import stat
 import tempfile
 import zlib
 from pathlib import Path
+
+try:  # the parser behind re.compile: re._parser since 3.11, sre_parse before
+    from re import _parser as _regex_parser  # type: ignore[attr-defined]
+except ImportError:  # pragma: no cover
+    import sre_parse as _regex_parser
 
 from foam.nodes import FoamNode, NodeType
 
@@ -195,17 +201,47 @@ def is_binary_foam_file(path: str | Path) -> bool:
     numbers. The first megabyte is examined, which a binary list fills with
     raw bytes long before; an unreadable file is not binary.
     """
-    p = Path(path)
     try:
-        data = _read_bytes(p, _BINARY_SCAN_BYTES)
+        data = _read_bytes(Path(path), _BINARY_SCAN_BYTES)
     except (OSError, EOFError, zlib.error):
         return False
+    return _is_binary_foam_data(data)
+
+
+def _is_binary_foam_data(data: bytes) -> bool:
     if not _BINARY_FORMAT_RE.search(data[:_BINARY_HEADER_BYTES]):
         return False
     if len(data) == _BINARY_SCAN_BYTES:
         # The cut can fall inside a multi-byte character; drop the ragged end.
         data = data[: data.rfind(b"\n") + 1]
     return not _is_clean_text(data)
+
+
+def _encode_as_utf8(error: UnicodeError) -> tuple[bytes, int]:
+    if not isinstance(error, UnicodeEncodeError):
+        raise error
+    return error.object[error.start:error.end].encode("utf-8"), error.end
+
+
+# For str.encode(errors=...): a character the encoding cannot hold is written
+# as UTF-8 instead of failing the whole text.
+_KEEP_BYTES = "fode-keep-bytes"
+codecs.register_error(_KEEP_BYTES, _encode_as_utf8)
+
+
+def holds_raw_bytes(path: str | Path) -> bool:
+    """True for a file a text buffer cannot carry: binary data of any kind.
+
+    A binary field file (``is_binary_foam_file``), or any other file with a
+    NUL byte in its first megabyte -- a binary STL listed as an extra file.
+    Read as text, such a file is changed by the read itself (newline
+    translation, the editor widget), so even an unedited save rewrites it.
+    """
+    try:
+        data = _read_bytes(Path(path), _BINARY_SCAN_BYTES)
+    except (OSError, EOFError, zlib.error):
+        return False
+    return b"\0" in data or _is_binary_foam_data(data)
 
 
 def disk_text_format(path: str | Path) -> tuple[str, str]:
@@ -250,8 +286,10 @@ def write_foam_file(
     The encoding and line endings are those of the file being replaced (see
     ``disk_text_format``), or of *like* for a new file made from another (a
     backup, a duplicate): a save used to turn every non-UTF-8 byte into two
-    and every CRLF into LF. Text the old encoding cannot hold -- characters
-    typed into a file read as latin-1 -- is written as UTF-8.
+    and every CRLF into LF. Characters the old encoding cannot hold -- typed
+    into a file read as latin-1 -- are written as UTF-8, each on its own: the
+    bytes the file already had stay as they are. (Writing the whole text as
+    UTF-8 instead encoded every one of those bytes a second time.)
 
     *exclusive* creates the file and fails with ``FileExistsError`` if any
     entry already has the name -- a dangling symlink included, which a plain
@@ -271,10 +309,7 @@ def write_foam_file(
     encoding, newline = disk_text_format(like if like is not None else p)
     if newline != "\n":
         text = text.replace("\r\n", "\n").replace("\n", newline)
-    try:
-        raw = text.encode(encoding)
-    except UnicodeEncodeError:
-        raw = text.encode("utf-8")
+    raw = text.encode(encoding, errors=_KEEP_BYTES)
     data = gzip.compress(raw) if compress else raw
     if exclusive:
         with open(p, "xb") as f:
@@ -390,7 +425,73 @@ def is_number(text: str) -> bool:
         return False
 
 
-def format_scalar(value) -> str:
+_MAX_CASE_PATTERN_CHARS = 1000
+
+
+def _repeats_inside(items, inside_repeat: bool) -> bool:
+    """Whether a parsed pattern nests an open-ended repeat in another, or
+    puts alternatives inside one -- the two shapes that backtrack without end."""
+    for op, arg in items:
+        name = str(op)
+        if name in {"MAX_REPEAT", "MIN_REPEAT", "POSSESSIVE_REPEAT"}:
+            low, high, body = arg
+            open_ended = int(high) > 100  # MAXREPEAT, or a count that acts like it
+            if open_ended and inside_repeat:
+                return True
+            if _repeats_inside(body, inside_repeat or open_ended):
+                return True
+        elif name == "BRANCH":
+            if inside_repeat:
+                return True
+            if any(_repeats_inside(branch, inside_repeat) for branch in arg[1]):
+                return True
+        elif name in {"SUBPATTERN", "ATOMIC_GROUP"}:
+            if _repeats_inside(arg[-1], inside_repeat):
+                return True
+        elif name in {"ASSERT", "ASSERT_NOT"}:
+            if _repeats_inside(arg[1], inside_repeat):
+                return True
+        elif name == "GROUPREF_EXISTS":
+            if any(part is not None and _repeats_inside(part, inside_repeat) for part in arg[1:]):
+                return True
+    return False
+
+
+def compile_case_pattern(text: str) -> re.Pattern[str] | None:
+    """Compile a regular expression a case file wrote (a quoted key, a
+    ``"wall.*"`` patch name), or None when it cannot be used.
+
+    Python's matcher has no time limit, and a dictionary from someone else
+    can hold ``"(a+)+b"``: matched against one long name it never returns,
+    and FoDE with it. So a pattern that repeats a repeat, or repeats a choice,
+    is not run -- it is treated as one FoDE cannot read, the same as a pattern
+    with a syntax error. The patterns cases really use (``".*"``,
+    ``"(inlet|outlet)"``, ``"wall.*"``) have neither shape.
+    """
+    if len(text) > _MAX_CASE_PATTERN_CHARS:
+        return None
+    try:
+        parsed = _regex_parser.parse(text)
+        if _repeats_inside(parsed, False):
+            return None
+        return re.compile(text)
+    except (re.error, RecursionError, OverflowError):
+        return None
+
+
+def format_scalar(value, *, computed: bool = False) -> str:
+    """Write a number as text.
+
+    A float the file gave is written so that it reads back as the same
+    number: in ``SCALAR_FORMAT_PRECISION`` digits when those are enough, in
+    full otherwise. Everything used to be cut to those digits, so editing one
+    component of ``(0.3333333333333333 0 0)`` shortened the others too, and a
+    coordinate pasted from a script lost its last digits to an unrelated edit.
+
+    *computed* is for a value FoDE worked out itself (a table cell divided by
+    ``scale``): there the digits past the precision are arithmetic noise --
+    ``0.30000000000000004`` -- and are dropped.
+    """
     if isinstance(value, int):
         return str(value)
     if isinstance(value, float):
@@ -399,7 +500,10 @@ def format_scalar(value) -> str:
         # and ``str(int(-1e30))`` is a 31-digit number nobody typed.
         if value.is_integer() and abs(value) < _WHOLE_NUMBER_LIMIT:
             return str(int(value))
-        return f"{value:.{SCALAR_FORMAT_PRECISION}g}"
+        short = f"{value:.{SCALAR_FORMAT_PRECISION}g}"
+        if computed or float(short) == value or value != value:
+            return short
+        return repr(value)
     return str(value)
 
 

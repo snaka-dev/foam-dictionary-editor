@@ -6,7 +6,6 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -21,13 +20,14 @@ from PySide6.QtWidgets import (
 
 from i18n import tr
 from services.case_files_config import DirEntry
+from ui.plain_text import PlainDialog
 from ui.widgets._checkable_list import checked_items, set_all_check_states
 
 _DIALOG_WIDTH = 520
 _DIALOG_HEIGHT = 380
 
 
-class ManageExtraFilesDialog(QDialog):
+class ManageExtraFilesDialog(PlainDialog):
     def __init__(
         self,
         extra_files: list[str],

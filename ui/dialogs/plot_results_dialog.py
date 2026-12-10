@@ -98,6 +98,7 @@ from services.plot_spec import (
     spec_to_json,
 )
 from ui.dialogs.data_file_viewer import DataFileViewer, show_in_folder
+from ui.plain_text import PlainDialog, plain_tip
 from ui.widgets.flow_layout import FlowLayout
 
 _ROLE = Qt.ItemDataRole.UserRole
@@ -346,7 +347,7 @@ class _AxisFields:
         self.log.setChecked(axis.log)
 
 
-class PlotResultsDialog(QDialog):
+class PlotResultsDialog(PlainDialog):
     """Non-modal plot window over one or more cases' text output.
 
     ``file_saved(kind, path, settings)`` is emitted after each file the user
@@ -745,7 +746,7 @@ class PlotResultsDialog(QDialog):
     def _add_case_item(self, case_dir: str) -> QTreeWidgetItem:
         item = QTreeWidgetItem([case_label(case_dir)])
         item.setData(0, _ROLE, ("case", case_dir))
-        item.setToolTip(0, case_dir)
+        item.setToolTip(0, plain_tip(case_dir))
         self.tree.addTopLevelItem(item)
         sources = self._sources[case_dir]
         if not sources:
@@ -755,7 +756,7 @@ class PlotResultsDialog(QDialog):
         for src in sources:
             child = QTreeWidgetItem([src.title])
             child.setData(0, _ROLE, ("source", case_dir, src.key))
-            child.setToolTip(0, self._source_tooltip(case_dir, src))
+            child.setToolTip(0, plain_tip(self._source_tooltip(case_dir, src)))
             # A placeholder, so the row can be expanded before its file is read.
             child.addChild(QTreeWidgetItem())
             item.addChild(child)
@@ -1547,7 +1548,7 @@ class PlotResultsDialog(QDialog):
                     continue
                 src = self._source(data[1], data[2])
                 if src is not None and src.kind == "profile":
-                    child.setToolTip(0, self._source_tooltip(data[1], src))
+                    child.setToolTip(0, plain_tip(self._source_tooltip(data[1], src)))
 
     # ── animation ───────────────────────────────────────────────────────────
 

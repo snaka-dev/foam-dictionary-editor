@@ -2,11 +2,11 @@
 # Copyright (C) 2025-2026 Shinji NAKAGAWA
 from __future__ import annotations
 
+from collections.abc import Collection
 from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -19,13 +19,14 @@ from PySide6.QtWidgets import (
 
 from foam.nodes import FoamNode
 from i18n import tr
+from ui.plain_text import PlainDialog
 from ui.widgets._checkable_list import checked_items, set_all_check_states
 
 _DIALOG_WIDTH = 520
 _DIALOG_HEIGHT = 360
 
 
-class RenameBoundaryDialog(QDialog):
+class RenameBoundaryDialog(PlainDialog):
     def __init__(
         self,
         old_name: str,
@@ -33,12 +34,14 @@ class RenameBoundaryDialog(QDialog):
         case_dir: str,
         parent: QWidget | None = None,
         left_note: str = "",
+        taken: Collection[str] = (),
     ):
         super().__init__(parent)
         self.setWindowTitle(tr("Rename Boundary"))
         self.resize(_DIALOG_WIDTH, _DIALOG_HEIGHT)
 
         self._old_name = old_name
+        self._taken = frozenset(taken)
         self._new_name: str = ""
         self._selected_paths: list[str] = []
 
@@ -92,6 +95,11 @@ class RenameBoundaryDialog(QDialog):
             self._list.addItem(item)
         layout.addWidget(self._list)
 
+        self._taken_label = QLabel()
+        self._taken_label.setWordWrap(True)
+        self._taken_label.hide()
+        layout.addWidget(self._taken_label)
+
         bottom = QHBoxLayout()
         bottom.addStretch()
         self._rename_btn = QPushButton()
@@ -120,7 +128,12 @@ class RenameBoundaryDialog(QDialog):
     def _update_rename_btn(self) -> None:
         new = self._name_edit.text().strip()
         n = len(checked_items(self._list))
-        valid = bool(new) and new != self._old_name and n > 0
+        exists = new in self._taken
+        self._taken_label.setText(
+            tr('A boundary named "{name}" already exists there.').format(name=new) if exists else ""
+        )
+        self._taken_label.setVisible(exists)
+        valid = bool(new) and new != self._old_name and n > 0 and not exists
         self._rename_btn.setText(tr("Rename ({n} file{s})").format(n=n, s="s" if n != 1 else ""))
         self._rename_btn.setEnabled(valid)
 

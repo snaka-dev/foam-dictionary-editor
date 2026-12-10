@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import QDialog, QMessageBox
 
 from i18n import tr
-from services.foam_monitor import patched_foam_monitor
+from services.foam_monitor import patched_foam_monitor, unsafe_monitor_input
 from ui.dialogs.foam_monitor_dialog import FoamMonitorDialog
 
 if TYPE_CHECKING:
@@ -43,6 +43,27 @@ class _FoamMonitorOpsMixin(_Base):
                 self,
                 tr("File not found"),
                 tr("File not found:") + f"\n{file_path}",
+            )
+            return
+        unsafe = unsafe_monitor_input(file_path)
+        if unsafe is not None:
+            # foamMonitor would copy this text into a gnuplot script as written.
+            QMessageBox.warning(
+                self,
+                tr("foamMonitor not started"),
+                (
+                    tr("The file's path contains a quote, a backquote, a backslash or a control character.")
+                    if unsafe == "path"
+                    else tr(
+                        "The file's column headings (its last # line) contain a quote, "
+                        "a backquote, a backslash or a control character."
+                    )
+                )
+                + "\n\n"
+                + tr(
+                    "foamMonitor would pass that text to gnuplot as commands, so it was not started."
+                )
+                + f"\n\n{file_path}",
             )
             return
         self.state.foam_monitor.last_file = file_path

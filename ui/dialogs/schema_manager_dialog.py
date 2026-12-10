@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtWidgets import (
-    QDialog,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -18,12 +17,13 @@ from PySide6.QtWidgets import (
 
 from i18n import tr
 from schemas import apply_schema_modules, get_schema_modules, save_current_config
+from ui.plain_text import PlainDialog
 
 _DIALOG_WIDTH = 600
 _DIALOG_HEIGHT = 450
 
 
-class SchemaManagerDialog(QDialog):
+class SchemaManagerDialog(PlainDialog):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setWindowTitle(tr("Schema Module Manager"))

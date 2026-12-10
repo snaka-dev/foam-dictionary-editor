@@ -16,7 +16,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QColorDialog,
     QComboBox,
-    QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
@@ -32,6 +31,7 @@ from PySide6.QtWidgets import (
 from i18n import tr
 from services.plot_spec import LINESTYLES, MARKERS, Series, valid_scale, valid_shift
 from ui.label_fit import fit_dialog, fit_dialog_once
+from ui.plain_text import PlainDialog
 from ui.theme import colors
 
 
@@ -64,7 +64,7 @@ def _marker_names() -> dict[str, str]:
     return names
 
 
-class LineSettingsDialog(QDialog):
+class LineSettingsDialog(PlainDialog):
     """Edit one plotted line; :meth:`apply_to` writes the result back."""
 
     def __init__(

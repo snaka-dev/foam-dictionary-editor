@@ -24,6 +24,7 @@ from app_config import get_app_config
 from i18n import tr
 from ui.dialogs.about_dialog import DISCLAIMER
 from ui.label_fit import fit_dialog_once
+from ui.plain_text import PlainDialog
 from ui.theme import colors
 
 _DIALOG_WIDTH = 540
@@ -49,6 +50,7 @@ _OPENCFD_LINKS = [
 
 def _link_label(url: str, text: str) -> QLabel:
     label = QLabel(f'<a href="{url}">{text}</a>')
+    label.setTextFormat(Qt.TextFormat.RichText)  # said outright: see ui/plain_text.py
     label.setOpenExternalLinks(True)
     return label
 
@@ -72,7 +74,7 @@ def _make_resource_group(title: str, description: str, links: list[tuple[str, st
 
 # ── Add/Edit link dialog ───────────────────────────────────────────────────────
 
-class _LinkEditDialog(QDialog):
+class _LinkEditDialog(PlainDialog):
     def __init__(self, parent: QWidget | None = None, label: str = "", url: str = ""):
         super().__init__(parent)
         self.setWindowTitle(tr("Link"))
@@ -242,7 +244,7 @@ class _MyLinksTab(QWidget):
 
 # ── Main dialog ───────────────────────────────────────────────────────────────
 
-class OpenFOAMResourcesDialog(QDialog):
+class OpenFOAMResourcesDialog(PlainDialog):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setWindowTitle(tr("Resources"))

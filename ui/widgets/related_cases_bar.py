@@ -14,6 +14,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QSizePolicy, QVBoxLayout
 
 from ui.fonts import small_font
+from ui.plain_text import plain_tip
 from ui.theme import colors
 
 
@@ -52,7 +53,7 @@ class RelatedCasesBar(QFrame):
             button = QPushButton(label)
             button.setFlat(True)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setToolTip(path)
+            button.setToolTip(plain_tip(path))
             button.setMinimumWidth(0)
             button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             button.setStyleSheet(

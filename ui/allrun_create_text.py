@@ -23,6 +23,7 @@ def mark_label(mark: str) -> str:
         ac.MARK_RESTORE: tr("added"),
         ac.MARK_PARALLEL_ONLY: tr("Allrun-parallel only"),
         ac.MARK_USER: tr("added by you"),
+        ac.MARK_NOT_OPENFOAM: tr("not an OpenFOAM application?"),
     }
     return labels.get(mark, mark)
 
@@ -77,6 +78,12 @@ def mark_detail(mark: str) -> str:
         return tr(
             "Added by you. An OpenFOAM application is written with runApplication, "
             "so it writes a log; anything else is written as you typed it."
+        )
+    if mark == ac.MARK_NOT_OPENFOAM:
+        return tr(
+            "Its log names a program FoDE does not know as an OpenFOAM "
+            "application, so it is unticked. A log is a text file and can name "
+            "any command: tick it only if you know what it runs."
         )
     if mark == ac.MARK_RESTORE:
         return tr(

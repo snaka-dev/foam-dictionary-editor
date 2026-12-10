@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -16,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from foam.utils import format_size
 from i18n import tr
+from ui.plain_text import PlainDialog
 from ui.widgets._checkable_list import checked_items, set_all_check_states
 
 _DIALOG_WIDTH = 560
@@ -23,7 +23,7 @@ _DIALOG_HEIGHT = 400
 
 
 
-class CleanBackupsDialog(QDialog):
+class CleanBackupsDialog(PlainDialog):
     def __init__(
         self,
         backups: list[tuple[str, str, int]],

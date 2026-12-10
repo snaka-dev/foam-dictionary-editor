@@ -527,6 +527,9 @@ def function_names(control_dict_text: str) -> set[str]:
     return names
 
 
+_EMPTY_FUNCTIONS_RE = re.compile(r"\s*functions\s*\{\s*\}\s*")
+
+
 def add_include_func(control_dict_text: str, name: str) -> str | None:
     """*control_dict_text* with ``#includeFunc <name>`` in its ``functions``.
 
@@ -548,9 +551,21 @@ def add_include_func(control_dict_text: str, name: str) -> str | None:
         first, last = node.source_line, node.source_end_line
         if first <= 0 or last < first:
             return None
-        if first == last:
+        end_line = lines[last - 1]
+        if first == last and _EMPTY_FUNCTIONS_RE.fullmatch(end_line):
             # functions {} on one line: open it up.
             lines[first - 1 : last] = ["functions", "{", line, "}"]
+            return "\n".join(lines)
+        closes = end_line.rstrip().endswith("}") and "//" not in end_line and "/*" not in end_line
+        before = end_line[: end_line.rindex("}")].rstrip() if closes else ""
+        if before:
+            # The closing brace shares its line with entries -- the whole of
+            # `functions { Q1 { type Q; } }`, or its last line. Only the brace
+            # moves down; replacing the line, as was done for a one-line
+            # dictionary, deleted the function objects written on it.
+            lines[last - 1 : last] = [before, line, end_line[end_line.rindex("}"):]]
+        elif first == last:
+            return None  # one line, and not one this can add to safely
         else:
             lines.insert(last - 1, line)
         return "\n".join(lines)

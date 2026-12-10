@@ -52,6 +52,23 @@ def commented_entry(text: str) -> FoamNode:
     return node
 
 
+def keep_off_comment_line(parent: FoamNode, position: int, indent: str) -> None:
+    """Start a new line after ``parent.children[position]``, about to become a comment.
+
+    A ``//`` comment runs to the end of its line, so whatever shares the line
+    with the entry would become part of the comment: the next entry of
+    ``x1 14; x2 6;``, or the closing brace of ``p { solver PCG; }``. The next
+    entry -- or, after the last one, the block's closing brace -- is moved to
+    a line of its own first. *indent* is the whitespace the next entry gets.
+    """
+    following = parent.children[position + 1:]
+    if following:
+        if "\n" not in "".join(following[0].leading_trivia):
+            following[0].leading_trivia = ["\n", indent]
+    elif parent.closing_trivia and "\n" not in "".join(parent.closing_trivia):
+        parent.closing_trivia = ["\n"]
+
+
 def is_commented_out(node: FoamNode) -> bool:
     """Whether *node* is a comment that Restore from Comment can turn back."""
     if node.node_type != "unknown_raw_entry":

@@ -14,7 +14,6 @@ import os
 from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
-    QDialog,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -32,6 +31,7 @@ from i18n import tr
 from services.log_advice import Advice, advise
 from services.log_summary import format_summary, parse_log
 from ui.log_advice_text import advice_text, advice_title
+from ui.plain_text import PlainDialog
 
 _DIALOG_WIDTH = 640
 _DIALOG_HEIGHT = 480
@@ -57,7 +57,7 @@ def _advice_line(item: Advice) -> str:
     return " ".join(f"{advice_title(item)}: {advice_text(item)}".split())
 
 
-class LogSummaryDialog(QDialog):
+class LogSummaryDialog(PlainDialog):
     """Non-modal dialog showing a condensed summary of a chosen run log."""
 
     # Absolute path and 1-based line of a file an advice links to.

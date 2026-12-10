@@ -43,6 +43,7 @@ from services.include_scan import foam_etc_dirs
 from ui.case_navigation import refusal_message
 from ui.layout_constants import STATUS_NORMAL, STATUS_WARNING
 from ui.mixins._ui_ops import CHOICE_CANCEL
+from ui.plain_text import escape, plain_tip
 
 if TYPE_CHECKING:
     from ui.mixins._protocol import MainWindowProtocol as _Base
@@ -148,7 +149,7 @@ class _CaseNavOpsMixin(_Base):
         if not check.ok:
             self._refuse_case_nav(check)
             return
-        message = tr("Move <b>{name}</b> to a new location?").format(name=source.name)
+        message = tr("Move <b>{name}</b> to a new location?").format(name=escape(source.name))
         detail = tr("From: {src}\nTo:   {dst}").format(src=source.parent, dst=chosen)
         if is_cross_device(source, destination):
             detail += "\n\n" + tr(
@@ -164,7 +165,7 @@ class _CaseNavOpsMixin(_Base):
         if self._choose(
             tr("Move Folder"), message,
             [("move", tr("Move"), QMessageBox.ButtonRole.AcceptRole)],
-            informative=detail, default=CHOICE_CANCEL,
+            informative=detail, default=CHOICE_CANCEL, rich=True,
         ) != "move":
             return
         self._run_case_nav_move(source, destination, tr("Moved {name}"))
@@ -200,9 +201,10 @@ class _CaseNavOpsMixin(_Base):
                     tr("Its lesson recording (being recorded now) goes to the trash too.")
                 )
         if self._choose(
-            tr("Delete Folder"), tr("Delete <b>{name}</b>?").format(name=target.name),
+            tr("Delete Folder"), tr("Delete <b>{name}</b>?").format(name=escape(target.name)),
             [("trash", tr("Move to Trash"), QMessageBox.ButtonRole.DestructiveRole)],
             icon=QMessageBox.Icon.Warning, informative="\n\n".join(info), default=CHOICE_CANCEL,
+            rich=True,
         ) != "trash":
             return
 
@@ -267,6 +269,21 @@ class _CaseNavOpsMixin(_Base):
                 ).format(label=run.label, case=case, pid=run.pid),
             )
             return True
+        # The Terminal tab's shell works in the open case. A solver typed or
+        # sent there is not a background run and left no record, but it is
+        # writing the same folder.
+        names = self.terminal_panel.running_commands() if self.terminal_panel else []
+        if names and self._case_nav_relates_to_open_case(path):
+            QMessageBox.warning(
+                self,
+                tr("Command still running"),
+                tr(
+                    "{names} is still running in the Terminal tab, in the open "
+                    "case, so this folder is not moved, renamed or deleted. "
+                    "Wait for it to finish, or stop it first."
+                ).format(names=", ".join(names)),
+            )
+            return True
         return False
 
     def _settle_open_case_for(self, path: Path, notice: str) -> bool:
@@ -310,13 +327,14 @@ class _CaseNavOpsMixin(_Base):
             return True
         if self._choose(
             tr("Could Not Move to Trash"),
-            tr("<b>{name}</b> could not be moved to the trash.").format(name=path.name),
+            tr("<b>{name}</b> could not be moved to the trash.").format(name=escape(path.name)),
             [("delete", tr("Delete Permanently"), QMessageBox.ButtonRole.DestructiveRole)],
             icon=QMessageBox.Icon.Warning,
             informative=tr("Reason: {reason}\n\nDeleting permanently cannot be undone.").format(
                 reason=handle.errorString()
             ),
             default=CHOICE_CANCEL,
+            rich=True,
         ) != "delete":
             return False
         try:
@@ -417,7 +435,7 @@ class _CaseNavOpsMixin(_Base):
             action = menu.addAction(
                 tr("{name}  ({role})").format(name=member.name, role=_role_label(member.role))
             )
-            action.setToolTip(member.path)
+            action.setToolTip(plain_tip(member.path))
             action.triggered.connect(
                 lambda _checked=False, path=member.path: self._on_case_nav_open_requested(path)
             )

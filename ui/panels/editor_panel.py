@@ -91,7 +91,14 @@ class EditorPanel(QWidget):
         self._updating_programmatically = False
 
     def get_text(self) -> str:
-        return self._editor.toPlainText()
+        """The editor's text, character for character.
+
+        Not ``toPlainText()``, which turns a no-break space (U+00A0) into a
+        space. In a file that is not UTF-8 and is therefore held as latin-1,
+        that character is the byte 0xA0 -- the second byte of Shift-JIS ``あ``
+        among others -- and a save wrote 0x20 in its place.
+        """
+        return self._editor.document().toRawText().replace("\u2029", "\n")
 
     def current_line_number(self) -> int:
         return self._editor.current_line_number()

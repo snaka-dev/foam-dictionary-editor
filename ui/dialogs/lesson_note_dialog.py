@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QDialog,
     QDialogButtonBox,
     QHBoxLayout,
     QLabel,
@@ -14,13 +13,14 @@ from PySide6.QtWidgets import (
 )
 
 from i18n import tr
+from ui.plain_text import PlainDialog
 
 PICTURE_NONE = "none"
 PICTURE_VIEW = "view"
 PICTURE_TREE = "tree"
 
 
-class LessonNoteDialog(QDialog):
+class LessonNoteDialog(PlainDialog):
     """A multi-line note and a choice of picture: none (the default), the 3-D view or the tree.
 
     A choice that has nothing to show right now is disabled rather than hidden,

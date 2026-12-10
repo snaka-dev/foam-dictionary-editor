@@ -294,6 +294,15 @@ class _ProcessorOpsMixin(_Base):
                     "mesh — run reconstructPar -time {t} again"
                 )
             return text.format(t=problem.time, files=shown)
+        if problem.kind == "files_older":
+            shown = ", ".join(problem.detail[:5])
+            if len(problem.detail) > 5:
+                shown += ", …"
+            return tr(
+                "time {t}: {files} at the case root are older than the copies in "
+                "processor* — they are from an earlier run, not these results; "
+                "run reconstructPar -time {t} again"
+            ).format(t=problem.time, files=shown)
         if problem.kind == "outside":
             return tr(
                 "{dirs} is not inside the case directory (a link) — FoDE deletes "

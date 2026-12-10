@@ -5,7 +5,6 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
-    QDialog,
     QFormLayout,
     QFrame,
     QHBoxLayout,
@@ -21,9 +20,10 @@ from foam.boundary_patch import get_patch_type, patch_inner_text, value_complexi
 from foam.nodes import FoamNode
 from i18n import tr
 from ui.label_fit import fit_dialog_once
+from ui.plain_text import PlainDialog, escape
 
 
-class BoundaryEditDialog(QDialog):
+class BoundaryEditDialog(PlainDialog):
     def __init__(
         self,
         field_name: str,
@@ -43,7 +43,8 @@ class BoundaryEditDialog(QDialog):
         for label_text, value in ((tr("Variable:"), field_name), (tr("Patch:"), patch_name)):
             key = QLabel(label_text)
             key.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            val = QLabel(f"<b>{value}</b>")
+            val = QLabel(f"<b>{escape(value)}</b>")
+            val.setTextFormat(Qt.TextFormat.RichText)
             val.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             info.addRow(key, val)
         layout.addLayout(info)

@@ -60,6 +60,7 @@ from ui.panels.block_mesh_renderer import (
     RenderSettings,
 )
 from ui.panels.shape_mesh import read_surface_mesh
+from ui.plain_text import plain_tip
 from ui.theme import colors
 from ui.widgets.flow_layout import FlowLayout
 from ui.window_state import BlockMeshViewState, decode_qt_state, encode_qt_state
@@ -94,8 +95,6 @@ _MOUSE_HINT_TOOLTIP = (
 )
 
 
-
-
 @dataclasses.dataclass
 class GeometryToolbar:
     """Return value of BlockMeshPanel._build_geometry_toolbar()."""
@@ -115,11 +114,12 @@ class BlockMeshPanel(QWidget):
     QTWEBENGINE_CHROMIUM_FLAGS env-var set in main.py, leaving the GPU free
     for VTK and preventing context conflicts.
 
-    Emits ``vertices_changed(vertex_index, [x, y, z])`` when the user edits
-    a coordinate cell in the vertices table.
+    Emits ``vertices_changed(vertex_index, axis, value)`` when the user edits
+    a coordinate cell in the vertices table; value is the coordinate as the
+    dictionary writes it, before ``scale``.
     """
 
-    vertices_changed = Signal(int, list)  # (vertex_index, [x, y, z])
+    vertices_changed = Signal(int, int, float)  # (vertex_index, axis, unscaled value)
     image_saved = Signal(str)  # absolute path of a saved 3-D view image
 
     # Stable names for the view toggles and overlay menus, so a saved view state
@@ -1110,6 +1110,10 @@ class BlockMeshPanel(QWidget):
         """
         self._case_dir = directory
 
+    def vertex_count(self) -> int:
+        """How many vertices the viewer read: what a table row's index counts in."""
+        return len(self._data.vertices) if self._data is not None else 0
+
     def clear(self) -> None:
         self._data = None
         self._case_dir = None
@@ -1238,7 +1242,9 @@ class BlockMeshPanel(QWidget):
             if self._plotter is not None:
                 self._render()
         else:
-            self.vertices_changed.emit(row, list(self._data.vertices[row]))
+            # The table shows metres; the dictionary holds the value before
+            # `scale`, which is what the edit must write.
+            self.vertices_changed.emit(row, col - 1, new_val / (self._data.scale or 1.0))
 
     # ── preview mode ─────────────────────────────────────────────────────────
 
@@ -1428,7 +1434,7 @@ class BlockMeshPanel(QWidget):
         self._unload_stl_menu.clear()
         for surface in self._surfaces:
             act = self._unload_stl_menu.addAction(surface.label)
-            act.setToolTip(surface.source_file)
+            act.setToolTip(plain_tip(surface.source_file))
             act.triggered.connect(
                 lambda _=False, p=surface.source_file: self._unload_surface(p)
             )

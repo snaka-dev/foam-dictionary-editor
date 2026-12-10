@@ -6,7 +6,6 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -18,13 +17,14 @@ from PySide6.QtWidgets import (
 from i18n import tr
 from services.case_loader import list_directory_files
 from ui.panels.file_list_panel import group_display_name
+from ui.plain_text import PlainDialog, plain_tip
 from ui.widgets._checkable_list import checked_items, set_all_check_states
 
 _DIALOG_WIDTH = 400
 _DIALOG_HEIGHT = 300
 
 
-class AddFilesDialog(QDialog):
+class AddFilesDialog(PlainDialog):
     """Shows files in a case subdirectory that are not yet loaded, for the user to select."""
 
     def __init__(
@@ -59,7 +59,7 @@ class AddFilesDialog(QDialog):
             for path in unloaded:
                 item = QListWidgetItem(Path(path).name)
                 item.setData(Qt.ItemDataRole.UserRole, path)
-                item.setToolTip(path)
+                item.setToolTip(plain_tip(path))
                 item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
                 item.setCheckState(Qt.CheckState.Unchecked)
                 self._list.addItem(item)

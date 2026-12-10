@@ -10,6 +10,7 @@ from pathlib import Path
 from services.case_files_config import CaseFilesConfig, is_inside_case
 from services.case_loader import list_case_files
 from services.case_paths import editable
+from services.include_scan import included_files
 
 
 @dataclass
@@ -36,7 +37,14 @@ def copy_visible_files(source_dir: str, dest: Path) -> CopyReport:
     extra_files = config.get_extra_files() or None
     report = CopyReport()
 
-    visible_paths = list_case_files(source_dir, extra_files)
+    # What the file list shows: the extra directories too, and the files the
+    # listed ones #include from inside the case. Both were left out, so a
+    # "visible files" copy lost every file of an added directory and could
+    # not be read by OpenFOAM for a missing include. An include that resolves
+    # outside the case (the installation's) is not the case's and stays out.
+    visible_paths = list_case_files(source_dir, extra_files, config.get_extra_dirs() or None)
+    included, _origins, _read_only = included_files(source_dir, visible_paths)
+    visible_paths = list(dict.fromkeys([*visible_paths, *included]))
     dest.mkdir(parents=True, exist_ok=True)
     for src_path_str in visible_paths:
         # CaseFilesConfig already refuses entries that leave the case by their

@@ -36,6 +36,7 @@ from services.solver_run import DecompositionStatus, decomposition_status
 from ui import viewer_dicts
 from ui.fonts import button_pixel_width
 from ui.menu_builder import BuiltMenu, MenuBuilder, exec_menu
+from ui.plain_text import plain_tip
 from ui.theme import colors
 
 # Stored in headers to carry the clean group name for context-menu use.
@@ -641,7 +642,7 @@ def _make_time_dirs_indicator(dirs: list[str]) -> QListWidgetItem:
         tip += f":  {dirs[0]} … {dirs[-1]}"
     elif n == 1:
         tip += f":  {dirs[0]}"
-    item.setToolTip(tip)
+    item.setToolTip(plain_tip(tip))
     return item
 
 
@@ -654,7 +655,7 @@ def _status_item(label: str, tip: str, kind: str, *, attention: bool) -> QListWi
     item.setFont(font)
     c = colors()
     item.setForeground(QColor(c.attention_text if attention else c.hint_text))
-    item.setToolTip(tip)
+    item.setToolTip(plain_tip(tip))
     item.setData(_STATUS_ROLE, kind)
     return item
 
@@ -728,7 +729,7 @@ def _make_mesh_indicator(info: PolyMeshInfo) -> QListWidgetItem:
     item.setFont(font)
     c = colors()
     item.setForeground(QColor(c.attention_text if info.stale else c.hint_text))
-    item.setToolTip(tip)
+    item.setToolTip(plain_tip(tip))
     return item
 
 
@@ -748,7 +749,7 @@ def _make_header(
     # label is normally short enough not to need one, but with the horizontal
     # scrollbar turned off (see __init__) a narrow panel can elide even this,
     # so it gets the same treatment for consistency.
-    item.setToolTip(label)
+    item.setToolTip(plain_tip(label))
     if is_extra_dir:
         item.setData(_EXTRA_DIR_HEADER_ROLE, True)
         item.setForeground(QColor(colors().file_extra_dir_header_fg))
@@ -808,7 +809,7 @@ def _make_item(
             "when {new} is missing: a legacy fallback that still works. "
             "OpenCFD reads only this name."
         ).format(version=fallback[1], new=fallback[0])
-    item.setToolTip(tooltip)
+    item.setToolTip(plain_tip(tooltip))
 
     if is_read_only:
         item.setForeground(QColor(colors().file_read_only_fg))

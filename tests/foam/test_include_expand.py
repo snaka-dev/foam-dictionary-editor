@@ -256,3 +256,20 @@ def test_two_dicts_share_one_settings_file(tmp_path):
     _, ts = _expand(tmp_path, "system/topoSetDict")
 
     assert bm.sources == ts.sources == frozenset({str(tmp_path / "system/settings")})
+
+
+def test_a_fan_of_includes_is_cut_off_instead_of_multiplying(tmp_path):
+    """Each file includes the next four times: 4**8 splices without a limit."""
+    import time
+
+    from foam.include_expand import MAX_SPLICES
+
+    for level in range(1, 9):
+        (tmp_path / f"f{level}").write_text(f'#include "f{level + 1}"\n' * 4 + f"k{level} {level};\n")
+    (tmp_path / "f9").write_text("leaf 1;\n")
+    (tmp_path / "main").write_text('#include "f1"\n' * 4)
+    start = time.monotonic()
+    _root, result = _expand(tmp_path, "main")
+    assert time.monotonic() - start < 5.0
+    assert result.unresolved and len(result.unresolved) <= MAX_SPLICES
+    assert str(tmp_path / "f1") in result.sources

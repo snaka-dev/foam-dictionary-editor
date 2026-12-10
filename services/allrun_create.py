@@ -53,6 +53,7 @@ MARK_MOVED = "moved"                 # moved from where its log's time put it
 MARK_RESTORE = "restore"             # the added restore-0/ row
 MARK_PARALLEL_ONLY = "parallel_only"  # added for Allrun-parallel: decomposePar, reconstructPar
 MARK_USER = "user"                   # typed in by the user
+MARK_NOT_OPENFOAM = "not_openfoam"   # its log names a program FoDE cannot place: unticked
 
 # Logs left out, and why.
 SKIP_NO_HEADER = "no_header"         # not an OpenFOAM application's log
@@ -236,7 +237,9 @@ def _dictionary_steps(case_dir: str, solver: str) -> list[Proposed]:
 
 # ── putting the list together ────────────────────────────────────────────────
 
-def _from_logs(case_dir: str) -> tuple[list[tuple[LogHeader, Proposed]], list[tuple[str, str]]]:
+def _from_logs(
+    case_dir: str, solver: str = ""
+) -> tuple[list[tuple[LogHeader, Proposed]], list[tuple[str, str]]]:
     headers: list[LogHeader] = []
     skipped: list[tuple[str, str]] = []
     for name in log_names(case_dir):
@@ -297,6 +300,11 @@ def _from_logs(case_dir: str) -> tuple[list[tuple[LogHeader, Proposed]], list[tu
             marks.append(MARK_INCOMPLETE)
         if h.app in _READ_ONLY:
             marks.append(MARK_READ_ONLY)
+            checked = False
+        if not _is_application(h.app, solver) and not _SOLVER_NAME_RE.fullmatch(h.app):
+            # A log is a text file anyone can write: ``Exec : rm -rf /some/dir``
+            # in one that came with the case was offered as a ticked step.
+            marks.append(MARK_NOT_OPENFOAM)
             checked = False
         rows.append((h, Proposed(
             kind=ar.PARALLEL if h.nprocs > 1 else ar.RUN,
@@ -393,7 +401,7 @@ def _orig_twins(case_dir: str) -> list[str]:
 def propose(case_dir: str, fork: str | None = None) -> Proposal:
     """The steps for a new Allrun, from the logs first, then the dictionaries."""
     solver = _application(case_dir)
-    rows, skipped = _from_logs(case_dir)
+    rows, skipped = _from_logs(case_dir, solver)
     suggested = _dictionary_steps(case_dir, solver)
     notes: set[str] = set()
     if rows:
@@ -641,9 +649,15 @@ _KNOWN_APPS = (
 )
 
 
+# What every solver of both forks is called. Nothing on an ordinary PATH is.
+_SOLVER_NAME_RE = re.compile(r"[A-Za-z][A-Za-z0-9]*Foam")
+
+
 def _is_application(word: str, solver: str) -> bool:
     if word == solver or word in _KNOWN_APPS:
         return True
+    if os.path.basename(word) != word:
+        return False
     # The sourced installation's own applications, when FoDE has one.
     for var in ("FOAM_APPBIN", "FOAM_USER_APPBIN"):
         directory = os.environ.get(var)

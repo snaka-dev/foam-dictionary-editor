@@ -504,3 +504,15 @@ class TestUnsafeLogTargets:
     def test_a_wildcard_names_no_log(self, tmp_path):
         (tmp_path / "log.x").symlink_to("/etc/hostname")
         assert cp.unsafe_log_targets("rm -f log.*", tmp_path) == []
+
+    def test_a_file_the_command_does_not_name_is_checked_when_given(self, tmp_path):
+        # runApplication derives log.blockMesh from the program's name, and a
+        # background run writes its record file: neither says "log." in the text.
+        (tmp_path / "log.blockMesh").symlink_to(tmp_path.parent / "not-there-yet")
+        (tmp_path / ".fode-background-run").symlink_to(tmp_path.parent / "nor-this")
+        (tmp_path / "log.checkMesh").write_text("ordinary\n")
+        cmd = ". RunFunctions && runApplication blockMesh"
+        assert cp.unsafe_log_targets(cmd, tmp_path) == []
+        assert cp.unsafe_log_targets(
+            cmd, tmp_path, ["log.blockMesh", ".fode-background-run", "log.checkMesh", "log.none", ""]
+        ) == ["log.blockMesh", ".fode-background-run"]

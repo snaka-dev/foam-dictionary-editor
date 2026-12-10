@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QModelIndex
+from PySide6.QtCore import QModelIndex, Qt
 from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import QMessageBox, QWidget
 
@@ -20,6 +20,7 @@ from ui.dialogs.keyboard_shortcuts_dialog import KeyboardShortcutsDialog
 from ui.dialogs.openfoam_resources_dialog import OpenFOAMResourcesDialog
 from ui.dialogs.schema_manager_dialog import SchemaManagerDialog
 from ui.panels.file_list_panel import display_file_name
+from ui.plain_text import plain_tip, rich_lines
 from ui.theme import colors
 
 if TYPE_CHECKING:
@@ -67,8 +68,13 @@ class _UiOpsMixin(_Base):
         cancel: QMessageBox.StandardButton | None = QMessageBox.StandardButton.Cancel,
         default: str | None = None,
         parent: QWidget | None = None,
+        rich: bool = False,
     ) -> str | None:
         """Ask with named buttons; the key of the one clicked, None for Cancel/Escape.
+
+        *text* is shown as plain text unless *rich*: then it is markup the
+        caller wrote, with every name in it passed through
+        ``ui.plain_text.escape``. *informative* is plain either way.
 
         *choices* are ``(key, label, role)`` in the order they are added (the
         style still orders them by role); *cancel* is the standard button added
@@ -80,9 +86,13 @@ class _UiOpsMixin(_Base):
         box = QMessageBox(parent or self)
         box.setIcon(icon)
         box.setWindowTitle(title)
+        # One format for both texts, so the plain one is converted when the
+        # box is rich; left to Qt's guess, a name that looks like a tag was
+        # rendered as one.
+        box.setTextFormat(Qt.TextFormat.RichText if rich else Qt.TextFormat.PlainText)
         box.setText(text)
         if informative:
-            box.setInformativeText(informative)
+            box.setInformativeText(rich_lines(informative) if rich else informative)
         buttons = [(key, box.addButton(label, role)) for key, label, role in choices]
         cancel_button = box.addButton(cancel) if cancel is not None else None
         if cancel_button is not None:
@@ -284,7 +294,7 @@ class _UiOpsMixin(_Base):
         if self.state.current_case_dir:
             name = Path(self.state.current_case_dir).name or self.state.current_case_dir
             self.current_case_label.setText(name)
-            self.current_case_label.setToolTip(self.state.current_case_dir)
+            self.current_case_label.setToolTip(plain_tip(self.state.current_case_dir))
         else:
             self.current_case_label.setText("-")
             self.current_case_label.setToolTip(tr("No case opened"))
@@ -296,7 +306,7 @@ class _UiOpsMixin(_Base):
         if self.state.current_file:
             dirty_mark = "*" if self._is_dirty(self.state.current_file) else ""
             self.current_file_label.setText(f"{display_file_name(self.state.current_file)}{dirty_mark}")
-            self.current_file_label.setToolTip(self.state.current_file)
+            self.current_file_label.setToolTip(plain_tip(self.state.current_file))
         else:
             self.current_file_label.setText("-")
             self.current_file_label.setToolTip(tr("No file loaded"))

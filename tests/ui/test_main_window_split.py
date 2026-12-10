@@ -141,6 +141,7 @@ PLOT_OPS_METHODS = [
 
 FILE_OPS_METHODS = [
     "_load_case_dir",
+    "_refresh_root_of_file_being_left",
     "_record_disk_stamp",
     "_changed_outside",
     "_outside_change_lines",
@@ -238,6 +239,7 @@ BOUNDARY_OPS_METHODS = [
     "_on_patch_delete_all_requested",
     "_on_patch_add_all_requested",
     "_on_rename_boundary_by_name",
+    "_mesh_names_patch",
     "_on_patch_selected",
     "_apply_boundary_root_change",
     "_left_read_only_note",

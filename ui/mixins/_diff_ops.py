@@ -20,6 +20,7 @@ from ui.layout_constants import (
     STATUS_SHORT,
     STATUS_WARNING,
 )
+from ui.plain_text import escape
 
 if TYPE_CHECKING:
     from ui.mixins._protocol import MainWindowProtocol as _Base
@@ -58,7 +59,7 @@ class _DiffOpsMixin(_Base):
         """Set *directory* as the reference case and show the comparison UI."""
         self.state.diff.case_dir = directory
         name = Path(directory).name or directory
-        self._diff_path_label.setText(tr("Comparing with: <b>{name}</b>").format(name=name))
+        self._diff_path_label.setText(tr("Comparing with: <b>{name}</b>").format(name=escape(name)))
         self._diff_path_label.setTextFormat(Qt.TextFormat.RichText)
         self._diff_dir_label.set_full_text(directory)
         self._diff_bar.show()

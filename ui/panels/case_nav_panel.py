@@ -20,6 +20,7 @@ from i18n import tr
 from ui.case_navigation import CaseNavigator
 from ui.fonts import button_pixel_width
 from ui.menu_builder import BuiltMenu, MenuBuilder, exec_menu
+from ui.plain_text import plain_tip
 
 # Floors, not caps, for the glyph buttons -- a wider glyph in another font must
 # not be clipped. See ui/fonts.py's button_pixel_width.
@@ -125,7 +126,7 @@ class CaseNavPanel(QWidget):
         self._path_label.setText(
             metrics.elidedText(self._path_text, Qt.TextElideMode.ElideMiddle, width)
         )
-        self._path_label.setToolTip(self._path_text)
+        self._path_label.setToolTip(plain_tip(self._path_text))
 
     def _on_double_clicked(self, index: QModelIndex) -> None:
         entry = self._nav.model.entry_for_index(index)

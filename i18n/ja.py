@@ -39,6 +39,10 @@ TRANSLATIONS: dict[str, str] = {
     "Manage Case Library…": "ケースライブラリの管理…",
     "Manage Extra Files & Directories…": "追加ファイル＆ディレクトリの管理…",
     "Reset File List": "ファイルリストをリセット",
+    "{name} in this case could not be read, so its extra files are not "
+    "listed. It will be kept as {name}.bad when the list is next changed.":
+        "このケースの {name} を読み込めなかったため、追加ファイルは表示されていません。"
+        "次にリストを変更したとき、{name}.bad として残されます。",
     "Manage Schema Modules…": "スキーマモジュールの管理…",
     "Reset Window Size": "ウィンドウサイズをリセット",
     "Restore Last Session on Startup": "起動時に前回のセッションを復元",
@@ -827,6 +831,40 @@ TRANSLATIONS: dict[str, str] = {
     "Parsed successfully and tree updated": "正常に解析してツリーを更新しました",
     "Parse failed: {e}": "解析に失敗しました: {e}",
     "Reloaded text from current tree": "現在のツリーからテキストを再読み込みしました",
+    "The mesh (constant/polyMesh/boundary) also names this patch and "
+    "is not changed here. Rename it there too, or rebuild the mesh "
+    "(blockMesh) after renaming it in blockMeshDict.":
+        "メッシュ（constant/polyMesh/boundary）にもこのパッチ名がありますが、ここでは変更されません。"
+        "そちらでも名前を変更するか、blockMeshDict で名前を変更したあとに"
+        "メッシュを作り直してください（blockMesh）。",
+    'A boundary named "{name}" already exists there.':
+        '"{name}" という名前の境界は、そこにすでに存在します。',
+    "Unsaved changes in {n} file(s) there will be lost too: {files}":
+        "そこにある {n} 個のファイルの未保存の変更も失われます: {files}",
+    "{names} is still running in the Terminal tab, in the open "
+    "case, so this folder is not moved, renamed or deleted. "
+    "Wait for it to finish, or stop it first.":
+        "{names} が、開いているケースの Terminal タブでまだ実行中のため、"
+        "このフォルダは移動・名前変更・削除しません。"
+        "終わるのを待つか、先に停止してください。",
+    "not an OpenFOAM application?": "OpenFOAM のアプリケーションではない?",
+    "Its log names a program FoDE does not know as an OpenFOAM "
+    "application, so it is unticked. A log is a text file and can name "
+    "any command: tick it only if you know what it runs.":
+        "このログに書かれているプログラムは、FoDE が OpenFOAM のアプリケーションとして"
+        "知らないものなので、チェックを外してあります。ログはテキストファイルで、"
+        "どんなコマンドでも書けます。何を実行するのか分かっている場合にだけチェックしてください。",
+    "Reloaded text from current tree. Undo in the tree (Ctrl+Z) "
+    "brings the typed text back.":
+        "現在のツリーからテキストを再読み込みしました。"
+        "ツリーで元に戻す（Ctrl+Z）と、入力したテキストが戻ります。",
+    "Restoring 0/ first deletes it, with every edit made there "
+    "since it was copied from 0.orig/.":
+        "先に 0/ を復元すると 0/ は削除され、0.orig/ からコピーしたあとに"
+        "そこで行った編集はすべて失われます。",
+    "This vertex cannot be changed from the table. "
+    "Edit the vertices list in the tree or the editor.":
+        "この頂点は表からは変更できません。ツリーまたはエディタで vertices リストを編集してください。",
     "Vertex coordinates updated": "頂点座標を更新しました",
     "All files in '{group}' are already in the file list.":
         "'{group}' 内のすべてのファイルはすでにファイルリストにあります。",
@@ -1659,6 +1697,11 @@ TRANSLATIONS: dict[str, str] = {
         "確信がある場合は手作業で削除してください",
     "time {t}: {files} exist only in processor*":
         "時刻 {t}: {files} は processor* にしかありません",
+    "time {t}: {files} at the case root are older than the copies in "
+    "processor* — they are from an earlier run, not these results; "
+    "run reconstructPar -time {t} again":
+        "時刻 {t}: ケースルートの {files} は processor* 内のコピーより古く、"
+        "これらの結果ではなく以前の実行のものです — reconstructPar -time {t} をもう一度実行してください",
     "the mesh exists only in processor* — run reconstructParMesh first":
         "メッシュが processor* にしかありません — 先に reconstructParMesh を実行してください",
     "the case-root mesh has {root} cells but the processors have "
@@ -2094,6 +2137,14 @@ TRANSLATIONS: dict[str, str] = {
     "foamMonitor error": "foamMonitor エラー",
     "foamMonitor not found": "foamMonitor が見つかりません",
     "foamMonitor could not be found on PATH.": "foamMonitor が PATH 上に見つかりませんでした。",
+    "foamMonitor not started": "foamMonitor を起動しませんでした",
+    "The file's path contains a quote, a backquote, a backslash or a control character.":
+        "ファイルのパスに、引用符・バッククォート・バックスラッシュ・制御文字のいずれかが含まれています。",
+    "The file's column headings (its last # line) contain a quote, "
+    "a backquote, a backslash or a control character.":
+        "ファイルの列見出し (最後の # 行) に、引用符・バッククォート・バックスラッシュ・制御文字のいずれかが含まれています。",
+    "foamMonitor would pass that text to gnuplot as commands, so it was not started.":
+        "foamMonitor はその文字列をコマンドとして gnuplot に渡してしまうため、起動しませんでした。",
     "Click to stop foamMonitor and close the gnuplot window":
         "クリックすると foamMonitor を停止し、gnuplot のウィンドウを閉じます",
     "Select file to monitor": "監視するファイルを選択",

@@ -121,15 +121,45 @@ def eval_foam_expr(expr: str) -> str | None:
         return None
 
 
+_REFERENCE_RE = re.compile(r"\$\{([^{}]*)\}|\$")
+
+
 def substitute_vars(text: str, var_map: dict[str, str]) -> str:
-    """Replace $name and ${name} references with values from var_map."""
-    if not var_map:
+    """Replace $name and ${name} references with values from var_map.
+
+    A bare ``$name`` takes the longest known name that is not followed by a
+    word character, so ``$dz0`` is never read as ``$dz`` and a ``0``.
+
+    One pass over *text*. This used to run two substitutions per known name,
+    each a pattern compiled for it: resolving a file's variables asked for
+    that once per entry per pass, and a few hundred ``#eval`` entries written
+    in reverse order took minutes.
+    """
+    if not var_map or "$" not in text:
         return text
-    for name in sorted(var_map, key=len, reverse=True):
-        val = var_map[name]
-        text = re.sub(r'\$\{' + re.escape(name) + r'\}', val, text)
-        text = re.sub(r'\$' + re.escape(name) + r'(?!\w)', val, text)
-    return text
+    lengths = sorted({len(name) for name in var_map}, reverse=True)
+    out: list[str] = []
+    pos = 0
+    for m in _REFERENCE_RE.finditer(text):
+        if m.start() < pos:
+            continue  # inside a name already taken
+        out.append(text[pos:m.start()])
+        pos = m.end()
+        braced = m.group(1)
+        if braced is not None:
+            out.append(var_map.get(braced, m.group(0)))
+            continue
+        for length in lengths:
+            name = text[pos:pos + length]
+            following = text[pos + length:pos + length + 1]
+            if name in var_map and not (following.isalnum() or following == "_"):
+                out.append(var_map[name])
+                pos += length
+                break
+        else:
+            out.append("$")
+    out.append(text[pos:])
+    return "".join(out)
 
 
 def _candidates(
@@ -181,6 +211,9 @@ def _seed_scoped(
             walk(child, child.name, 1)
 
 
+_RESOLVE_BUDGET = 400_000  # entry visits per kind, over all passes
+
+
 def build_var_map(
     root: FoamNode,
     skip_keys: frozenset[str] = frozenset(),
@@ -202,7 +235,13 @@ def build_var_map(
             var_map[child.name] = str(child.value)
     _seed_scoped(root, skip_keys, var_map)
 
-    for _ in range(len(root.children) + 1):
+    # A chain written backwards resolves one entry per pass, so the passes
+    # needed can equal the entries -- but a pass visits every entry, and a
+    # file of thousands must not cost their square: past the budget, what is
+    # still unresolved stays so.
+    entries = len(root.children)
+    passes = min(entries + 1, max(8, _RESOLVE_BUDGET // max(entries, 1)))
+    for _ in range(passes):
         prev_len = len(var_map)
 
         for child in _candidates(root, skip_keys, var_map):

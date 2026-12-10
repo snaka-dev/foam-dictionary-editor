@@ -80,6 +80,7 @@ from ui.panels.detail_panel import DetailPanel
 from ui.panels.editor_panel import EditorPanel
 from ui.panels.file_list_panel import FileListPanel
 from ui.panels.terminal_panel import TerminalPanel
+from ui.plain_text import install_plain_message_boxes, make_labels_plain
 from ui.session_restore import save_session
 from ui.theme import colors, splitter_qss
 from ui.widgets.elided_label import ElidedLabel
@@ -205,7 +206,9 @@ class MainWindow(
         self._find_examples_dialog: FindExamplesDialog | None = None
         self._case_browser_dialog: CaseBrowserDialog | None = None
 
+        install_plain_message_boxes()
         self._build_ui()
+        make_labels_plain(self)
         self.setAcceptDrops(True)
         self.editor_panel.editor.viewport().installEventFilter(self)
 

@@ -20,7 +20,7 @@ A short tour with the damBreak tutorial that comes with FoDE (`tutorials/damBrea
 4. **Read and edit:** click `system/controlDict`, then a row in the **Tree** tab — the **Detail pane** beside it explains the key and lists its choices. Change a value and save with `Ctrl+S`. See [Tree and text workflow](#tree-and-text-workflow) and [Detail pane](#detail-pane).
 5. **Check the boundaries:** the **Boundary** tab shows every patch against every field. See [Boundary view](#boundary-view).
 6. **Check before running:** **Tools > Check Case…** looks for the mistakes that most often stop a first run — a patch with no boundary condition, a `controlDict` that writes nothing — and opens the file at the line. On damBreak as shipped it reports one error: `0/` is missing beside `0.orig/`. The next step's *Restore 0/ from 0.orig/ first* box creates it. See [Check Case](#check-case).
-7. **Run it:** **Tools > Run blockMesh…**, then **Tools > Run setFields…** (its *Restore 0/ from 0.orig/ first* box is ticked for you), then **Tools > Run Solver…**. Each shows the command before it runs; the output appears in the Terminal and is saved to `log.*`. See [Tools menu](#tools-menu).
+7. **Run it:** **Tools > Run blockMesh…**, then **Tools > Run setFields…** (its *Restore 0/ from 0.orig/ first* box is ticked for you while the case has no `0/` yet), then **Tools > Run Solver…**. Each shows the command before it runs; the output appears in the Terminal and is saved to `log.*`. See [Tools menu](#tools-menu).
 8. **Look at the result:** **Tools > View Log Summary…** condenses the solver log, and explains the error in plain words if the run failed; **Tools > Open Mesh in ParaView…** opens the case for viewing. See [View Log Summary](#view-log-summary).
 
 The run writes its mesh and results into the folder you opened, so if you want to keep the repository clean, copy the tutorial first with **Case > Duplicate Case…** and open the copy. To start from your own case, open it the same way. **Case > Duplicate from Case Library…** copies an OpenFOAM tutorial into a folder of your own to start from; see [Case Library](#case-library).
@@ -336,7 +336,7 @@ The top action bar is a toolbar docked above the tab strip, holding the frequent
 The two commands that move content between the tree and the editor text sit on the *seam* between the two panes, in the top-right corner of the lower row's tab bar, rather than in the top action bar with the disk operations. The arrows read against the vertical splitter: the tree is the upper pane, the editor the lower one.
 
 - **▲ Apply Text to Tree** — re-parse the editor text and rebuild the tree above. Also **Case > Apply Text to Tree** `Ctrl+Shift+A`.
-- **▼ Reload from Tree** — regenerate the editor text from the tree above. Also **Case > Reload from Tree**; no shortcut, since it overwrites the editor text.
+- **▼ Reload from Tree** — regenerate the editor text from the tree above. Also **Case > Reload from Tree**; no shortcut, since it overwrites the editor text. If that replaced text you had typed and not applied, the status bar says so, and **Ctrl+Z** in the tree brings it back.
 
 Because they ride the tab bar rather than sitting inside a tab page, both stay available whichever tab either row is showing — **Apply Text to Tree** still refreshes the BlockMesh 3-D overlays while the **BlockMesh** tab is in front.
 
@@ -362,7 +362,7 @@ The menu bar provides a **Case** menu, a **Settings** menu, a **View** menu, a *
 - Case > Save as New Case…
 - Case > Reload File from Disk `F5` — re-read the open file after another program changed it. See [Files changed by other programs](#files-changed-by-other-programs).
 - Case > Apply Text to Tree `Ctrl+Shift+A` — the same action as the **▲ Apply Text to Tree** button on the lower tab bar.
-- Case > Reload from Tree — the same action as the **▼ Reload from Tree** button. Deliberately without a shortcut: it overwrites the editor text, discarding any edits not yet applied to the tree.
+- Case > Reload from Tree — the same action as the **▼ Reload from Tree** button. Deliberately without a shortcut: it overwrites the editor text, discarding any edits not yet applied to the tree (tree undo, **Ctrl+Z**, brings them back).
 - Case > Duplicate Case…
 - Case > Duplicate from Case Library…
 - Case > Case Browser… — open the two-pane Case Browser window. See [Case Browser window](#case-browser-window).
@@ -1064,11 +1064,12 @@ All three formats include the row header column (field variable names or patch n
 
 Right-click a cell, a patch column header (non-transposed view), or a patch row header (transposed view) and select **Rename Boundary...**. The same action is available by right-clicking a `boundary_entry` node or a patch `dictionary` node inside `boundaryField` in the tree view.
 
-A dialog shows the current patch name, a text field for the new name, and a checklist of all loaded files in which that patch name was found — including both `blockMeshDict` boundary entries and `boundaryField` patch keys in field files. All matching files are pre-selected.
+A dialog shows the current patch name, a text field for the new name, and a checklist of every file in the file list in which that patch name was found, whether you have opened it yet or not — including both `blockMeshDict` boundary entries and `boundaryField` patch keys in field files. All matching files are pre-selected.
 
 - Uncheck any file you want to leave unchanged.
 - Use **Select All** / **Deselect All** to toggle the whole list.
-- The **Rename** button is enabled only when the new name is non-empty, different from the current name, and at least one file is selected. It shows the count of selected files.
+- The **Rename** button is enabled only when the new name is non-empty, different from the current name, at least one file is selected, and no other boundary in those files already has the new name (the dialog says so when one does). It shows the count of selected files.
+- The mesh's own patch list, `constant/polyMesh/boundary`, is not changed by this dialog. When it names the patch too, the dialog says so: rename it there as well, or rebuild the mesh after renaming the patch in `blockMeshDict`.
 
 Clicking **Rename** applies the change atomically: each selected file is updated in memory and marked dirty. If the currently open file is among the renamed files, the tree view and text editor are refreshed immediately.
 
@@ -1432,7 +1433,7 @@ Select **Tools > Run topoSet…** to run `topoSet` in the case directory, readin
 
 Select **Tools > Run setFields…** to run `setFields` in the case directory, reading `system/setFieldsDict`. The [options dialog](#how-a-run-dialog-works) offers `-dict` and `-region`.
 
-`setFields` overwrites the field files in `0/` in place, so re-running it on already-set fields compounds the values (an already-filled `alpha.water` region stays filled even if the dictionary's box has moved) — the dialog says so at the top. When the case has a `0.orig/` backup, the dialog therefore also shows a **Restore 0/ from 0.orig/ first** checkbox, checked by default: it prepends `rm -rf 0 && cp -r 0.orig 0 && ` to the command (visible in the preview), the standard tutorial workflow of running `setFields` on clean initial fields. Uncheck it to run on the current `0/` as-is. Without a `0.orig/` directory the warning simply notes that there is no backup to restore from.
+`setFields` overwrites the field files in `0/` in place, so re-running it on already-set fields compounds the values (an already-filled `alpha.water` region stays filled even if the dictionary's box has moved) — the dialog says so at the top. When the case has a `0.orig/` backup, the dialog therefore also shows a **Restore 0/ from 0.orig/ first** checkbox: it prepends `rm -rf 0 && cp -r 0.orig 0 && ` to the command (visible in the preview), the standard tutorial workflow of running `setFields` on clean initial fields. It is checked for you only while the case has no `0/`. Once there is one, the command would delete it together with every edit made there since the copy, so the box starts unchecked and the dialog says what checking it costs; leave it unchecked to run on the current `0/` as-is. Without a `0.orig/` directory the warning simply notes that there is no backup to restore from.
 
 ## Run checkMesh
 
@@ -1666,7 +1667,7 @@ The steps come from the case's `log.*` files. Every OpenFOAM log begins with the
 
 You review everything before any file is written:
 
-- **The checklist.** Untick a step to leave it out; drag it, or use **Up**/**Down**, to move it. A step whose log ends in an error starts unticked (**failed**), and so do checks that change nothing, such as `checkMesh` (**changes nothing**). Select a row to see where it came from.
+- **The checklist.** Untick a step to leave it out; drag it, or use **Up**/**Down**, to move it. A step whose log ends in an error starts unticked (**failed**), and so do checks that change nothing, such as `checkMesh` (**changes nothing**). A log that names a program FoDE does not know as an OpenFOAM application also starts unticked (**not an OpenFOAM application?**): a log is a text file and can name any command, so tick such a step only if you know what it runs. Select a row to see where it came from.
 - **Add Command….** Adds a line below the selected step, for anything the logs cannot show — a `cp`, a `foamDictionary` edit, a step you never ran. An OpenFOAM application (`decomposePar -force`, say) is written as `runApplication decomposePar -force`, so it writes a log and Allrun Steps can follow it; anything else is written as you typed it. **Remove** takes out a line you added.
 - **The preview.** The tabs show the scripts exactly as they will be written, and follow every change to the list.
 - **Also create Allclean.** Untick it to write only the Allrun. An existing `Allclean` is kept.

@@ -427,7 +427,9 @@ class _CaseOpsMixin(_Base):
         )
         if skipped:
             message += "\n\n" + _skipped_note(skipped)
-        if self._confirm(tr("Duplicate Complete"), message):
+        # Opening the copy closes the open case: its unsaved edits are asked
+        # about like any other case switch.
+        if self._confirm(tr("Duplicate Complete"), message) and self._confirm_discard_if_needed():
             cfg = get_app_config()
             cfg.set_default_case_dir(str(dest.parent))
             cfg.save()
@@ -488,7 +490,9 @@ class _CaseOpsMixin(_Base):
         ).format(count=len(group.members), dest=dest, name=opened.name)
         if skipped:
             message += "\n\n" + _skipped_note(skipped)
-        if self._confirm(tr("Duplicate Complete"), message):
+        # Opening the copy closes the open case: its unsaved edits are asked
+        # about like any other case switch.
+        if self._confirm(tr("Duplicate Complete"), message) and self._confirm_discard_if_needed():
             cfg = get_app_config()
             cfg.set_default_case_dir(str(dest))
             cfg.save()

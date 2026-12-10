@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -17,6 +16,7 @@ from _version import get_version
 from i18n import tr
 from ui.fonts import heading_font, small_font
 from ui.label_fit import fit_dialog_once
+from ui.plain_text import PlainDialog
 from ui.theme import colors
 
 _APP_NAME = "Foam Dictionary Editor (FoDE)"
@@ -50,7 +50,7 @@ DISCLAIMER = (
 _DIALOG_WIDTH = 480
 
 
-class AboutDialog(QDialog):
+class AboutDialog(PlainDialog):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setWindowTitle(tr("About Foam Dictionary Editor (FoDE)"))

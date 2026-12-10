@@ -38,6 +38,15 @@ from foam.utils import read_foam_file
 # a mutually-referential pair from recursing forever.
 DEFAULT_MAX_DEPTH = 8
 
+# How many includes one expansion follows, and how many entries it splices in.
+# Depth alone does not bound the work: a file that includes the next one four
+# times, eight levels deep, is 4**8 splices -- nine small files froze the
+# viewer for 13 s, and a few more for good. Past either limit the remaining
+# directives stay in place and are reported, like any other that cannot be
+# expanded. Real cases include a handful of files.
+MAX_SPLICES = 500
+MAX_SPLICED_ENTRIES = 200_000
+
 # path -> (mtime, size, parsed root). Extraction re-runs on every tree edit, so
 # an included file must not be re-read and re-parsed per keystroke. Same
 # (mtime, size) memo style as services/include_scan.py.
@@ -79,6 +88,8 @@ class _Ctx:
     read_text: Callable[[Path], str | None] | None
     sources: set[str] = field(default_factory=set)
     unresolved: list[str] = field(default_factory=list)
+    splices: int = 0
+    entries: int = 0
 
 
 def expand_includes(
@@ -168,6 +179,10 @@ def _splice(
     """Return the entries *directive* pulls in, or None to leave it in place."""
     if depth <= 0:
         return None
+    if ctx.splices >= MAX_SPLICES or ctx.entries >= MAX_SPLICED_ENTRIES:
+        if len(ctx.unresolved) < MAX_SPLICES:
+            ctx.unresolved.append(str(directive.value))
+        return None
     ref = parse_include_directive(str(directive.value))
     # #includeFunc names a function object, not a parameter file; its target is
     # already listed and rendered standalone.
@@ -197,6 +212,7 @@ def _splice(
         return None
 
     ctx.sources.add(str(target))
+    ctx.splices += 1
     expanded, _ = _expand_node(
         included, ctx, source_file=target, depth=depth - 1, seen=seen | {_key(target)}
     )
@@ -204,7 +220,9 @@ def _splice(
     # on every call, and the merged tree must not re-parent them. Nothing below
     # reads `parent` -- no extractor walks upward -- so the grandchildren are
     # shared untouched.
-    return [copy.copy(child) for child in expanded.children if child.name != "FoamFile"]
+    spliced = [copy.copy(child) for child in expanded.children if child.name != "FoamFile"]
+    ctx.entries += len(spliced)
+    return spliced
 
 
 def _parse_target(path: Path, ctx: _Ctx) -> FoamNode | None:

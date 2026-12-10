@@ -356,3 +356,24 @@ def test_a_planted_stop_record_puts_only_a_known_word_into_control_dict(tmp_path
     assert read_stop_at(control.read_text()) == "endTime"
     assert "libevil" not in control.read_text()
     assert report.log_name == "" and report.clean is None
+
+
+# ── a controlDict that is not UTF-8 / LF ──
+
+def test_stop_and_restore_keep_the_encoding_and_line_endings(tmp_path):
+    from services.background_run import finish_stop, request_stop
+
+    system = tmp_path / "system"
+    system.mkdir()
+    original = (
+        b"// r\xe9glages\r\napplication icoFoam;\r\nstopAt endTime;\r\nendTime 1;\r\n"
+    )
+    control = system / "controlDict"
+    control.write_bytes(original)
+    # Read as UTF-8 only, this file raised UnicodeDecodeError out of request_stop.
+    assert request_stop(str(tmp_path)) is None
+    stopped = control.read_bytes()
+    assert b"writeNow" in stopped and b"r\xe9glages\r\n" in stopped
+    assert b"\n" not in stopped.replace(b"\r\n", b"")
+    assert finish_stop(str(tmp_path)) is not None
+    assert control.read_bytes() == original

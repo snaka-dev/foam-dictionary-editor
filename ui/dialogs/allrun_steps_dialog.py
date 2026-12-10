@@ -24,7 +24,6 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox,
-    QDialog,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -39,6 +38,7 @@ from i18n import tr
 from services import allrun as ar
 from services.process_tree import files_written_in
 from ui.allrun_text import note_text, state_label, state_tooltip
+from ui.plain_text import PlainDialog, plain_tip
 from ui.theme import colors
 
 _DIALOG_WIDTH = 720
@@ -50,7 +50,7 @@ _COL_STATE, _COL_STEP, _COL_LOG, _COL_CASE = range(4)
 GROUP_PREFIX = "group:"
 
 
-class AllrunStepsDialog(QDialog):
+class AllrunStepsDialog(PlainDialog):
     """Non-modal list of an Allrun's steps and their states."""
 
     # (step index, run on to the end)
@@ -278,7 +278,7 @@ class AllrunStepsDialog(QDialog):
             item.setText(0, state_label(status))
             tip = state_tooltip(step, status)
             for col in range(4):
-                item.setToolTip(col, tip)
+                item.setToolTip(col, plain_tip(tip))
             if status.state == ar.FAILED or status.suspect:
                 item.setForeground(0, QColor(palette.warning_text))
             else:

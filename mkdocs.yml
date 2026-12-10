@@ -3,6 +3,7 @@
 # stages them into docs_dir at build time. Local preview:
 #   pip install -r requirements-docs.txt && mkdocs serve
 site_name: FoDE — Foam Dictionary Editor
+site_description: A desktop editor for OpenFOAM cases — see what the dictionaries describe, edit them with help on every key, and run the case from the menu.
 site_url: https://snaka-dev.github.io/foam-dictionary-editor/
 repo_url: https://github.com/snaka-dev/foam-dictionary-editor
 repo_name: snaka-dev/foam-dictionary-editor
